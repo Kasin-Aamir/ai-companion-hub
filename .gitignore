@@ -1,0 +1,94 @@
+HELP.md
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+
+# 开发者本地脚本
+deploy.bat
+start.bat
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+# 私有核心人设（绝不提交）
+src/main/resources/persona/profile.md
+
+# 多 Agent 文件锁（不提交）
+.locks/
+.zcode/tmp/
+
+# ============ 凭据与密钥（绝不提交） ============
+deploy/keys/
+deploy/本机/
+*.pem
+*.key
+id_rsa*
+# 真实配置含 zhipuKey/ttsKey/adminKey；模板脱敏后可提交
+bot-config.json
+!bot-config.template.json
+
+# ============ 运行时产物 ============
+logs/
+*.log
+hs_err_pid*.log
+replay_*.log
+*.bak-*
+*.bak
+tmp/
+.tmp/
+start-summary.json
+
+# ============ 生成/实验产物（用 .sweep.sh 搬出仓库） ============
+generated-media/
+tmp_video/
+.archive/
+data/images/memes/*.png
+data/images/memes/*.jpg
+data/audio/*.wav
+
+# ============ 交付包二进制（构建产物，不提交） ============
+deploy/用户交付版/jar/
+
+# ============ 系统文件 ============
+Thumbs.db
+desktop.ini
+.DS_Store
+
+
+# ============ ��ʵ���ò���⣨ֻ�ύ example�� ============
+src/main/resources/application.yml
+!src/main/resources/application.example.yml
+
+# ============ ����ຬ����ʱƾ�ݵ����ã��������⣩ ============
+deploy/server/docker-compose.yml
+deploy/server/bot-config.server.json
+deploy/server/frps/frps.ini
+deploy/*/docker-compose.yml
+deploy/*/*/docker-compose.yml

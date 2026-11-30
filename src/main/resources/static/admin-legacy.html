@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
+    <title>幽幽 - 赛博女仆管理中枢</title>
+    <script src="lib/echarts.min.js"></script>
+    <style>
+        /* ===== 主题变量层：亮色 Catppuccin Latte / 暗色 Catppuccin Mocha ===== */
+        :root {
+            --bg: #eff1f5; --bg-hi: #ffffff; --card: #ffffff; --sidebar: #f4f4f8;
+            --border: #dce0e8; --border-strong: #ccd0da;
+            --text: #4c4f69; --text-soft: #5c5f77; --text-dim: #7c7f93; --text-faint: #8c8fa1;
+            --blue: #1e66f5; --pink: #ea76cb; --green: #40a02b; --gold: #df8e1d; --teal: #179299; --red: #d20f39;
+            --input-bg: #f4f4f8; --input-border: #ccd0da;
+            --shadow-color: rgba(0,0,0,0.15); --accent-glow: rgba(234,118,203,0.4);
+            --chart-bg: #f4f4f8; --cap-grad: rgba(239,241,245,0.92);
+        }
+        html[data-theme="dark"] {
+            --bg: #1e1e2e; --bg-hi: #313244; --card: #181825; --sidebar: #11111b;
+            --border: #313244; --border-strong: #45475a;
+            --text: #cdd6f4; --text-soft: #bac2de; --text-dim: #9399b2; --text-faint: #7f849c;
+            --blue: #89b4fa; --pink: #f5c2e7; --green: #a6e3a1; --gold: #f9e2af; --teal: #94e2d5; --red: #f38ba8;
+            --input-bg: #313244; --input-border: #45475a;
+            --shadow-color: rgba(0,0,0,0.5); --accent-glow: rgba(245,194,231,0.35);
+            --chart-bg: #11111b; --cap-grad: rgba(17,17,27,0.92);
+        }
+        body {
+            background: var(--bg); color: var(--text); font-family: 'Microsoft YaHei', sans-serif;
+            display: flex; justify-content: center; padding: 40px 20px;
+            background-image: radial-gradient(circle at 50% 0%, var(--bg-hi) 0%, var(--bg) 80%);
+            min-height: 100vh; margin: 0; box-sizing: border-box;
+        }
+        .card {
+            background: var(--card); border-radius: 16px;
+            width: 100%; max-width: 960px; display: flex; overflow: hidden;
+            box-shadow: 0 10px 30px var(--shadow-color), 0 0 1px var(--blue);
+            border: 1px solid var(--border);
+        }
+        /* 左侧分组导航 */
+        .sidebar { width: 172px; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--border); padding: 18px 0 12px; }
+        .sidebar h2 { font-size: 17px; text-align: center; margin: 2px 10px 8px; }
+        .theme-toggle {
+            display: block; width: calc(100% - 36px); margin: 0 18px 4px; padding: 6px 0;
+            font-size: 12px; border-radius: 8px; cursor: pointer; transition: 0.2s;
+            background: var(--card); border: 1px solid var(--border-strong); color: var(--text-dim);
+        }
+        .theme-toggle:hover { border-color: var(--gold); color: var(--gold); }
+        .side-group { font-size: 11px; color: var(--text-faint); padding: 12px 18px 3px; letter-spacing: 2px; }
+        .tab-btn {
+            display: block; width: 100%; text-align: left; box-sizing: border-box;
+            background: none; border: none; color: var(--text-soft); padding: 9px 18px;
+            font-size: 13.5px; cursor: pointer; transition: 0.2s; border-left: 2px solid transparent;
+        }
+        .tab-btn:hover { color: var(--text); background: rgba(30,102,245,0.05); }
+        .tab-btn.active { color: var(--blue); border-left: 2px solid var(--blue); background: rgba(30,102,245,0.08); font-weight: bold; }
+        .main { flex: 1; padding: 26px 30px 30px; min-width: 0; }
+        h2 { text-align: center; color: var(--pink); margin-top: 0; margin-bottom: 20px; text-shadow: 0 0 10px var(--accent-glow); }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 折叠分组（人设 tab 瘦身用） */
+        details.sec { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--sidebar); }
+        details.sec[open] { border-color: var(--border-strong); }
+        details.sec > summary {
+            cursor: pointer; padding: 10px 14px; font-size: 13.5px; font-weight: bold; color: var(--text-soft);
+            list-style: none; user-select: none;
+        }
+        details.sec > summary::before { content: '▸ '; color: var(--text-faint); }
+        details.sec[open] > summary::before { content: '▾ '; color: var(--blue); }
+        details.sec > .sec-body { padding: 4px 14px 14px; }
+        details.sec > summary:hover { color: var(--text); }
+
+        .form-group { margin-bottom: 18px; }
+        label { display: block; margin-bottom: 8px; font-size: 14px; color: var(--text-soft); font-weight: bold; }
+        .required { color: var(--pink); }
+        input, select, textarea {
+            width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--input-border);
+            background: var(--input-bg); color: var(--text); box-sizing: border-box; outline: none; transition: 0.3s;
+        }
+        input:focus, select:focus, textarea:focus { border-color: var(--blue); box-shadow: 0 0 8px rgba(30,102,245,0.15); }
+        select option { background: var(--card); color: var(--text); }
+
+        /* ===== 记忆星云（力导向图） ===== */
+        .nebula-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+        .nebula-toolbar input[type=text] { width: 230px; padding: 8px 12px; font-size: 13px; }
+        .chip {
+            padding: 4px 12px; border-radius: 14px; font-size: 12px; cursor: pointer; user-select: none;
+            border: 1px solid var(--border-strong); background: var(--card); color: var(--text-dim); transition: 0.2s;
+        }
+        .chip.on { color: var(--card); background: var(--bc, var(--blue)); border-color: var(--bc, var(--blue)); font-weight: bold; }
+        #nebulaChart { width: 100%; height: 560px; border: 1px solid var(--border); border-radius: 12px; background: var(--chart-bg); }
+        .nebula-legend { font-size: 11.5px; color: var(--text-dim); margin-top: 8px; line-height: 1.8; }
+        .mem-ops-btn {
+            width: auto; padding: 8px 16px; font-size: 13px; border-radius: 8px; cursor: pointer; transition: 0.2s;
+            border: 1px solid var(--border-strong); background: var(--card); color: var(--text-soft);
+        }
+        .mem-ops-btn:hover { border-color: var(--blue); color: var(--blue); }
+        .mem-meta { color: var(--text-dim); font-size: 11.5px; margin-top: 2px; }
+
+        /* 记忆详情抽屉 */
+        .mem-drawer {
+            position: fixed; top: 0; right: -390px; width: 370px; height: 100vh; z-index: 50;
+            background: var(--card); border-left: 1px solid var(--border);
+            box-shadow: -8px 0 30px var(--shadow-color); transition: right 0.28s;
+            padding: 22px; box-sizing: border-box; overflow-y: auto;
+        }
+        .mem-drawer.open { right: 0; }
+        .mem-drawer h3 { margin: 0 0 4px; color: var(--pink); font-size: 16px; }
+        .mem-drawer .close-x {
+            position: absolute; top: 12px; right: 16px; cursor: pointer; font-size: 16px;
+            color: var(--text-dim); transition: 0.2s;
+        }
+        .mem-drawer .close-x:hover { color: var(--red); }
+
+        /* 生图画廊 */
+        .gallery-item { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); transition: 0.25s; }
+        .gallery-item img { width: 128px; height: 128px; object-fit: cover; display: block; }
+        .gallery-item:hover { transform: scale(1.05); border-color: var(--pink); box-shadow: 0 6px 18px var(--accent-glow); z-index: 2; }
+        .gallery-item .cap {
+            position: absolute; left: 0; right: 0; bottom: 0; font-size: 10.5px; color: var(--text);
+            background: linear-gradient(transparent, var(--cap-grad)); padding: 14px 6px 4px; text-align: center;
+        }
+
+        .submit-btn {
+            width: 100%; padding: 14px; background: var(--green); color: #eff1f5;
+            border: none; border-radius: 8px; font-weight: bold; font-size: 16px;
+            cursor: pointer; margin-top: 30px; transition: 0.3s;
+        }
+        html[data-theme="dark"] .submit-btn { color: #1e1e2e; }
+        .submit-btn:hover { background: var(--teal); transform: translateY(-2px); }
+        .tip { text-align: center; font-size: 12px; color: var(--text-dim); margin-top: 15px; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <!-- 左侧分组导航 -->
+    <div class="sidebar">
+        <h2>🌸 幽幽中枢</h2>
+        <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()">🌙 暗色模式</button>
+        <div class="side-group">对 话</div>
+        <button class="tab-btn active" onclick="switchTab('tab-ai')">🧠 AI 核心</button>
+        <button class="tab-btn" onclick="switchTab('tab-qq')">👤 账号人设</button>
+        <button class="tab-btn" onclick="switchTab('tab-voice')">🎙️ 语音选配</button>
+        <div class="side-group">社 交</div>
+        <button class="tab-btn" onclick="switchTab('tab-zone')">🌤️ 动态</button>
+        <button class="tab-btn" onclick="switchTab('tab-wechat')">💬 微信</button>
+        <button class="tab-btn" onclick="switchTab('tab-media')">📱 抖音</button>
+        <div class="side-group">创 作</div>
+        <button class="tab-btn" onclick="switchTab('tab-pet')">🐾 桌宠</button>
+        <button class="tab-btn" onclick="switchTab('tab-imagegen')">🎨 生图</button>
+        <div class="side-group">数 据</div>
+        <button class="tab-btn" onclick="switchTab('tab-memory')">🌳 记忆画廊</button>
+    </div>
+
+    <!-- 右侧内容区 -->
+    <div class="main">
+
+    <!-- Tab 1: AI 配置 -->
+    <div id="tab-ai" class="tab-content active">
+        <div class="form-group">
+            <label>API Key <span class="required">*</span></label>
+            <input type="password" id="zhipuKey" placeholder="请输入你的大模型 Key">
+        </div>
+        <div class="form-group">
+            <label>API 接口地址 (URL) <span class="required">*</span></label>
+            <input type="text" id="apiUrl" placeholder="如：https://open.bigmodel.cn/api/paas/v4/chat/completions">
+        </div>
+        <div class="form-group">
+            <label>大模型名称 (Model) <span class="required">*</span></label>
+            <input type="text" id="model" placeholder="如：glm-4-flash">
+        </div>
+        <div class="form-group">
+            <label>视觉模型 (Vision Model) <span style="color:#7c7f93;font-weight:normal;">(看图/表情包理解/桌宠屏幕吐槽用)</span></label>
+            <input type="text" id="visionModel" placeholder="如：glm-4v-flash">
+        </div>
+        <div class="form-group">
+            <label>后台访问密钥 (adminKey) <span style="color:#7c7f93;font-weight:normal;">(公网部署必填；留空=不校验，仅限本机调试)</span></label>
+            <input type="password" id="adminKey" placeholder="设置后打开后台首次访问需输入此密钥">
+        </div>
+    </div>
+
+    <!-- Tab 2: QQ 与人设 -->
+    <div id="tab-qq" class="tab-content">
+        <div class="form-group">
+            <label>主人的职业/身份</label>
+            <input type="text" id="masterJob" placeholder="如：程序员、大学生、考研党、医生...">
+        </div>
+        <div class="form-group">
+            <label>机器人 QQ 号 <span class="required">*</span></label>
+            <input type="text" id="selfQq" placeholder="你的机器人小号">
+        </div>
+        <div class="form-group">
+            <label>主人 QQ 号 <span class="required">*</span></label>
+            <input type="text" id="masterQq" placeholder="你的大号">
+        </div>
+        <div class="form-group">
+            <label>当前人设</label>
+            <select id="persona">
+                <option value="tsundere">傲娇女仆（系统预设）</option>
+                <option value="cold">高冷管家（系统预设）</option>
+                <option value="custom">自定义人设（需在服务器编写 custom.md）</option>
+            </select>
+        </div>
+        <details class="sec">
+            <summary>⏰ 主动消息节奏（免打扰/上限/活跃锁）</summary>
+            <div class="sec-body">
+        <div class="form-group">
+            <label>免打扰开始（时）</label>
+            <input type="text" id="quietStart" placeholder="默认 23，该时段不主动搭话">
+        </div>
+        <div class="form-group">
+            <label>免打扰结束（时）</label>
+            <input type="text" id="quietEnd" placeholder="默认 8">
+        </div>
+        <div class="form-group">
+            <label>每日主动消息上限</label>
+            <input type="text" id="proactiveDailyLimit" placeholder="默认 6 条">
+        </div>
+        <div class="form-group">
+            <label>活跃锁时长（秒）</label>
+            <input type="text" id="activeChatTtlSeconds" placeholder="默认 300，用户发言后此时间内不插嘴">
+        </div>
+        <div class="form-group">
+            <label>主动延迟上限（分钟）</label>
+            <input type="text" id="randomDelayMaxMinutes" placeholder="默认 20，0 表示立即发送">
+        </div>
+            </div>
+        </details>
+        <details class="sec">
+            <summary>💗 好感度规则（万级状态机 R1~R4）</summary>
+            <div class="sec-body">
+        <div class="form-group">
+            <label>初始好感度：主人 / 其他人</label>
+            <div style="display:flex;gap:10px;">
+                <input type="text" id="initialAffectionMaster" placeholder="默认 2000（2 级）">
+                <input type="text" id="initialAffectionOther" placeholder="默认 1000（1 级）">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>单次日常幅度 / 日常每日上限</label>
+            <div style="display:flex;gap:10px;">
+                <input type="text" id="affectionStepLimit" placeholder="默认 ±5">
+                <input type="text" id="affectionDailyNormalLimit" placeholder="默认 ±100">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>暴击奖励区间 / 暴击惩罚（每日限 1 次正向）</label>
+            <div style="display:flex;gap:10px;">
+                <input type="text" id="affectionExtremeBonusMin" placeholder="正向下限 默认 300">
+                <input type="text" id="affectionExtremeBonusMax" placeholder="正向上限 默认 500">
+                <input type="text" id="affectionExtremePenalty" placeholder="负向 默认 300">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>每日越级锁（等级线数）</label>
+            <input type="text" id="affectionLevelJumpLimit" placeholder="默认 1，一天最多升降 1 级">
+        </div>
+            </div>
+        </details>
+        <details class="sec">
+            <summary>🧠 记忆权重（用进废退 P2）</summary>
+            <div class="sec-body">
+        <div class="form-group">
+            <label>记忆初始权重 / 召回强化步长 / 权重上限</label>
+            <div style="display:flex;gap:10px;">
+                <input type="text" id="memoryWeightInit" placeholder="默认 50">
+                <input type="text" id="memoryBoost" placeholder="默认 10">
+                <input type="text" id="memoryWeightMax" placeholder="默认 100">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>记忆衰减步长 / 衰减阈值天数</label>
+            <div style="display:flex;gap:10px;">
+                <input type="text" id="memoryDecay" placeholder="默认 5，每日 4 点执行">
+                <input type="text" id="memoryDecayDays" placeholder="默认 7 天未访问">
+            </div>
+        </div>
+            </div>
+        </details>
+    </div>
+
+    <!-- Tab 3: 语音选配 -->
+    <div id="tab-voice" class="tab-content">
+        <div class="form-group">
+            <label>TTS 引擎模式 <span style="color:#7c7f93;font-weight:normal;">(cloud 云端 / local 本地 / preset 情绪预设)</span></label>
+            <select id="ttsMode">
+                <option value="cloud">cloud —— 云端聚合 API</option>
+                <option value="local">local —— 本地 Gradio / GPT-SoVITS</option>
+                <option value="preset">preset —— 按情绪映射音色/语速/音调</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>TTS 语音 API Key <span style="color:#7c7f93;font-weight:normal;">(云端引擎，选填)</span></label>
+            <input type="password" id="ttsKey" placeholder="填入云端 TTS 的 Key，不填则只发文字">
+        </div>
+        <div class="form-group">
+            <label>云端接口地址 <span style="color:#7c7f93;font-weight:normal;">(ttsUrl)</span></label>
+            <input type="text" id="ttsUrl" placeholder="如 https://unifiedtts.com/api/v1/common/tts-sync">
+        </div>
+        <div class="form-group">
+            <label>云端默认音色 <span style="color:#7c7f93;font-weight:normal;">(ttsVoice)</span></label>
+            <input type="text" id="ttsVoice" placeholder="如 zh-CN-XiaoyiNeural">
+        </div>
+        <div class="form-group">
+            <label>云端模型名 <span style="color:#7c7f93;font-weight:normal;">(ttsModel)</span></label>
+            <input type="text" id="ttsModel" placeholder="如 edge-tts">
+        </div>
+        <div class="form-group">
+            <label>本地接口地址 <span style="color:#7c7f93;font-weight:normal;">(ttsLocalUrl，填到端口即可，自动拼 /tts)</span></label>
+            <input type="text" id="ttsLocalUrl" placeholder="如 http://127.0.0.1:9880">
+        </div>
+        <div class="form-group">
+            <label>参考音频路径 <span style="color:#7c7f93;font-weight:normal;">(ttsLocalVoice，GPT-SoVITS 的 ref_audio_path，绝对路径)</span></label>
+            <input type="text" id="ttsLocalVoice" placeholder="如 <LOCAL_PATH>\output\ref.wav">
+        </div>
+        <div class="form-group">
+            <label>本地参考文本 <span style="color:#7c7f93;font-weight:normal;">(ttsLocalPrompt，必须与参考音频里说的原话一致，GPT-SoVITS 的 prompt_text)</span></label>
+            <textarea id="ttsLocalPrompt" rows="3" placeholder="(可选)本地音色的参考文本，随参考音频配套填写"></textarea>
+        </div>
+        <div class="form-group">
+            <label>preset 委派目标 <span style="color:#7c7f93;font-weight:normal;">(ttsPresetDelegate：映射后交给谁执行)</span></label>
+            <select id="ttsPresetDelegate">
+                <option value="cloud">cloud</option>
+                <option value="local">local</option>
+            </select>
+        </div>
+    </div>
+
+
+    <!-- Tab 4: 桌宠联动 -->
+    <div id="tab-pet" class="tab-content">
+        <div class="form-group">
+            <label>桌宠推送开关 <span style="color:#7c7f93;font-weight:normal;">(关闭时桌宠无法连接 /ws/pet，聊天功能不受影响)</span></label>
+            <select id="petEnabled">
+                <option value="true">开启 —— 桌宠可连接并接收消息/回复/主动消息/状态推送</option>
+                <option value="false">关闭 —— 拒绝桌宠连接</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>桌宠自动偷看屏幕 <span style="color:#7c7f93;font-weight:normal;">(默认关；开启后每 N 分钟截图给视觉模型吐槽，截图会上传云端)</span></label>
+            <select id="petScreenWatchEnabled">
+                <option value="false">关闭 —— 只保留右键手动"看看我的屏幕"</option>
+                <option value="true">开启 —— 幽幽定时偷看你的屏幕并吐槽</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>自动偷看间隔(分钟) / 最小吐槽间隔(秒) / 每日上限</label>
+            <div style="display:flex;gap:10px;">
+                <input type="text" id="petScreenWatchIntervalMinutes" placeholder="默认 10">
+                <input type="text" id="petScreenMinIntervalSeconds" placeholder="默认 120，手动可越过">
+                <input type="text" id="petScreenDailyLimit" placeholder="默认 30 次/天">
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 5: 说说/朋友圈 -->
+    <div id="tab-zone" class="tab-content">
+        <div class="form-group">
+            <label>说说/朋友圈总开关 <span style="color:#7c7f93;font-weight:normal;">(关闭时定时任务、聊天自决、主人指令全部短路)</span></label>
+            <select id="qzoneEnabled">
+                <option value="true">开启 —— 她可以定时/聊天中自决发说说和朋友圈，也可用「发说说」指令</option>
+                <option value="false">关闭 —— 不发任何动态</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>自决发表日上限 <span style="color:#7c7f93;font-weight:normal;">(qzoneDailyLimit：定时任务 + 聊天中 [zone] 自决共用；主人指令不受限)</span></label>
+            <input type="text" id="qzoneDailyLimit" placeholder="默认 1 条/天">
+        </div>
+    </div>
+
+    <!-- Tab 6: 微信接入（WeChatPadPro） -->
+    <div id="tab-wechat" class="tab-content">
+        <div class="form-group">
+            <label>微信通道开关 <span style="color:#7c7f93;font-weight:normal;">(关闭时轮询/发送/朋友圈全部短路)</span></label>
+            <select id="wechatEnabled">
+                <option value="false">关闭</option>
+                <option value="true">开启 —— 微信收发消息接入幽幽，支持发朋友圈</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>WeChatPadPro 服务地址 <span style="color:#7c7f93;font-weight:normal;">(wechatApiUrl：Docker 默认映射 http://127.0.0.1:38849；收消息走轮询，无需回调地址)</span></label>
+            <input type="text" id="wechatApiUrl" placeholder="http://127.0.0.1:38849">
+        </div>
+        <div class="form-group">
+            <label>管理密钥 / 设备 Token <span style="color:#7c7f93;font-weight:normal;">(wechatAdminKey=setting.json 的 adminKey；wechatToken 留空自动生成并回填)</span></label>
+            <div style="display:flex;gap:8px;">
+                <input type="text" id="wechatAdminKey" placeholder="adminKey（WeChatPadPro 管理密钥）" style="flex:1;">
+                <input type="text" id="wechatToken" placeholder="token（留空自动生成）" style="flex:1;">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>微信登录（扫码） <span style="color:#7c7f93;font-weight:normal;">(先保存配置再点获取二维码，手机微信扫码确认)</span></label>
+            <div style="display:flex;gap:8px;align-items:center;">
+                <button class="submit-btn" style="margin:0;padding:8px 14px;" onclick="wechatLoginStart()">获取登录二维码</button>
+            </div>
+            <div id="wechatLoginStatus" style="margin-top:8px;color:#7c7f93;"></div>
+            <img id="wechatQrImg" style="display:none;margin-top:8px;max-width:220px;border-radius:8px;"
+                 onerror="this.style.display='none';document.getElementById('wechatQrLink').style.display='block';">
+            <a id="wechatQrLink" style="display:none;margin-top:8px;color:#1e66f5;" target="_blank"
+               title="图片加载失败时点这个链接打开二维码">点此打开二维码图片（图片加载失败时备用）</a>
+        </div>
+        <div class="form-group">
+            <label>微信身份 <span style="color:#7c7f93;font-weight:normal;">(wechatSelfWxid 登录成功自动回填；wechatMasterWxid 是主人的 wxid，微信侧指令只认它)</span></label>
+            <div style="display:flex;gap:8px;">
+                <input type="text" id="wechatSelfWxid" placeholder="bot 自己的 wxid" style="flex:1;">
+                <input type="text" id="wechatMasterWxid" placeholder="主人的 wxid" style="flex:1;">
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 7: 实时生图（ComfyUI，PLAN §14） -->
+    <div id="tab-imagegen" class="tab-content">
+        <div class="form-group">
+            <label>实时生图总开关 <span style="color:#7c7f93;font-weight:normal;">(关闭时 [img:selfie] 用静态库存图、[meme] 不生效；ComfyUI 没启动时即使开着也会自动降级)</span></label>
+            <select id="imageGenEnabled">
+                <option value="true">开启 —— 自拍/表情包由 ComfyUI + 角色 LoRA 实时生成</option>
+                <option value="false">关闭 —— 只用 data/images/memes/selfie 库存图</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>ComfyUI API 地址 <span style="color:#7c7f93;font-weight:normal;">(comfyuiUrl：默认 http://127.0.0.1:8188，启动建议加 --lowvram 与语音共用 6G 显存)</span></label>
+            <input type="text" id="comfyuiUrl" placeholder="http://127.0.0.1:8188">
+        </div>
+        <div class="form-group">
+            <label>工作流模板目录 <span style="color:#7c7f93;font-weight:normal;">(imageWorkflowDir：内含 selfie.json / meme.json，改模板无需改代码)</span></label>
+            <input type="text" id="imageWorkflowDir" placeholder="./data/workflows">
+        </div>
+        <div class="form-group">
+            <label>生图超时(毫秒) <span style="color:#7c7f93;font-weight:normal;">(imageGenTimeoutMs：低显存出图约 60s，默认 150000；超时自动回退库存图)</span></label>
+            <input type="text" id="imageGenTimeoutMs" placeholder="默认 150000">
+        </div>
+    </div>
+
+    <!-- Tab 7.5: 抖音接入（media-agent，P2 额度体系：保存即经 WS limits 推给 agent 热生效） -->
+    <div id="tab-media" class="tab-content">
+        <div class="form-group">
+            <label>媒体通道总开关 <span style="color:#7c7f93;font-weight:normal;">(mediaEnabled：关闭时 /ws/media 拒绝连接、摘要转述整体短路)</span></label>
+            <select id="mediaEnabled">
+                <option value="true">开启 —— media-agent 可以连接，抖音观看/私信生效</option>
+                <option value="false">关闭</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>agent 鉴权 Token <span style="color:#7c7f93;font-weight:normal;">(mediaAgentToken：与 media-agent config.json 的 token 一致；留空=不校验仅限同机调试)</span></label>
+            <input type="text" id="mediaAgentToken" placeholder="<MEDIA_AGENT_TOKEN>">
+        </div>
+        <div class="form-group">
+            <label>主人抖音号 sec_uid <span style="color:#7c7f93;font-weight:normal;">(mediaMasterDouyinId：主动分享/@ 的目标；留空=不主动发)</span></label>
+            <input type="text" id="mediaMasterDouyinId" placeholder="MS4wLjABAAAA...">
+        </div>
+        <div class="form-group">
+            <label>私信回复白名单 <span style="color:#7c7f93;font-weight:normal;">(mediaDmWhitelist：逗号分隔 sec_uid；留空=只回主人号；安全红线，绝不回陌生人)</span></label>
+            <input type="text" id="mediaDmWhitelist" placeholder="留空=只回主人号">
+        </div>
+        <div class="form-group">
+            <label>观看时段 <span style="color:#7c7f93;font-weight:normal;">(mediaFeedStartHour / mediaFeedEndHour：24h 制，起≤时<止；起>止=跨零点；起=止=全天放开。保存后 agent 每分钟复查)</span></label>
+            <div style="display:flex;gap:8px;">
+                <input type="text" id="mediaFeedStartHour" placeholder="起始点，默认 10" style="flex:1;">
+                <input type="text" id="mediaFeedEndHour" placeholder="结束点，默认 23" style="flex:1;">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>每日观看分钟配额 <span style="color:#7c7f93;font-weight:normal;">(mediaWatchDailyMinutes：按真实观看秒数计，用量落盘重启不清零；0=今日不看)</span></label>
+            <input type="text" id="mediaWatchDailyMinutes" placeholder="默认 60 分钟/天">
+        </div>
+        <div class="form-group">
+            <label>每日分享配额 / 最小间隔(分钟) <span style="color:#7c7f93;font-weight:normal;">(mediaShareDailyLimit / mediaShareIntervalMinutes：bot 侧闸门，即时分享候选同样受限；0=禁用分享)</span></label>
+            <div style="display:flex;gap:8px;">
+                <input type="text" id="mediaShareDailyLimit" placeholder="默认 5 次/天" style="flex:1;">
+                <input type="text" id="mediaShareIntervalMinutes" placeholder="默认 30 分钟" style="flex:1;">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>每日评论配额 <span style="color:#7c7f93;font-weight:normal;">(mediaCommentDailyLimit：P3 评论功能预留闸门；0=禁用)</span></label>
+            <input type="text" id="mediaCommentDailyLimit" placeholder="默认 0（禁用）">
+        </div>
+        <div class="form-group">
+            <label>已读拟人化延迟(秒) <span style="color:#7c7f93;font-weight:normal;">(mediaReadDelayMinSec / mediaReadDelayMaxSec：检测到新私信后随机等几秒再打开会话，治"秒已读")</span></label>
+            <div style="display:flex;gap:8px;">
+                <input type="text" id="mediaReadDelayMinSec" placeholder="最小，默认 4 秒" style="flex:1;">
+                <input type="text" id="mediaReadDelayMaxSec" placeholder="最大，默认 12 秒" style="flex:1;">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>内容闸-跳过关键词 <span style="color:#7c7f93;font-weight:normal;">(mediaSkipKeywords：逗号分隔；标题/文案命中就快滑——不抽帧不占配额不进记忆)</span></label>
+            <input type="text" id="mediaSkipKeywords" placeholder="如：擦边,带货,营销号,卖惨">
+        </div>
+        <div class="form-group">
+            <label>内容闸-最短时长(秒) <span style="color:#7c7f93;font-weight:normal;">(mediaWatchMinDurationSec：短于该值视为垃圾快滑；0=不按时长筛)</span></label>
+            <input type="text" id="mediaWatchMinDurationSec" placeholder="默认 8 秒">
+        </div>
+    </div>
+
+    <!-- Tab 8: 记忆画廊（记忆星云 / 好感度曲线 / 生图历史） -->
+    <div id="tab-memory" class="tab-content">
+        <div class="form-group" style="display:flex;gap:8px;align-items:center;">
+            <label style="margin:0;white-space:nowrap;">用户 QQ</label>
+            <input type="text" id="memUserQq" placeholder="要看谁的记忆？默认填主人 QQ" style="flex:1;">
+            <button class="mem-ops-btn" onclick="loadMemoryTree()" style="width:auto;">🌌 生成星云</button>
+        </div>
+        <div class="nebula-toolbar">
+            <input type="text" id="nebulaSearch" placeholder="🔍 搜索记忆内容/标签…" oninput="applyNebulaSearch()">
+            <span id="nebulaChips" style="display:flex;gap:6px;flex-wrap:wrap;"></span>
+        </div>
+        <div id="nebulaChart">加载说明：填 QQ 后点「生成星云」——每条记忆是一颗星，越常被想起越亮越大</div>
+        <div class="nebula-legend">
+            <span id="nebulaStats"></span><br>
+            ✦ 节点大小 = 权重（越常被召回越大）· ✦ 枯黄 = 7 天未被想起、正在淡忘 · ✦ 灰色虚线 = 已归档 · ✦ 类型过滤用上方标签，搜索命中会发光 · 点击记忆节点 → 右侧抽屉查看/编辑/归档 · 滚轮缩放、拖拽平移
+        </div>
+
+        <hr style="margin:16px 0;border:none;border-top:1px solid #dce0e8;">
+        <div class="form-group" style="display:flex;gap:8px;align-items:center;">
+            <label style="margin:0;">🏅 成就 · 今日任务</label>
+            <small style="color:#7c7f93;">随「查记忆」一起刷新</small>
+        </div>
+        <div id="taskBox" style="margin-bottom:10px;"></div>
+        <div id="achieveBox" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+
+        <hr style="margin:16px 0;border:none;border-top:1px solid #dce0e8;">
+        <div class="form-group" style="display:flex;gap:8px;align-items:center;">
+            <label style="margin:0;white-space:nowrap;">💗 好感度曲线</label>
+            <input type="text" id="curveDays" value="7" style="width:50px;padding:6px;"> 天
+            <button class="mem-ops-btn" onclick="loadAffectionCurve()" style="width:auto;padding:8px 16px;">刷新</button>
+            <small style="color:#7c7f93;">数据自 bot_state_log 上线起积累</small>
+        </div>
+        <canvas id="affectionCurve" width="720" height="220"
+                style="background:#f4f4f8;border:1px solid #dce0e8;border-radius:12px;max-width:100%;"></canvas>
+
+        <hr style="margin:16px 0;border:none;border-top:1px solid #dce0e8;">
+        <div class="form-group" style="display:flex;gap:8px;align-items:center;">
+            <label style="margin:0;">🖼️ 生图画廊</label>
+            <button class="mem-ops-btn" onclick="loadGallery()" style="width:auto;padding:8px 16px;">刷新</button>
+            <small style="color:#7c7f93;">实时自拍/表情包/说说配图，生成即存档（最近 60 张）</small>
+        </div>
+        <div id="galleryGrid" style="display:flex;flex-wrap:wrap;gap:10px;"></div>
+    </div>
+
+    <button class="submit-btn" onclick="saveConfig()">保存并应用所有配置</button>
+    <div class="tip">* 保存后立即生效，带星号 * 为必填项。</div>
+    </div><!-- /main -->
+</div>
+
+<!-- 记忆详情抽屉（星云图点击记忆节点弹出） -->
+<div class="mem-drawer" id="memDrawer">
+    <span class="close-x" onclick="closeDrawer()">✕</span>
+    <h3>💫 记忆详情</h3>
+    <div class="mem-meta" id="drawerMeta" style="margin-bottom:12px;"></div>
+    <div class="form-group" style="margin-bottom:12px;">
+        <label>记忆内容</label>
+        <textarea id="drawerContent" rows="5"></textarea>
+    </div>
+    <div class="form-group" style="margin-bottom:12px;">
+        <label>标签（英文逗号分隔，最多 3 个）</label>
+        <input type="text" id="drawerTags" placeholder="如：游戏,日常">
+    </div>
+    <div class="form-group" style="display:flex;gap:8px;margin-bottom:12px;">
+        <div style="flex:1;">
+            <label>重要度</label>
+            <select id="drawerImportance">
+                <option value="1">1 · 随口一提</option>
+                <option value="2">2</option>
+                <option value="3">3 · 普通</option>
+                <option value="4">4</option>
+                <option value="5">5 · 铭记于心</option>
+            </select>
+        </div>
+        <div style="flex:1;">
+            <label>类型</label>
+            <select id="drawerType">
+                <option value="event">📅 事件</option>
+                <option value="fact_user">👤 关于主人</option>
+                <option value="promise">🤝 约定</option>
+                <option value="self_flag">🌙 关于幽幽</option>
+            </select>
+        </div>
+    </div>
+    <div style="display:flex;gap:8px;">
+        <button class="mem-ops-btn" style="flex:1;border-color:var(--blue);color:var(--blue);" onclick="saveDrawer()">💾 保存修改</button>
+        <button class="mem-ops-btn" id="drawerArchiveBtn" onclick="archiveFromDrawer()">📦 归档</button>
+    </div>
+    <div id="drawerMsg" class="mem-meta" style="margin-top:8px;"></div>
+</div>
+
+<script>
+    // 标签页切换逻辑
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        event.currentTarget.classList.add('active');
+        // 星云图在隐藏容器里会拿到 0 尺寸，切回记忆页时补一次 resize
+        if (tabId === 'tab-memory' && nebulaChart) setTimeout(() => nebulaChart.resize(), 60);
+    }
+
+    // ===== 微信扫码登录（PLAN §13）=====
+    let wechatLoginTimer = null;
+    function wechatLoginStart() {
+        const status = document.getElementById('wechatLoginStatus');
+        const img = document.getElementById('wechatQrImg');
+        const link = document.getElementById('wechatQrLink');
+        status.textContent = '正在获取二维码…';
+        img.style.display = 'none';
+        link.style.display = 'none';
+        fetch('/api/wechat/login/start', {method: 'POST'})
+            .then(res => res.json())
+            .then(data => {
+                if (!data.success) {
+                    status.textContent = '❌ ' + (data.msg || '获取失败');
+                    return;
+                }
+                if (data.token) document.getElementById('wechatToken').value = data.token;
+                if (data.selfWxid) document.getElementById('wechatSelfWxid').value = data.selfWxid;
+                // 二维码：base64 直接显示；链接（如 pwmqr.com）也直接当图片 src，加载失败提供备用链接
+                const b64 = data.qrBase64 || '';
+                const url = data.qrUrl || '';
+                if (b64) {
+                    img.src = b64.startsWith('data:') ? b64 : 'data:image/jpg;base64,' + b64;
+                    img.style.display = 'block';
+                } else if (url) {
+                    img.src = url;
+                    link.href = url;
+                    img.style.display = 'block';
+                    link.style.display = 'none';
+                }
+                status.textContent = '📱 请用手机微信扫码，并一定在手机上点【确认登录】！（每 3 秒自动查询状态，二维码约 4 分钟有效）';
+                if (wechatLoginTimer) clearInterval(wechatLoginTimer);
+                wechatLoginTimer = setInterval(wechatLoginCheck, 3000);
+            })
+            .catch(e => { status.textContent = '❌ 请求失败：' + e + '（若是旧页面请 Ctrl+F5 强制刷新）'; });
+    }
+    function wechatLoginCheck() {
+        fetch('/api/wechat/login/check', {method: 'POST'})
+            .then(res => res.json()).then(data => {
+                if (!data.success) return; // 网络抖动继续轮询
+                if (data.selfWxid) document.getElementById('wechatSelfWxid').value = data.selfWxid;
+                // 只有复核通过的登录成功(verified)或明确过期(300)才停轮询；其余状态一直播报
+                if (data.verified === true || data.code === 300) {
+                    clearInterval(wechatLoginTimer);
+                    wechatLoginTimer = null;
+                }
+                document.getElementById('wechatLoginStatus').textContent = data.msg || '';
+            }).catch(() => {});
+    }
+
+    // ===== 后台鉴权（adminKey）：请求头 X-Admin-Key，密钥存 localStorage =====
+    function getAdminKey() {
+        let key = localStorage.getItem('youyou_admin_key');
+        if (key === null) {
+            key = prompt('请输入后台访问密钥 (adminKey)：') || '';
+            localStorage.setItem('youyou_admin_key', key);
+        }
+        return key;
+    }
+    function adminFetch(url, opts) {
+        opts = opts || {};
+        opts.headers = Object.assign({ 'X-Admin-Key': getAdminKey() }, opts.headers || {});
+        return fetch(url, opts).then(res => {
+            if (res.status === 401) {
+                localStorage.removeItem('youyou_admin_key');
+                throw new Error('needAuth');
+            }
+            return res;
+        });
+    }
+
+    // ===== 主题（亮/暗 CSS 变量层，2026-11-05 星云改版）=====
+    function cssVar(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+    function initTheme() {
+        document.documentElement.dataset.theme = localStorage.getItem('youyou_theme') || 'light';
+        updateThemeBtn();
+    }
+    function toggleTheme() {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next;
+        localStorage.setItem('youyou_theme', next);
+        updateThemeBtn();
+        if (nebulaRows.length) renderNebula(); // 图表配色跟主题走，重绘
+    }
+    function updateThemeBtn() {
+        document.getElementById('themeBtn').textContent =
+            document.documentElement.dataset.theme === 'dark' ? '☀️ 亮色模式' : '🌙 暗色模式';
+    }
+
+    // ===== 记忆星云（力导向图 / 好感度曲线 / 生图历史）=====
+    function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    const TYPE_CFG = {
+        event:     {label: '📅 事件',     colorVar: '--blue'},
+        fact_user: {label: '👤 关于主人', colorVar: '--green'},
+        promise:   {label: '🤝 约定',     colorVar: '--gold'},
+        self_flag: {label: '🌙 关于幽幽', colorVar: '--pink'}
+    };
+    let nebulaChart = null, nebulaRows = [], nebulaNodes = [], nebulaWeighted = true, nebulaFilter = 'all';
+
+    function typeColor(t) { return cssVar((TYPE_CFG[t] || {}).colorVar || '--text-dim'); }
+    function typeLabel(t) { return (TYPE_CFG[t] || {label: '❓ 未知'}).label; }
+    function shortText(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; }
+    function clampImp(v) { return Math.max(1, Math.min(5, parseInt(v) || 3)); }
+    function splitTags(tags) {
+        return String(tags || '').split(',').map(s => s.trim()).filter(Boolean);
+    }
+    // 闲置天数（口径与 decayWeights 一致：COALESCE(last_access_time, created_at)）
+    function idleDays(r) {
+        const t = r.lastAccessTime || r.createdAt;
+        if (!t) return 0;
+        return Math.max(0, Math.floor((Date.now() - new Date(String(t).replace(' ', 'T')).getTime()) / 86400000));
+    }
+
+    function loadMemoryTree() {
+        const qq = document.getElementById('memUserQq').value.trim();
+        if (!qq) { alert('先填用户 QQ'); return; }
+        loadGamification(qq);
+        adminFetch('/api/admin/memory/tree?userId=' + encodeURIComponent(qq))
+            .then(res => res.json()).then(data => {
+                if (!data.success) {
+                    const el = document.getElementById('nebulaChart');
+                    if (nebulaChart) nebulaChart.clear();
+                    el.innerHTML = '❌ ' + escapeHtml(data.msg || '加载失败');
+                    return;
+                }
+                nebulaRows = data.rows || [];
+                nebulaWeighted = data.weighted !== false;
+                nebulaFilter = 'all';
+                document.getElementById('nebulaSearch').value = '';
+                renderNebula();
+            }).catch(e => alert('记忆加载失败：' + e));
+    }
+
+    function filteredRows() {
+        if (nebulaFilter === 'archived') return nebulaRows.filter(r => r.archived === 1);
+        if (nebulaFilter !== 'all') return nebulaRows.filter(r => (r.memType || 'event') === nebulaFilter);
+        return nebulaRows;
+    }
+
+    function setNebulaFilter(key) { nebulaFilter = key; renderNebula(); }
+
+    function renderChips() {
+        const defs = [{key: 'all', label: '✨ 全部'}, {key: 'archived', label: '📦 已归档'}]
+            .concat(Object.keys(TYPE_CFG).map(t => ({key: t, label: TYPE_CFG[t].label})));
+        document.getElementById('nebulaChips').innerHTML = defs.map(d => {
+            const on = nebulaFilter === d.key ? ' on' : '';
+            const bc = TYPE_CFG[d.key] ? ' style="--bc:' + typeColor(d.key) + '"' : '';
+            return '<span class="chip' + on + '"' + bc + ' onclick="setNebulaFilter(\'' + d.key + '\')">' + d.label + '</span>';
+        }).join('');
+    }
+
+    function updateStats() {
+        let active = 0, wither = 0, archived = 0;
+        for (const r of nebulaRows) {
+            if (r.archived === 1) archived++;
+            else if (idleDays(r) >= 7) wither++;
+            else active++;
+        }
+        document.getElementById('nebulaStats').textContent =
+            '✨ 共 ' + nebulaRows.length + ' 条 · 在册 ' + active + ' · 淡忘中 ' + wither + ' · 已归档 ' + archived
+            + (nebulaWeighted ? '' : ' · ⚠️ weight 列未启用（sql/p2_memory_weight.sql 未执行），按重要度渲染');
+    }
+
+    function renderNebula() {
+        renderChips();
+        updateStats();
+        const el = document.getElementById('nebulaChart');
+        if (!window.echarts) { el.innerHTML = '❌ echarts.min.js 加载失败'; return; }
+        if (!nebulaChart) { el.innerHTML = ''; nebulaChart = echarts.init(el); }
+        buildAndSet(filteredRows());
+    }
+
+    function buildAndSet(rows) {
+        const nodes = [], links = [];
+        // 中心节点
+        nodes.push({
+            id: 'root', name: '💗 幽幽的主人', kind: 'root', symbolSize: 62,
+            itemStyle: {color: cssVar('--pink'), shadowBlur: 22, shadowColor: cssVar('--accent-glow')},
+            label: {show: true, fontSize: 13, fontWeight: 'bold', color: cssVar('--text')}
+        });
+        // 标签聚合：type -> {tag: count}
+        const tagAgg = {};
+        for (const r of rows) {
+            const t = r.memType || 'event';
+            if (!tagAgg[t]) tagAgg[t] = {};
+            for (const tag of splitTags(r.tags)) tagAgg[t][tag] = (tagAgg[t][tag] || 0) + 1;
+        }
+        const typePresent = new Set(rows.map(r => r.memType || 'event'));
+        // 类型层
+        for (const t of Object.keys(TYPE_CFG)) {
+            if (!typePresent.has(t)) continue;
+            const cnt = rows.filter(r => (r.memType || 'event') === t).length;
+            nodes.push({
+                id: 'type:' + t, name: TYPE_CFG[t].label + ' ' + cnt, kind: 'type',
+                symbolSize: 30 + Math.min(16, cnt * 2),
+                itemStyle: {color: typeColor(t), opacity: 0.95},
+                label: {show: true, fontSize: 12, fontWeight: 'bold', color: cssVar('--text')}
+            });
+            links.push({source: 'root', target: 'type:' + t, lineStyle: {width: 2, opacity: 0.55}});
+        }
+        // 标签层
+        for (const t of Object.keys(tagAgg)) {
+            for (const tag of Object.keys(tagAgg[t])) {
+                nodes.push({
+                    id: 'tag:' + t + ':' + tag, name: '#' + tag, kind: 'tag',
+                    symbolSize: 12 + Math.min(10, tagAgg[t][tag] * 3),
+                    itemStyle: {color: typeColor(t), opacity: 0.75},
+                    label: {show: true, fontSize: 10.5, color: cssVar('--text-dim')}
+                });
+                links.push({source: 'type:' + t, target: 'tag:' + t + ':' + tag, lineStyle: {opacity: 0.35}});
+            }
+        }
+        // 记忆叶子：大小=权重，枯黄=闲置 7 天+，灰虚线=已归档
+        for (const r of rows) {
+            const t = r.memType || 'event';
+            const w = (typeof r.weight === 'number') ? r.weight : null;
+            const archived = r.archived === 1;
+            const withered = !archived && idleDays(r) >= 7;
+            let size, color, opacity;
+            if (archived) {
+                size = 9; color = cssVar('--text-faint'); opacity = 0.35;
+            } else if (withered) {
+                size = Math.max(8, w == null ? 10 : 8 + w * 0.16); color = cssVar('--gold'); opacity = 0.55;
+            } else {
+                size = w == null ? 8 + clampImp(r.importance) * 2.5 : 8 + w * 0.18;
+                color = typeColor(t); opacity = 0.95;
+            }
+            const tags = splitTags(r.tags);
+            nodes.push({
+                id: 'm:' + r.id, name: shortText(r.content, 14), kind: 'memory', raw: r,
+                symbolSize: size,
+                itemStyle: {color: color, opacity: opacity, borderColor: color,
+                            borderWidth: archived ? 1.5 : 0, borderType: archived ? 'dashed' : 'solid'},
+                label: {show: size >= 14, fontSize: 10, color: cssVar('--text-dim')}
+            });
+            if (tags.length) {
+                for (const tag of tags) {
+                    const nid = 'tag:' + t + ':' + tag;
+                    if (nodes.some(n => n.id === nid)) links.push({source: nid, target: 'm:' + r.id, lineStyle: {opacity: 0.3}});
+                }
+            } else {
+                links.push({source: 'type:' + t, target: 'm:' + r.id, lineStyle: {opacity: 0.3}});
+            }
+        }
+        nebulaNodes = nodes;
+        nebulaChart.setOption({
+            backgroundColor: 'transparent',
+            tooltip: {
+                confine: true, extraCssText: 'max-width:320px;white-space:normal;',
+                formatter: p => {
+                    if (p.data.kind !== 'memory') return escapeHtml(p.name);
+                    const r = p.data.raw;
+                    return '<b>' + escapeHtml(typeLabel(r.memType)) + '</b> · 权重 ' + (r.weight == null ? '-' : r.weight)
+                        + ' · 重要度 ' + (r.importance == null ? '-' : r.importance)
+                        + ' · 闲置 ' + idleDays(r) + ' 天' + (r.archived === 1 ? ' · 已归档' : '')
+                        + '<br>' + escapeHtml(r.content);
+                }
+            },
+            series: [{
+                type: 'graph', layout: 'force', roam: true, draggable: true,
+                data: nodes, links: links,
+                force: {repulsion: 300, edgeLength: [28, 100], gravity: 0.08, layoutAnimation: true},
+                label: {position: 'right'},
+                lineStyle: {color: cssVar('--border-strong'), curveness: 0.08},
+                emphasis: {focus: 'adjacency', itemStyle: {shadowBlur: 18, shadowColor: cssVar('--accent-glow')}},
+                scaleLimit: {min: 0.3, max: 5}
+            }]
+        }, true);
+        nebulaChart.off('click');
+        nebulaChart.on('click', p => {
+            if (p.dataType === 'node' && p.data.kind === 'memory') openDrawer(p.data.raw.id);
+        });
+    }
+
+    // 搜索：命中发光，其余淡出（只改样式不重建布局）
+    function applyNebulaSearch() {
+        if (!nebulaChart) return;
+        const kw = document.getElementById('nebulaSearch').value.trim().toLowerCase();
+        const data = JSON.parse(JSON.stringify(nebulaNodes));
+        for (const n of data) {
+            if (n.kind !== 'memory') continue;
+            if (!kw) continue;
+            const hit = ((n.raw.content || '') + ' ' + (n.raw.tags || '')).toLowerCase().includes(kw);
+            n.itemStyle.opacity = hit ? 1 : 0.08;
+            if (hit) {
+                n.itemStyle.shadowBlur = 14;
+                n.itemStyle.shadowColor = cssVar('--pink');
+                n.symbolSize = Math.max(n.symbolSize, 16);
+            }
+        }
+        nebulaChart.setOption({series: [{data: data}]});
+    }
+
+    // ===== 记忆详情抽屉 =====
+    let drawerMemId = null;
+    function openDrawer(id) {
+        const r = nebulaRows.find(x => String(x.id) === String(id));
+        if (!r) return;
+        drawerMemId = r.id;
+        document.getElementById('drawerMeta').innerHTML =
+            escapeHtml(typeLabel(r.memType)) + ' · 权重 ' + (r.weight == null ? '-' : r.weight)
+            + ' · 重要度 ' + (r.importance == null ? '-' : r.importance)
+            + ' · 闲置 ' + idleDays(r) + ' 天 · 创建于 '
+            + escapeHtml(String(r.createdAt || '').slice(0, 16).replace('T', ' '));
+        document.getElementById('drawerContent').value = r.content || '';
+        document.getElementById('drawerTags').value = r.tags || '';
+        document.getElementById('drawerImportance').value = String(clampImp(r.importance));
+        document.getElementById('drawerType').value = r.memType || 'event';
+        document.getElementById('drawerArchiveBtn').textContent = r.archived === 1 ? '♻️ 恢复' : '📦 归档';
+        document.getElementById('drawerMsg').textContent = '';
+        document.getElementById('memDrawer').classList.add('open');
+    }
+    function closeDrawer() {
+        document.getElementById('memDrawer').classList.remove('open');
+        drawerMemId = null;
+    }
+
+    function saveDrawer() {
+        if (drawerMemId == null) return;
+        adminFetch('/api/admin/memory/update', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                id: drawerMemId,
+                content: document.getElementById('drawerContent').value,
+                tags: document.getElementById('drawerTags').value,
+                importance: document.getElementById('drawerImportance').value,
+                memType: document.getElementById('drawerType').value
+            })
+        }).then(res => res.json()).then(d => {
+            if (d.success) {
+                document.getElementById('drawerMsg').textContent = '✅ 已保存，星云即将刷新';
+                setTimeout(() => { closeDrawer(); loadMemoryTree(); }, 400);
+            } else {
+                document.getElementById('drawerMsg').textContent = '❌ ' + (d.msg || '保存失败');
+            }
+        }).catch(e => { document.getElementById('drawerMsg').textContent = '❌ ' + e; });
+    }
+
+    function archiveFromDrawer() {
+        if (drawerMemId == null) return;
+        const r = nebulaRows.find(x => String(x.id) === String(drawerMemId));
+        const next = r && r.archived === 1 ? 0 : 1;
+        if (next === 1 && !confirm('确定归档这条记忆吗？（幽幽以后想不起来了）')) return;
+        adminFetch('/api/admin/memory/archive', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: drawerMemId, archived: next})
+        }).then(res => res.json()).then(d => {
+            if (d.success) { closeDrawer(); loadMemoryTree(); }
+            else { document.getElementById('drawerMsg').textContent = '❌ ' + (d.msg || '操作失败'); }
+        }).catch(e => { document.getElementById('drawerMsg').textContent = '❌ ' + e; });
+    }
+
+    function loadAffectionCurve() {
+        const qq = document.getElementById('memUserQq').value.trim();
+        if (!qq) { alert('先填用户 QQ'); return; }
+        const days = parseInt(document.getElementById('curveDays').value) || 7;
+        adminFetch('/api/admin/state/history?userId=' + encodeURIComponent(qq) + '&days=' + days)
+            .then(res => res.json()).then(data => {
+                const canvas = document.getElementById('affectionCurve');
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = cssVar('--text-soft'); ctx.font = '12px sans-serif';
+                if (!data.success || !data.rows.length) {
+                    ctx.fillText('暂无流水数据（' + (data.msg || '刚上线还没积累，聊几轮再来') + '）', 16, 110);
+                    return;
+                }
+                const rows = data.rows;
+                const pad = {l: 44, r: 12, t: 14, b: 20};
+                const W = canvas.width - pad.l - pad.r, H = canvas.height - pad.t - pad.b;
+                let min = rows[0].affection, max = rows[0].affection;
+                for (const r of rows) { min = Math.min(min, r.affection); max = Math.max(max, r.affection); }
+                if (max - min < 50) { min -= 25; max += 25; } else { min -= 10; max += 10; }
+                const x = i => pad.l + (rows.length === 1 ? W / 2 : W * i / (rows.length - 1));
+                const y = v => pad.t + H - H * (v - min) / (max - min);
+                // 网格与刻度
+                ctx.strokeStyle = cssVar('--border');
+                for (let g = 0; g <= 4; g++) {
+                    const gy = pad.t + H * g / 4, gv = Math.round(max - (max - min) * g / 4);
+                    ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(pad.l + W, gy); ctx.stroke();
+                    ctx.fillStyle = cssVar('--text-dim'); ctx.fillText(String(gv), 6, gy + 4);
+                }
+                // 曲线
+                ctx.strokeStyle = cssVar('--pink'); ctx.lineWidth = 2; ctx.beginPath();
+                rows.forEach((r, i) => i === 0 ? ctx.moveTo(x(i), y(r.affection)) : ctx.lineTo(x(i), y(r.affection)));
+                ctx.stroke();
+                // 首末点数值
+                ctx.fillStyle = cssVar('--pink');
+                ctx.fillText(String(rows[0].affection), x(0) + 4, y(rows[0].affection) - 6);
+                ctx.fillText(String(rows[rows.length - 1].affection), x(rows.length - 1) - 30, y(rows[rows.length - 1].affection) - 6);
+                ctx.fillStyle = '#7c7f93';
+                ctx.fillText(rows[0].createdAt.slice(5, 16).replace('T', ' '), pad.l, canvas.height - 4);
+                ctx.fillText(rows[rows.length - 1].createdAt.slice(5, 16).replace('T', ' '), canvas.width - 100, canvas.height - 4);
+            }).catch(e => alert('曲线加载失败：' + e));
+    }
+
+    function loadGamification(qq) {
+        adminFetch('/api/admin/gamification/list?userId=' + encodeURIComponent(qq))
+            .then(res => res.json()).then(data => {
+                const taskBox = document.getElementById('taskBox');
+                const achBox = document.getElementById('achieveBox');
+                if (!data.success) { taskBox.innerHTML = '❌ 加载失败'; return; }
+                const defs = [
+                    {code:'chat5', icon:'🗣️', title:'陪幽幽聊 5 句', target:5},
+                    {code:'praise1', icon:'🍬', title:'彩虹屁夸幽幽 1 次', target:1}
+                ];
+                taskBox.innerHTML = defs.map(t => {
+                    const cur = Math.min(data.tasks[t.code] || 0, t.target);
+                    const done = cur >= t.target;
+                    const pct = Math.round(100 * cur / t.target);
+                    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:13px;">'
+                        + '<span style="width:150px;">' + t.icon + ' ' + t.title + '</span>'
+                        + '<div style="flex:1;height:10px;background:#dce0e8;border-radius:5px;overflow:hidden;">'
+                        + '<div style="width:' + pct + '%;height:100%;background:' + (done ? '#40a02b' : '#1e66f5') + ';"></div></div>'
+                        + '<span style="color:#7c7f93;font-size:12px;width:44px;">' + cur + '/' + t.target + (done ? ' ✅' : '') + '</span></div>';
+                }).join('');
+                const catalog = [
+                    {code:'first_words', icon:'🌱', title:'初次对话', desc:'第一次和幽幽说话'},
+                    {code:'week_company', icon:'📅', title:'相伴七日', desc:'认识满 7 天'},
+                    {code:'hundred_rounds', icon:'💬', title:'百句之交', desc:'累计聊满 100 句'},
+                    {code:'soul_memory', icon:'🧠', title:'记忆图谱', desc:'幽幽记了你 50 条记忆'},
+                    {code:'deep_bond', icon:'💗', title:'情根深种', desc:'好感度达到 6000'},
+                    {code:'true_love', icon:'💞', title:'十级恋人', desc:'好感度拉满 10000'}
+                ];
+                achBox.innerHTML = catalog.map(a => {
+                    const got = (data.unlocked || []).includes(a.code);
+                    const when = (data.unlockedAt || {})[a.code];
+                    return '<div title="' + a.desc + '" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;'
+                        + 'border-radius:20px;font-size:12.5px;border:1px solid ' + (got ? '#df8e1d' : '#dce0e8') + ';'
+                        + 'color:' + (got ? '#df8e1d' : '#7c7f93') + ';">'
+                        + (got ? a.icon : '🔒') + ' ' + a.title
+                        + (got && when ? ' <small style="opacity:0.75;">' + when + '</small>' : '')
+                        + '</div>';
+                }).join('');
+            }).catch(() => {});
+    }
+
+    function loadGallery() {
+        adminFetch('/api/admin/gallery/list')
+            .then(res => res.json()).then(data => {
+                const grid = document.getElementById('galleryGrid');
+                const items = data.items || [];
+                if (!items.length) { grid.innerHTML = '<small style="color:#7c7f93;">还没有生成过图片，聊出一次自拍/表情包就会出现在这里</small>'; return; }
+                grid.innerHTML = items.map(p => {
+                    const day = p.split('/')[0];
+                    return '<div class="gallery-item">'
+                        + '<img src="/api/admin/gallery/file?path=' + encodeURIComponent(p) + '&adminKey=' + encodeURIComponent(getAdminKey()) + '" loading="lazy">'
+                        + '<div class="cap">' + day.slice(4, 6) + '月' + day.slice(6, 8) + '日</div>'
+                        + '</div>';
+                }).join('');
+            }).catch(e => alert('画廊加载失败：' + e));
+    }
+
+    // 页面加载自动回填
+    window.onload = function() {
+        initTheme();
+        adminFetch('/api/admin/load')
+            .then(res => res.json())
+            .then(data => {
+                if(data.zhipuKey) document.getElementById('zhipuKey').value = data.zhipuKey;
+                if(data.apiUrl) document.getElementById('apiUrl').value = data.apiUrl;
+                if(data.model) document.getElementById('model').value = data.model;
+                if(data.selfQq) document.getElementById('selfQq').value = data.selfQq;
+                if(data.masterQq) document.getElementById('masterQq').value = data.masterQq;
+                if(data.masterQq) document.getElementById('memUserQq').value = data.masterQq;
+                if(data.persona) document.getElementById('persona').value = data.persona;
+                if(data.ttsKey) document.getElementById('ttsKey').value = data.ttsKey;
+                if(data.ttsMode) document.getElementById('ttsMode').value = data.ttsMode;
+                if(data.ttsUrl) document.getElementById('ttsUrl').value = data.ttsUrl;
+                if(data.ttsVoice) document.getElementById('ttsVoice').value = data.ttsVoice;
+                if(data.ttsModel) document.getElementById('ttsModel').value = data.ttsModel;
+                if(data.ttsLocalUrl) document.getElementById('ttsLocalUrl').value = data.ttsLocalUrl;
+                if(data.ttsLocalVoice) document.getElementById('ttsLocalVoice').value = data.ttsLocalVoice;
+                if(data.ttsLocalPrompt) document.getElementById('ttsLocalPrompt').value = data.ttsLocalPrompt;
+                if(data.ttsPresetDelegate) document.getElementById('ttsPresetDelegate').value = data.ttsPresetDelegate;
+                if(data.masterJob) document.getElementById('masterJob').value = data.masterJob;
+                if(data.quietStart) document.getElementById('quietStart').value = data.quietStart;
+                if(data.quietEnd) document.getElementById('quietEnd').value = data.quietEnd;
+                if(data.proactiveDailyLimit) document.getElementById('proactiveDailyLimit').value = data.proactiveDailyLimit;
+                if(data.activeChatTtlSeconds) document.getElementById('activeChatTtlSeconds').value = data.activeChatTtlSeconds;
+                if(data.randomDelayMaxMinutes) document.getElementById('randomDelayMaxMinutes').value = data.randomDelayMaxMinutes;
+                if(data.initialAffectionMaster) document.getElementById('initialAffectionMaster').value = data.initialAffectionMaster;
+                if(data.initialAffectionOther) document.getElementById('initialAffectionOther').value = data.initialAffectionOther;
+                if(data.affectionStepLimit) document.getElementById('affectionStepLimit').value = data.affectionStepLimit;
+                if(data.affectionDailyNormalLimit) document.getElementById('affectionDailyNormalLimit').value = data.affectionDailyNormalLimit;
+                if(data.affectionExtremeBonusMin) document.getElementById('affectionExtremeBonusMin').value = data.affectionExtremeBonusMin;
+                if(data.affectionExtremeBonusMax) document.getElementById('affectionExtremeBonusMax').value = data.affectionExtremeBonusMax;
+                if(data.affectionExtremePenalty) document.getElementById('affectionExtremePenalty').value = data.affectionExtremePenalty;
+                if(data.affectionLevelJumpLimit) document.getElementById('affectionLevelJumpLimit').value = data.affectionLevelJumpLimit;
+                if(data.memoryWeightInit) document.getElementById('memoryWeightInit').value = data.memoryWeightInit;
+                if(data.memoryBoost) document.getElementById('memoryBoost').value = data.memoryBoost;
+                if(data.memoryWeightMax) document.getElementById('memoryWeightMax').value = data.memoryWeightMax;
+                if(data.memoryDecay) document.getElementById('memoryDecay').value = data.memoryDecay;
+                if(data.memoryDecayDays) document.getElementById('memoryDecayDays').value = data.memoryDecayDays;
+                if(data.petEnabled) document.getElementById('petEnabled').value = data.petEnabled;
+                if(data.petScreenWatchEnabled) document.getElementById('petScreenWatchEnabled').value = data.petScreenWatchEnabled;
+                if(data.petScreenWatchIntervalMinutes) document.getElementById('petScreenWatchIntervalMinutes').value = data.petScreenWatchIntervalMinutes;
+                if(data.petScreenMinIntervalSeconds) document.getElementById('petScreenMinIntervalSeconds').value = data.petScreenMinIntervalSeconds;
+                if(data.petScreenDailyLimit) document.getElementById('petScreenDailyLimit').value = data.petScreenDailyLimit;
+                if(data.visionModel) document.getElementById('visionModel').value = data.visionModel;
+                if(data.qzoneEnabled) document.getElementById('qzoneEnabled').value = data.qzoneEnabled;
+                if(data.qzoneDailyLimit) document.getElementById('qzoneDailyLimit').value = data.qzoneDailyLimit;
+                if(data.imageGenEnabled) document.getElementById('imageGenEnabled').value = data.imageGenEnabled;
+                if(data.comfyuiUrl) document.getElementById('comfyuiUrl').value = data.comfyuiUrl;
+                if(data.imageWorkflowDir) document.getElementById('imageWorkflowDir').value = data.imageWorkflowDir;
+                if(data.imageGenTimeoutMs) document.getElementById('imageGenTimeoutMs').value = data.imageGenTimeoutMs;
+                if(data.wechatEnabled) document.getElementById('wechatEnabled').value = data.wechatEnabled;
+                if(data.wechatApiUrl) document.getElementById('wechatApiUrl').value = data.wechatApiUrl;
+                if(data.wechatAdminKey) document.getElementById('wechatAdminKey').value = data.wechatAdminKey;
+                if(data.wechatToken) document.getElementById('wechatToken').value = data.wechatToken;
+                if(data.wechatSelfWxid) document.getElementById('wechatSelfWxid').value = data.wechatSelfWxid;
+                if(data.wechatMasterWxid) document.getElementById('wechatMasterWxid').value = data.wechatMasterWxid;
+                if(data.mediaEnabled) document.getElementById('mediaEnabled').value = data.mediaEnabled;
+                if(data.mediaAgentToken !== undefined && data.mediaAgentToken !== null) document.getElementById('mediaAgentToken').value = data.mediaAgentToken;
+                if(data.mediaMasterDouyinId !== undefined && data.mediaMasterDouyinId !== null) document.getElementById('mediaMasterDouyinId').value = data.mediaMasterDouyinId;
+                if(data.mediaDmWhitelist !== undefined && data.mediaDmWhitelist !== null) document.getElementById('mediaDmWhitelist').value = data.mediaDmWhitelist;
+                if(data.mediaFeedStartHour) document.getElementById('mediaFeedStartHour').value = data.mediaFeedStartHour;
+                if(data.mediaFeedEndHour) document.getElementById('mediaFeedEndHour').value = data.mediaFeedEndHour;
+                if(data.mediaWatchDailyMinutes) document.getElementById('mediaWatchDailyMinutes').value = data.mediaWatchDailyMinutes;
+                if(data.mediaShareDailyLimit) document.getElementById('mediaShareDailyLimit').value = data.mediaShareDailyLimit;
+                if(data.mediaCommentDailyLimit) document.getElementById('mediaCommentDailyLimit').value = data.mediaCommentDailyLimit;
+                if(data.mediaShareIntervalMinutes) document.getElementById('mediaShareIntervalMinutes').value = data.mediaShareIntervalMinutes;
+                if(data.mediaReadDelayMinSec) document.getElementById('mediaReadDelayMinSec').value = data.mediaReadDelayMinSec;
+                if(data.mediaReadDelayMaxSec) document.getElementById('mediaReadDelayMaxSec').value = data.mediaReadDelayMaxSec;
+                if(data.mediaSkipKeywords !== undefined && data.mediaSkipKeywords !== null) document.getElementById('mediaSkipKeywords').value = data.mediaSkipKeywords;
+                if(data.mediaWatchMinDurationSec) document.getElementById('mediaWatchMinDurationSec').value = data.mediaWatchMinDurationSec;
+                if(data.adminKey !== undefined && data.adminKey !== null) document.getElementById('adminKey').value = data.adminKey;
+            })
+            .catch(err => {
+                if (err.message === 'needAuth') alert('后台密钥缺失或错误，刷新页面重新输入！');
+            });
+    };
+
+    // 保存逻辑（全量提交）
+    function saveConfig() {
+        // 必填项校验
+        if(!document.getElementById('zhipuKey').value || !document.getElementById('apiUrl').value || !document.getElementById('model').value) {
+            alert("请去【AI 核心】标签页填写完整必填项！");
+            switchTab('tab-ai');
+            return;
+        }
+        if(!document.getElementById('selfQq').value || !document.getElementById('masterQq').value) {
+            alert("请去【账号人设】标签页填写 QQ 号！");
+            switchTab('tab-qq');
+            return;
+        }
+
+        const data = {
+            adminKey: document.getElementById('adminKey').value,
+            zhipuKey: document.getElementById('zhipuKey').value,
+            apiUrl: document.getElementById('apiUrl').value,
+            model: document.getElementById('model').value,
+            selfQq: document.getElementById('selfQq').value,
+            masterQq: document.getElementById('masterQq').value,
+            persona: document.getElementById('persona').value,
+            ttsKey: document.getElementById('ttsKey').value,
+            ttsMode: document.getElementById('ttsMode').value,
+            ttsUrl: document.getElementById('ttsUrl').value,
+            ttsVoice: document.getElementById('ttsVoice').value,
+            ttsModel: document.getElementById('ttsModel').value,
+            ttsLocalUrl: document.getElementById('ttsLocalUrl').value,
+            ttsLocalVoice: document.getElementById('ttsLocalVoice').value,
+            ttsLocalPrompt: document.getElementById('ttsLocalPrompt').value,
+            ttsPresetDelegate: document.getElementById('ttsPresetDelegate').value,
+            masterJob: document.getElementById('masterJob').value,
+            quietStart: document.getElementById('quietStart').value,
+            quietEnd: document.getElementById('quietEnd').value,
+            proactiveDailyLimit: document.getElementById('proactiveDailyLimit').value,
+            activeChatTtlSeconds: document.getElementById('activeChatTtlSeconds').value,
+            randomDelayMaxMinutes: document.getElementById('randomDelayMaxMinutes').value,
+            initialAffectionMaster: document.getElementById('initialAffectionMaster').value,
+            initialAffectionOther: document.getElementById('initialAffectionOther').value,
+            affectionStepLimit: document.getElementById('affectionStepLimit').value,
+            affectionDailyNormalLimit: document.getElementById('affectionDailyNormalLimit').value,
+            affectionExtremeBonusMin: document.getElementById('affectionExtremeBonusMin').value,
+            affectionExtremeBonusMax: document.getElementById('affectionExtremeBonusMax').value,
+            affectionExtremePenalty: document.getElementById('affectionExtremePenalty').value,
+            affectionLevelJumpLimit: document.getElementById('affectionLevelJumpLimit').value,
+            memoryWeightInit: document.getElementById('memoryWeightInit').value,
+            memoryBoost: document.getElementById('memoryBoost').value,
+            memoryWeightMax: document.getElementById('memoryWeightMax').value,
+            memoryDecay: document.getElementById('memoryDecay').value,
+            memoryDecayDays: document.getElementById('memoryDecayDays').value,
+            petEnabled: document.getElementById('petEnabled').value,
+            petScreenWatchEnabled: document.getElementById('petScreenWatchEnabled').value,
+            petScreenWatchIntervalMinutes: document.getElementById('petScreenWatchIntervalMinutes').value,
+            petScreenMinIntervalSeconds: document.getElementById('petScreenMinIntervalSeconds').value,
+            petScreenDailyLimit: document.getElementById('petScreenDailyLimit').value,
+            visionModel: document.getElementById('visionModel').value,
+            qzoneEnabled: document.getElementById('qzoneEnabled').value,
+            qzoneDailyLimit: document.getElementById('qzoneDailyLimit').value,
+            imageGenEnabled: document.getElementById('imageGenEnabled').value,
+            comfyuiUrl: document.getElementById('comfyuiUrl').value,
+            imageWorkflowDir: document.getElementById('imageWorkflowDir').value,
+            imageGenTimeoutMs: document.getElementById('imageGenTimeoutMs').value,
+            wechatEnabled: document.getElementById('wechatEnabled').value,
+            wechatApiUrl: document.getElementById('wechatApiUrl').value,
+            wechatAdminKey: document.getElementById('wechatAdminKey').value,
+            wechatToken: document.getElementById('wechatToken').value,
+            wechatSelfWxid: document.getElementById('wechatSelfWxid').value,
+            wechatMasterWxid: document.getElementById('wechatMasterWxid').value,
+            mediaEnabled: document.getElementById('mediaEnabled').value,
+            mediaAgentToken: document.getElementById('mediaAgentToken').value,
+            mediaMasterDouyinId: document.getElementById('mediaMasterDouyinId').value,
+            mediaDmWhitelist: document.getElementById('mediaDmWhitelist').value,
+            mediaFeedStartHour: document.getElementById('mediaFeedStartHour').value,
+            mediaFeedEndHour: document.getElementById('mediaFeedEndHour').value,
+            mediaWatchDailyMinutes: document.getElementById('mediaWatchDailyMinutes').value,
+            mediaShareDailyLimit: document.getElementById('mediaShareDailyLimit').value,
+            mediaCommentDailyLimit: document.getElementById('mediaCommentDailyLimit').value,
+            mediaShareIntervalMinutes: document.getElementById('mediaShareIntervalMinutes').value,
+            mediaReadDelayMinSec: document.getElementById('mediaReadDelayMinSec').value,
+            mediaReadDelayMaxSec: document.getElementById('mediaReadDelayMaxSec').value,
+            mediaSkipKeywords: document.getElementById('mediaSkipKeywords').value,
+            mediaWatchMinDurationSec: document.getElementById('mediaWatchMinDurationSec').value
+            // P5：ttsUrl / ttsMode 等语音字段已恢复提交（三引擎策略）
+        };
+
+        adminFetch('/api/admin/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        })
+        .then(res => res.json())
+        .then(res => {
+            alert(res.msg);
+            // 密钥可能刚被修改：保存成功后同步本地缓存，避免下次请求 401
+            if (res.success && document.getElementById('adminKey').value) {
+                localStorage.setItem('youyou_admin_key', document.getElementById('adminKey').value);
+            }
+        })
+        .catch(err => {
+            if (err.message === 'needAuth') { alert('后台密钥缺失或错误，请重新输入后再保存！'); return; }
+            alert("保存失败，请检查网络或后台日志！");
+        });
+    }
+</script>
+</body>
+</html>

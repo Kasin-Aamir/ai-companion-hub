@@ -76,17 +76,25 @@ data/audio/*.wav
 # ============ äº¤ä»˜åŒ…äºŒè¿›åˆ¶ï¼ˆæ„å»ºäº§ç‰©ï¼Œä¸æäº¤ï¼‰ ============
 deploy/ç”¨æˆ·äº¤ä»˜ç‰ˆ/jar/
 
+# ============ RAG è¿è¡Œæ—¶äº§ç‰©/æœ¬åœ°æ¨¡å‹ï¼ˆä¸æäº¤ï¼‰ ============
+data/rag/
+data/models/
+rag/.env
+tools/rag-eval/reports/
+__pycache__/
+*.pyc
+
 # ============ ç³»ç»Ÿæ–‡ä»¶ ============
 Thumbs.db
 desktop.ini
 .DS_Store
 
 
-# ============ ÕæÊµÅäÖÃ²»Èë¿â£¨Ö»Ìá½» example£© ============
+# ============ ï¿½ï¿½Êµï¿½ï¿½ï¿½Ã²ï¿½ï¿½ï¿½â£¨Ö»ï¿½á½» exampleï¿½ï¿½ ============
 src/main/resources/application.yml
 !src/main/resources/application.example.yml
 
-# ============ ²¿Êğ²àº¬ÔËĞĞÊ±Æ¾¾İµÄÅäÖÃ£¨°şÀëºóÈë¿â£© ============
+# ============ ï¿½ï¿½ï¿½ï¿½àº¬ï¿½ï¿½ï¿½ï¿½Ê±Æ¾ï¿½İµï¿½ï¿½ï¿½ï¿½Ã£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½â£© ============
 deploy/server/docker-compose.yml
 deploy/server/bot-config.server.json
 deploy/server/frps/frps.ini

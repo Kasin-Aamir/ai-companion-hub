@@ -1,0 +1,10 @@
+{
+  "_comment": "judge 走 OpenAI 兼容接口。千帆 v2 默认端点如下；model 必须填千帆控制台的模型 ID，glm-4-plus 只是占位。key 只读环境变量，禁止写入本文件。",
+  "mode": "auto",
+  "base_url": "https://qianfan.baidubce.com/v2",
+  "model": "glm-4-plus",
+  "api_key_env": "QIANFAN_API_KEY",
+  "temperature": 0,
+  "max_cases": 50,
+  "timeout_s": 60
+}

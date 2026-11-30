@@ -1,0 +1,54 @@
+{
+  "meta": {
+    "target": "mock",
+    "base_url": "",
+    "index_version": "mock-lexical",
+    "embedder": "",
+    "judge": "rule",
+    "started_at": "2026-11-30T15:00:23-08:00",
+    "finished_at": "2026-11-30T15:00:23-08:00",
+    "dataset": "all"
+  },
+  "summary": {
+    "total": 50,
+    "qa_cases": 40,
+    "permission_cases": 10,
+    "recall@1": 0.9166666666666666,
+    "recall@5": 1.0,
+    "recall@10": 1.0,
+    "mrr": 1.0,
+    "ndcg@10": 1.0,
+    "hit@5": 1.0,
+    "empty_rate": 0.12,
+    "abstain_accuracy": 0.3,
+    "permission_leaks": 0,
+    "latency_p50_ms": 0.0,
+    "latency_p95_ms": 0.0
+  },
+  "by_category": {
+    "fact": {
+      "count": 20,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "empty_rate": 0.0
+    },
+    "multi": {
+      "count": 10,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "empty_rate": 0.0
+    },
+    "abstain": {
+      "count": 10,
+      "recall@5": null,
+      "mrr": null,
+      "empty_rate": 0.5
+    },
+    "permission": {
+      "count": 10,
+      "recall@5": null,
+      "mrr": null,
+      "empty_rate": 0.1
+    }
+  }
+}

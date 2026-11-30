@@ -1,0 +1,54 @@
+{
+  "meta": {
+    "target": "local",
+    "base_url": "http://127.0.0.1:8100",
+    "index_version": "000012",
+    "embedder": "local-bge",
+    "judge": "rule",
+    "started_at": "2026-11-30T15:01:30-08:00",
+    "finished_at": "2026-11-30T15:01:31-08:00",
+    "dataset": "all"
+  },
+  "summary": {
+    "total": 50,
+    "qa_cases": 40,
+    "permission_cases": 10,
+    "recall@1": 0.8833333333333333,
+    "recall@5": 0.9333333333333333,
+    "recall@10": 0.9333333333333333,
+    "mrr": 0.9666666666666667,
+    "ndcg@10": 0.9408764795176973,
+    "hit@5": 0.9666666666666667,
+    "empty_rate": 0.32,
+    "abstain_accuracy": 0.75,
+    "permission_leaks": 0,
+    "latency_p50_ms": 12.0,
+    "latency_p95_ms": 15.0
+  },
+  "by_category": {
+    "fact": {
+      "count": 20,
+      "recall@5": 1.0,
+      "mrr": 1.0,
+      "empty_rate": 0.0
+    },
+    "multi": {
+      "count": 10,
+      "recall@5": 0.8,
+      "mrr": 0.9,
+      "empty_rate": 0.1
+    },
+    "abstain": {
+      "count": 10,
+      "recall@5": null,
+      "mrr": null,
+      "empty_rate": 1.0
+    },
+    "permission": {
+      "count": 10,
+      "recall@5": null,
+      "mrr": null,
+      "empty_rate": 0.5
+    }
+  }
+}

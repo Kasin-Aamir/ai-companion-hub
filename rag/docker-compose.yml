@@ -1,0 +1,53 @@
+# QQbot RAG 双服务编排（复用宿主机 MySQL；Qdrant 容器化）
+# 用法：cp .env.example .env 填连接串 → docker compose up -d --build
+# 内存预算：qdrant ~300M + ingestion ~700M（含 torch/BGE）+ retrieval ~700M ≈ 1.7G
+# 2G 机器建议只开 retrieval + qdrant，ingestion 按需启动或与 retrieval 合并部署。
+name: youyou-rag
+
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    container_name: youyou-qdrant
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+
+  ingestion:
+    build:
+      context: ..
+      dockerfile: rag/docker/ingestion.Dockerfile
+    image: youyou-rag-ingestion:latest
+    container_name: youyou-rag-ingestion
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 1024m
+    env_file: .env
+    environment:
+      RAG_QDRANT_URL: http://127.0.0.1:6333
+      RAG_EMBED_PROVIDER: local
+      RAG_EMBED_MODEL_PATH: /app/data/models/bge-small-zh-v1.5
+    volumes:
+      - ./data/models:/app/data/models:ro
+      - ./data/files:/app/data/files
+      - ./data/rag:/app/data/rag
+
+  retrieval:
+    build:
+      context: ..
+      dockerfile: rag/docker/retrieval.Dockerfile
+    image: youyou-rag-retrieval:latest
+    container_name: youyou-rag-retrieval
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 1024m
+    env_file: .env
+    environment:
+      RAG_QDRANT_URL: http://127.0.0.1:6333
+      RAG_EMBED_PROVIDER: local
+      RAG_EMBED_MODEL_PATH: /app/data/models/bge-small-zh-v1.5
+    volumes:
+      - ./data/models:/app/data/models:ro
+      - ./data/rag:/app/data/rag

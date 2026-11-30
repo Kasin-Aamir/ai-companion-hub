@@ -38,6 +38,7 @@ public class AIService {
     private final MemoryService memoryService;
     private final com.zh.tts.TtsService ttsService;
     private final TavilySearchClient tavilySearch;
+    private final RagContextClient ragContext;
     /** 异步落库线程池（bot-io-*，2026-11-05：不再占 ForkJoinPool.commonPool） */
     private final java.util.concurrent.ExecutorService ioExecutor;
 
@@ -71,6 +72,7 @@ public class AIService {
                      MemoryService memoryService,
                      com.zh.tts.TtsService ttsService,
                      TavilySearchClient tavilySearch,
+                     RagContextClient ragContext,
                      @org.springframework.beans.factory.annotation.Qualifier("ioExecutor") java.util.concurrent.ExecutorService ioExecutor) {
         this.zhipu = zhipu;
         this.tts = tts;
@@ -83,6 +85,7 @@ public class AIService {
         this.memoryService = memoryService;
         this.ttsService = ttsService;
         this.tavilySearch = tavilySearch;
+        this.ragContext = ragContext;
         this.ioExecutor = ioExecutor;
     }
 
@@ -140,7 +143,7 @@ public class AIService {
 
             String reply;
             try {
-                reply = generateReply(userId, messages, userMessage);
+                reply = generateReply(userId, messages, userMessage, group);
             } catch (Exception apiException) {
                 log.warn("🚨 智谱 API 崩溃/被风控了！触发影帝级掩饰", apiException);
                 String excuse = ERROR_EXCUSES[new Random().nextInt(ERROR_EXCUSES.length)];
@@ -165,7 +168,16 @@ public class AIService {
      * 联网搜索（RAG）生成：闸门命中时优先 Tavily 检索→注入 system→正常生成；
      * Tavily 未配 key/失败回落智谱 web_search 工具（赠品额度）；再失败降级普通对话（铁律②）。
      */
-    private String generateReply(long userId, List<Map<String, String>> messages, String userMessage) throws Exception {
+    private String generateReply(long userId, List<Map<String, String>> messages, String userMessage, boolean group) throws Exception {
+        if (ragContext.isEnabled()) {
+            String block = ragContext.contextBlock(group ? 0L : userId, userMessage);
+            if (block != null) {
+                injectSystem(messages, "\n【知识库检索结果】\n" + block
+                        + "\n回答时优先依据以上资料；资料不足就直说不知道，不要编造。");
+                log.info("📚 RAG 知识库上下文注入: user={}", userId);
+                return callApi(toObjectMessages(messages), zhipu.getModel());
+            }
+        }
         if (zhipu.isWebSearchEnabled() && com.zh.agent.component.SearchIntentGate.shouldSearch(userMessage)) {
             String block = tavilySearch.searchBlock(userMessage);
             if (block != null) {
@@ -359,7 +371,7 @@ public class AIService {
         injectSystem(messages, envContext + "\n【对方刚发来一张图片】图片内容：" + imageDescription
                 + "。请结合图片和对方的话自然回应，不要描述你在看图。");
 
-        String reply = generateReply(userId, messages, loggedUser);
+        String reply = generateReply(userId, messages, loggedUser, group);
         com.zh.agent.component.ReplyResult parsed = responseParser.processReply(userId, reply);
         if (parsed.isBlank()) {
             return com.zh.agent.component.ReplyResult.of("（呜...本小姐看不懂这张破图）");

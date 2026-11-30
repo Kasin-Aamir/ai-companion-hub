@@ -1,0 +1,120 @@
+# RAG（rag-ingestion / rag-retrieval）
+
+QQbot 的知识入库与在线检索子系统。两个 HTTP 服务共享 MySQL 与 Qdrant，但业务职责分离：
+
+- **rag-ingestion（8101）**：文档解析、切分、去重、Embedding、索引更新、任务查询。
+- **rag-retrieval（8100）**：查询向量化、权限过滤、召回、上下文拼装。
+
+```
+QQbot (AIService)
+      │  POST /api/v1/retrieval/context
+      ▼
+rag-retrieval ──► Qdrant（向量）
+      │
+      └────────► MySQL（文档/版本/任务/索引版本）
+                    ▲
+rag-ingestion ──────┘  写文档、切块、向量化、更新索引
+```
+
+## 快速开始（本机，不依赖 Docker）
+
+```powershell
+# 1. 本地 embedding 模型（BGE-small-zh-v1.5，95MB，不调云端）
+python rag\scripts\download_embed_model.py
+
+# 2. 依赖
+python -m pip install -r rag\requirements.txt
+
+# 3. 启动（同一进程内跑两个服务，共享 Qdrant 本地实例）
+$env:RAG_DB_URL="mysql+pymysql://root:root@127.0.0.1:3306/qqbot_rag?charset=utf8mb4"
+$env:RAG_QDRANT_PATH="<LOCAL_DIR>\Word\QQbot\data\rag\qdrant-bge"
+$env:RAG_QDRANT_COLLECTION="rag_chunks_bge_v1"
+$env:RAG_TOKEN="dev-token"
+python -m rag.dev_server
+```
+
+首次启动会创建库表；`RAG_DB_URL` 不设时回落到 `data/rag/rag.db`（SQLite，仅测试）。
+Qdrant 不设 `RAG_QDRANT_URL` 时使用嵌入式本地目录；生产必须连 Qdrant 服务。
+
+## API
+
+### 入库（8101，需 `X-RAG-Token`）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/v1/documents` | JSON 导入：`doc_id/title/content/tenant/version/source`；也可传 `path`（仅允许仓库 `data/` 下） |
+| POST | `/api/v1/documents/upload` | multipart 上传 `.md/.txt/.pdf/.docx` |
+| PUT | `/api/v1/documents/{id}` | 更新（需带新 content） |
+| DELETE | `/api/v1/documents/{id}` | 软删 + 删除向量 |
+| GET | `/api/v1/documents/{id}` | 元数据与 chunk 数 |
+| POST | `/api/v1/knowledge/candidates` | 候选知识暂存 |
+| GET | `/api/v1/tasks/{id}` | 入库任务状态 |
+| GET | `/api/v1/index/status` | `index_version`、待处理任务、chunk 数、向量点数、embedder |
+
+```bash
+curl -X POST http://127.0.0.1:8101/api/v1/documents \
+  -H "X-RAG-Token: dev-token" -H "Content-Type: application/json" \
+  -d '{"doc_id":"doc-001","title":"许愿墙","content":"...","tenant":"public"}'
+```
+
+### 检索（8100，需 `X-RAG-Token`）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/v1/retrieval/search` | 返回 `results[]`、`index_version`、`trace_id`、`took_ms` |
+| POST | `/api/v1/retrieval/context` | 返回可直接注入 Prompt 的 `context` 与 `sources[]` |
+| GET | `/api/v1/index/status` | 与入库侧同口径 |
+
+搜索结果字段：`chunk_id / doc_id / doc_version / score / lexical_overlap / title / text / tenant`。
+`lexical_overlap` 是词面覆盖率，用于挡住“向量相似但没说到”的结果。
+
+## 权限模型（当前阶段）
+
+- 文档有 `tenant`：`public` 或 `user:<qq>`；`visibility` 仅作标记。
+- 检索只接受 `user_id`（服务端拼成 `tenant=user:<id>`），Qdrant 过滤器只放行 `public` + 本人。
+- **不接受调用方直接传 tenant** 作为权限依据（API 里保留 `tenant` 字段仅用于评测/管理，生产接入应只传 `user_id`）。
+- 群聊场景由 bot 传 `user_id=0` 或专用公共租户，不携带私聊身份。
+
+这是“内网可信调用 + 共享令牌”阶段的模型；公网暴露前必须换成签名身份或网关鉴权。
+
+## 一致性
+
+- MySQL 是权威（文档、版本、chunk、任务），Qdrant 是可重建索引。
+- 每次成功入库 bump 一次 `index_version`（`rag_index_state`）。
+- 评测/回归必须记录该版本；跨版本分数不可直接比较。
+- 写入顺序：先删旧向量 → 写 chunk → 写向量 → 置 `ready` → bump 版本。失败时文档标 `failed`，不会留下半套向量。
+
+## Embedding
+
+- 默认本地 `BAAI/bge-small-zh-v1.5`（512 维，CLS pooling，查询加 BGE 指令前缀）。
+- 模型目录由 `RAG_EMBED_MODEL_PATH` 指定，换模型 = 换目录 + 新 collection + 重建索引。
+- `RAG_EMBED_PROVIDER=hash` 仅用于离线单测，不代表语义质量；`zhipu` 保留但默认不启用。
+
+## 配置
+
+| 环境变量 | 默认 | 说明 |
+|---|---|---|
+| `RAG_DB_URL` | `sqlite:///<repo>/data/rag/rag.db` | 生产用 `mysql+pymysql://.../qqbot_rag?charset=utf8mb4` |
+| `RAG_QDRANT_URL` | 空 | 设置后连 Qdrant 服务；空则用本地目录 |
+| `RAG_QDRANT_PATH` | `data/rag/qdrant` | 本地模式目录 |
+| `RAG_QDRANT_COLLECTION` | `rag_chunks` | 换 embedding 时换 collection |
+| `RAG_EMBED_PROVIDER` | `auto` | `auto/local/hash/zhipu` |
+| `RAG_EMBED_MODEL_PATH` | `data/models/bge-small-zh-v1.5` | 本地模型目录 |
+| `RAG_TOKEN` | 空 | 共享令牌；生产必须设置 |
+| `RAG_MIN_SCORE` | `0.38` | 向量相似度下限 |
+| `RAG_LEXICAL_MIN` | `0.18` | 查询词覆盖率下限（低于此且相似度 <0.62 则丢弃） |
+| `RAG_TOP_K` | `10` | 默认召回数 |
+| `RAG_MAX_CONTEXT_CHARS` | `1800` | 注入 Prompt 的字符预算 |
+
+## 部署
+
+见 `DEPLOY.md`。要点：复用宿主机 MySQL 8；Qdrant 容器；两个服务 `network_mode: host`；
+2G 内存机器需评估是否合并 ingestion/retrieval（各自加载一份 BGE 约 700MB）。
+
+## 当前限制
+
+1. 没有 Rerank/Cross-Encoder；排序是向量分 + 词面闸门。
+2. 入库是同步执行；大文件会占住请求线程（任务表已留，后续可切队列）。
+3. 权限依赖内网可信调用，公网暴露前必须加身份鉴权。
+4. 只支持 md/txt/pdf/docx；扫描版 PDF 无 OCR。
+5. 生产切流未执行：QQbot 侧开关默认关闭，需人工确认后开启。

@@ -1,0 +1,75 @@
+"""HTTP API for rag-retrieval (port 8100)."""
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from ..common import db
+from ..common.auth import require_token
+from . import service
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db.init_db()
+    yield
+
+
+app = FastAPI(title="rag-retrieval", version="0.1.0", lifespan=lifespan)
+
+
+class SearchIn(BaseModel):
+    query: str
+    top_k: int = Field(default=10, ge=1, le=50)
+    user_id: str | None = None
+    tenant: str | None = None
+    session_id: str = ""
+
+
+class ContextIn(BaseModel):
+    query: str
+    top_k: int = Field(default=5, ge=1, le=20)
+    user_id: str | None = None
+    tenant: str | None = None
+    max_chars: int = Field(default=1800, ge=200, le=8000)
+    session_id: str = ""
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"ok": True, "service": "rag-retrieval"}
+
+
+@app.post("/api/v1/retrieval/search", dependencies=[Depends(require_token)])
+def search(body: SearchIn) -> dict:
+    try:
+        return service.search(body.query, body.top_k, body.user_id, body.tenant, body.session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=f"search failed: {exc}") from exc
+
+
+@app.post("/api/v1/retrieval/context", dependencies=[Depends(require_token)])
+def context(body: ContextIn) -> dict:
+    try:
+        return service.context(body.query, body.top_k, body.user_id, body.tenant,
+                               body.max_chars, body.session_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=f"context failed: {exc}") from exc
+
+
+@app.get("/api/v1/index/status", dependencies=[Depends(require_token)])
+def index_status() -> dict:
+    return service.status()

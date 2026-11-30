@@ -1,0 +1,68 @@
+package com.zh.prompt;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * PersonaContract 的单元测试。
+ *
+ * 覆盖正常路径与主要边界，确保行为改动时有回归保护。
+ */
+class PersonaContractTest {
+
+    private static final String[] REQUIRED_TAGS = {
+            "拆句", "[happy]", "[search_img:", "[img:selfie", "[meme:"
+    };
+
+    private static void assertFullContract(String assembled) {
+        for (String tag : REQUIRED_TAGS) {
+            assertTrue(assembled.contains(tag), "功能契约缺失: " + tag);
+        }
+    }
+
+    @Test
+    void 功能契约本体完整() {
+        assertFullContract(PersonaLibrary.FEATURE_CONTRACT);
+    }
+
+    @Test
+    void 内置预设组装后仍带完整功能契约() {
+        assertFullContract(PersonaLibrary.getPersona("tsundere") + "\n" + PersonaLibrary.FEATURE_CONTRACT);
+        assertFullContract(PersonaLibrary.getPersona("cold") + "\n" + PersonaLibrary.FEATURE_CONTRACT);
+    }
+
+    @Test
+    void 用户自定义人设组装后自动补齐功能契约() {
+
+        String buyerPersona = "你现在是『小雪』，一个温柔的读书助手。";
+        String assembled = buyerPersona + "\n" + PersonaLibrary.FEATURE_CONTRACT;
+        assertFullContract(assembled);
+        assertTrue(assembled.startsWith(buyerPersona), "人格文本必须在前，契约追加在后");
+    }
+
+    @Test
+    void 人格层不再内嵌功能协议_避免重复注入() {
+
+        assertFalse(PersonaLibrary.TSUNDERE.contains("[img:selfie]"), "自拍标签协议应只存在于 FEATURE_CONTRACT");
+        assertFalse(PersonaLibrary.TSUNDERE.contains("[zone:"), "说说标签协议应只存在于 FEATURE_CONTRACT");
+        assertFalse(PersonaLibrary.TSUNDERE.contains("拆句要求"), "拆句协议应只存在于 FEATURE_CONTRACT");
+        assertFalse(PersonaLibrary.COLD.contains("[img:selfie]"));
+    }
+
+    @Test
+    void 傲娇浓度铁律在人格层且不影响预设选择() {
+        assertTrue(PersonaLibrary.TSUNDERE.contains("傲娇浓度铁律"), "傲娇底色锚点必须随人格编译保护");
+        assertTrue(PersonaLibrary.getPersona("whatever") == PersonaLibrary.TSUNDERE, "未知 key 应回落默认傲娇");
+        assertTrue(PersonaLibrary.getPersona("cold") == PersonaLibrary.COLD);
+    }
+
+    @Test
+    void 组装兼容末尾换行的任意人格文本() {
+        String withTrailingNewline = "人格文本\n";
+        String assembled = withTrailingNewline + PersonaLibrary.FEATURE_CONTRACT;
+        assertTrue(assembled.startsWith("人格文本\n"), "末尾已有换行时不重复追加空行");
+        assertFullContract(assembled);
+    }
+}

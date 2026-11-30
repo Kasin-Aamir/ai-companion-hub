@@ -1,0 +1,76 @@
+# 配置模板：复制为 application.yml 后填入真实值（application.yml 已由 .gitignore 排除，不入库）
+server:
+  port: 8080
+
+spring:
+  datasource:
+    # 服务器部署时可用 MYSQL_URL 环境变量整体覆盖（容器名/内网地址），代码零改动
+    url: ${MYSQL_URL:}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:}
+      port: ${REDIS_PORT:}
+      password: ${REDIS_PASSWORD:}
+  # 多条定时任务并发执行，避免耗时的模型调用阻塞其他调度任务。
+  task:
+    scheduling:
+      pool:
+        size: 4
+      thread-name-prefix: bot-sched-
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # 走 slf4j 而不是 StdOutImpl：这样 SQL 也能进日志文件，且可用日志级别随时开关
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+# ===== 日志：控制台 + 文件双写 =====
+logging:
+  file:
+    name: logs/bot.log
+  logback:
+    rollingpolicy:
+      max-file-size: 20MB
+      max-history: 7
+      total-size-cap: 200MB
+  level:
+    root: info
+    com.zh: info
+    # 平时不打印 SQL（要排查数据库问题时改成 debug）
+    com.zh.mapper: warn
+
+# ===== QQ 机器人相关配置 =====
+bot:
+  napcat-url: ${NAPCAT_WS_URL:}
+
+  # 核心空字符串会导致 long 转换报错，必须给 0 兜底！
+  master-qq: ${MASTER_QQ:}
+  self-qq: ${SELF_QQ:}
+
+  # 相对路径
+  image-dir: ${BOT_IMAGE_DIR:}
+  audio-dir: ${BOT_AUDIO_DIR:}
+
+  alert-token: ${BOT_ALERT_TOKEN:}
+  # 后台管理鉴权密钥（admin.html 请求头 X-Admin-Key）；留空不校验，公网部署必须设置
+  admin-key: ${BOT_ADMIN_KEY:}
+  # 群聊开关、唤醒词、屏蔽名单改由 bot-config.json 管理，并通过后台热更新。
+
+# ===== 大模型（任意 OpenAI 兼容接口）=====
+# 前缀须与 LlmProperties 的 prefix 一致；旧变量名保留兼容以平滑迁移。
+llm:
+  # 建议在网页后台填写，这里只做环境变量兜底
+  api-key: ${LLM_API_KEY:${ZHIPU_API_KEY:}}
+  api-url: ${LLM_API_URL:${ZHIPU_API_URL:}}
+  model: ${LLM_MODEL:${ZHIPU_MODEL:}}
+  vision-model: ${LLM_VISION_MODEL:${ZHIPU_VISION_MODEL:}}
+
+# ===== UnifiedTTS =====
+tts:
+  # 凭据由使用者自行提供，仓库不内置任何密钥。
+  api-key: ${TTS_API_KEY:}
+  api-url: ${TTS_API_URL:}
+  voice: ${TTS_VOICE:}

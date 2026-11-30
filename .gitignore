@@ -1,0 +1,53 @@
+﻿HELP.md
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### IDE ###
+.idea
+*.iws
+*.iml
+*.ipr
+.vscode/
+
+### 构建与运行时产物 ###
+logs/
+*.log
+hs_err_pid*.log
+*.bak-*
+*.bak
+replay_*.log
+tmp/
+.tmp/
+start-summary.json
+
+### 凭据与本地配置###
+src/main/resources/application.yml
+!src/main/resources/application.example.yml
+bot-config.json
+!bot-config.template.json
+src/main/resources/persona/profile.md
+rag/.env
+rag/.env.b
+deploy/.env
+deploy/app/
+deploy/runtime/
+deploy/keys/
+*.pem
+*.key
+id_rsa*
+
+### 生成物与模型 ###
+data/rag/
+data/models/
+data/images/memes/*.png
+data/images/memes/*.jpg
+data/audio/*.wav
+tools/rag-eval/reports/
+__pycache__/
+*.pyc
+
+### 系统文件 ###
+Thumbs.db
+desktop.ini
+.DS_Store

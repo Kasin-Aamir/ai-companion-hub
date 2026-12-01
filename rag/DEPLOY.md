@@ -1,118 +1,125 @@
-# RAG 部署手册（服务器）
+# RAG 部署手册（方案 B：服务器只存 Qdrant，模型在本机）
 
-> 目标机：阿里云 ECS，2G 内存 + 3G swap，已跑宝塔 MySQL/Redis 与 bot/frps 容器。
-> 本文只描述 RAG 两服务的部署，不动现有 bot 容器。
+> 适用：阿里云 1.6G ECS + 家用 Windows 主机（同一 Tailscale 网络）。
+> 服务器不装 torch/BGE，只跑 Qdrant；文档切块、Embedding、检索都在本机。
 
-## 0. 前置检查
+## 1. 拓扑
+
+```
+QQbot（阿里云，host 网络）
+   │  RAG_BASE_URL=http://<本机TailscaleIP>:8100
+   ▼
+本机 retrieval（8100，绑 Tailscale IP）
+   │  RAG_QDRANT_URL=http://<服务器TailscaleIP>:6333
+   ▼
+阿里云 Qdrant（127.0.0.1 之外只绑 Tailscale IP，256MB 限额）
+```
+
+- 本机还跑 ingestion（8101，只绑 127.0.0.1），批量入库时写服务器 Qdrant。
+- MySQL 元数据留在本机（`qqbot_rag_b`），服务器只存向量与 chunk 文本。
+- 本机关机：bot 连续 3 次失败后熔断 60 秒，期间直接普通对话；开机后自动恢复。
+
+## 2. 服务器 Qdrant（已部署）
 
 ```bash
-free -m                 # 至少 1.5G 可用（BGE 两服务各约 700M）
-docker --version
-mysql -uroot -p -e "select version()"
+docker run -d --name youyou-qdrant --restart unless-stopped \
+  -p <服务器TailscaleIP>:6333:6333 -m 256m \
+  -v /opt/youyou/rag/qdrant:/qdrant/storage \
+  docker.1ms.run/qdrant/qdrant:v1.12.4
 ```
 
-2G 机器内存紧张，优先方案：**retrieval 单独起，ingestion 用 `docker compose run --rm` 按需跑**，
-或把两个 app 合并成一个进程（`python -m rag.dev_server` 仅限本机，不建议生产）。
-
-## 1. 建库
+验证：
 
 ```bash
-mysql -uroot -p < rag/sql/001_init.sql
+curl -s http://<服务器TailscaleIP>:6333/collections
+docker stats --no-stream youyou-qdrant
 ```
 
-确认字符集：
+实测：空载 20–60MB，12 条向量；服务器余量约 680MB。
 
-```sql
-SELECT default_character_set_name FROM information_schema.SCHEMATA WHERE schema_name='qqbot_rag';
-```
+> 服务器 DNS 曾出现公网域名解析超时，已把 eth0 DNS 补为 `223.5.5.5 119.29.29.29`；
+> 为拉镜像还加过 `oprfuxst.mirror.aliyuncs.com` 等 hosts 条目。若以后镜像拉取异常，先查这两处。
 
-## 2. 准备模型
-
-在能联网的机器上下载后 scp（服务器无境外出口，不要指望运行时拉 HuggingFace）：
+## 3. 本机启动
 
 ```powershell
-python rag\scripts\download_embed_model.py
-scp -r data\models\bge-small-zh-v1.5 root@<SERVER_IP>:/opt/youyou/rag/data/models/
+cd <LOCAL_DIR>\Word\QQbot
+Copy-Item rag\.env.b.example rag\.env.b   # 首次，填 token/库密码
+.\rag\start-home-b.bat
 ```
 
-模型 95MB，校验文件数 10 个。
+等价命令：
 
-## 3. 配置
-
-```bash
-cd /opt/youyou/rag
-cp .env.example .env
-vi .env
+```powershell
+$env:RAG_DB_URL="mysql+pymysql://root:<pwd>@127.0.0.1:3306/qqbot_rag_b?charset=utf8mb4"
+$env:RAG_QDRANT_URL="http://<服务器TailscaleIP>:6333"
+$env:RAG_QDRANT_COLLECTION="rag_chunks_bge_v1"
+$env:RAG_EMBED_PROVIDER="local"
+$env:RAG_EMBED_MODEL_PATH="<LOCAL_DIR>\Word\QQbot\data\models\bge-small-zh-v1.5"
+$env:RAG_TOKEN="<token>"
+python -m rag.dev_server --ingestion-port 8101 --retrieval-port 8100 --retrieval-host <本机TailscaleIP>
 ```
 
-`.env` 至少要有：
+取 IP：两台机器分别执行 `tailscale ip -4`。
+
+首次启动会加载并预热 BGE（约 8–20 秒），之后单次检索热态约 0.5–0.9 秒。
+
+## 4. QQbot 接入（未重启，需你确认）
+
+`application.yml` 是部署期配置，默认关闭。服务器上把以下环境变量给 bot 容器/进程：
 
 ```
-RAG_DB_URL=mysql+pymysql://root:<password>@127.0.0.1:3306/qqbot_rag?charset=utf8mb4
-RAG_TOKEN=<随机长串>
-RAG_QDRANT_COLLECTION=rag_chunks_bge_v1
-RAG_EMBED_PROVIDER=local
+RAG_ENABLED=true
+RAG_BASE_URL=http://<本机TailscaleIP>:8100
+RAG_TOKEN=<与 ingestion/retrieval 相同>
+RAG_TIMEOUT_MS=2500
+RAG_CIRCUIT_FAILURES=3
+RAG_CIRCUIT_COOLDOWN_MS=60000
 ```
 
-不要把密码提交进 git。
+然后重启 bot 才生效。**本次没有动线上 bot**。
 
-## 4. 启动
+## 5. 验证
 
-```bash
-docker compose up -d --build qdrant retrieval
-docker compose ps
-curl -s http://127.0.0.1:8100/health
-curl -s -H "X-RAG-Token: $RAG_TOKEN" http://127.0.0.1:8100/api/v1/index/status
+```powershell
+# 本机
+curl http://<本机TailscaleIP>:8100/health
+# 服务器（经 Tailscale 回本机）
+curl http://<本机TailscaleIP>:8100/health
+curl -X POST http://<本机TailscaleIP>:8100/api/v1/retrieval/search \
+  -H "X-RAG-Token: $env:RAG_TOKEN" -H "Content-Type: application/json" \
+  -d '{"query":"许愿内容最多多少字","top_k":3}'
 ```
 
-首次启动 Qdrant 会建 collection（第一次入库时）。
+50 题评测（本机）：
 
-## 5. 灌库
-
-在服务器上（或本机通过 SSH 隧道）跑批量入库：
-
-```bash
-python -m rag.scripts.ingest_dir --dir /opt/youyou/knowledge --tenant public \
-  --base-url http://127.0.0.1:8101 --token "$RAG_TOKEN"
+```powershell
+cd tools\rag-eval
+$env:RAG_EVAL_BASE_URL="http://<本机TailscaleIP>:8100"
+$env:RAG_EVAL_TOKEN="<token>"
+python -m runner.run --target local --judge rule --out reports\e2-b
 ```
 
-单个文件也可以用 HTTP 直传：
+当前基线：Recall@5 0.933 / MRR 0.967 / 泄漏 0 / P95 512ms。
 
-```bash
-curl -X POST http://127.0.0.1:8101/api/v1/documents \
-  -H "X-RAG-Token: $RAG_TOKEN" -H "Content-Type: application/json" \
-  -d '{"doc_id":"doc-001","title":"...","content":"...","tenant":"public"}'
-```
+## 6. 故障与回滚
 
-入库后等 `pending_tasks == 0`，记录 `index_version`。
+| 现象 | 处理 |
+|---|---|
+| 本机关机/休眠 | bot 熔断 60s，普通对话；本机开机后自动恢复 |
+| 本机 Tailscale IP 变化 | 改 `.env.b` 的 `RAG_RETRIEVAL_HOST`，重启本机服务，改 bot 的 `RAG_BASE_URL` |
+| 服务器 Qdrant IP 变化 | 改本机 `RAG_QDRANT_URL`，`docker run` 的 `-p` 绑定也要改 |
+| 向量丢失 | 本机 `qqbot_rag_b` 保留元数据，重新灌库即可重建 |
+| 回滚 | bot 设 `RAG_ENABLED=false` 重启；本机停 `dev_server`；服务器 `docker stop youyou-qdrant` |
 
-## 6. QQbot 接入
+## 7. 安全
 
-`application.yml` / 环境变量（默认关闭）：
+- Qdrant **只绑 Tailscale IP**，不暴露公网；无 API key，依赖 Tailscale 网络 ACL。
+- retrieval 也绑 Tailscale IP，带 `X-RAG-Token`；ingestion 只绑 127.0.0.1。
+- 不要把 `.env.b`、token、数据库密码提交进 git。
+- 若以后 tailnet 里设备变多，给 Qdrant 加 API key 或收紧 ACL。
 
-```
-rag:
-  enabled: true
-  base-url: http://127.0.0.1:8100
-  token: ${RAG_TOKEN}
-  timeout-ms: 1500
-  top-k: 5
-```
+## 8. 与方案 A/C 的关系
 
-开启前先在测试环境验证：`RAG_ENABLED=false` 时行为与现状完全一致；开启后检索失败必须回落普通对话。
-
-## 7. 回滚
-
-```bash
-docker compose stop retrieval ingestion
-# bot 侧把 rag.enabled 改回 false 并重启
-```
-
-Qdrant 数据在 `./data/qdrant`，删掉即可重建；MySQL 里 `rag_*` 表与业务表无耦合。
-
-## 8. 观测
-
-- 服务日志：`docker logs -f youyou-rag-retrieval`
-- 关键日志：`search trace=<id> tenant=<t> hits=<n> took=<ms>`
-- 索引状态：`/api/v1/index/status`
-- 慢查询：`took_ms > 200` 时先查 Qdrant 内存与 collection 大小。
+- `rag/docker-compose.yml` 是“服务器跑双服务”的方案 A/C，不是当前 B。
+- 方案 B 的服务器只需要 `rag/docker-compose.qdrant.yml`。

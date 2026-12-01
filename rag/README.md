@@ -16,7 +16,23 @@ rag-retrieval ──► Qdrant（向量）
 rag-ingestion ──────┘  写文档、切块、向量化、更新索引
 ```
 
-## 快速开始（本机，不依赖 Docker）
+## 当前部署形态（B：服务器只存向量，模型在本机）
+
+```
+QQbot（阿里云）──Tailscale──► 本机 rag-retrieval（8100）──Tailscale──► 服务器 Qdrant（6333）
+                                      │
+                                      └── 本机 MySQL（qqbot_rag_b，元数据）
+```
+
+- 服务器不装 torch/BGE，只跑 Qdrant（256MB 限额，仅绑 Tailscale IP）。
+- 文档解析、切块、Embedding、检索全部在本机；向量写服务器 Qdrant。
+- 本机关机时 bot 连续 3 次失败后熔断 60 秒，直接回落普通对话。
+- 完整步骤、IP/端口、回滚见 `DEPLOY.md`。
+
+## 快速开始（本机）
+
+方案 B 直接双击 `rag\start-home-b.bat`（读 `rag\.env.b`）。
+下面的“本地嵌入式 Qdrant”方式只用于离线开发/测试：
 
 ```powershell
 # 1. 本地 embedding 模型（BGE-small-zh-v1.5，95MB，不调云端）
@@ -108,8 +124,9 @@ curl -X POST http://127.0.0.1:8101/api/v1/documents \
 
 ## 部署
 
-见 `DEPLOY.md`。要点：复用宿主机 MySQL 8；Qdrant 容器；两个服务 `network_mode: host`；
-2G 内存机器需评估是否合并 ingestion/retrieval（各自加载一份 BGE 约 700MB）。
+当前线上采用方案 B：服务器只跑 Qdrant，本机跑 ingestion/retrieval，bot 通过 Tailscale 访问。
+完整步骤见 `DEPLOY.md`；方案 A/C（服务器跑双服务）的 compose 是 `docker-compose.yml`，方案 B 是
+`docker-compose.qdrant.yml`。
 
 ## 当前限制
 

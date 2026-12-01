@@ -63,6 +63,8 @@ rag:
   timeout-ms: ${RAG_TIMEOUT_MS:1500}
   top-k: ${RAG_TOP_K:5}
   max-chars: ${RAG_MAX_CHARS:1500}
+  circuit-failures: ${RAG_CIRCUIT_FAILURES:3}
+  circuit-cooldown-ms: ${RAG_CIRCUIT_COOLDOWN_MS:60000}
 
 # ===== 智谱 AI =====
 zhipu:

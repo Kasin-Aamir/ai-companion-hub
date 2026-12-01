@@ -47,6 +47,9 @@ python -m runner.selftest
 | 拒答正确率 | 0.750 |
 | P50 / P95 | 12ms / 15ms |
 
+方案 B（本机检索 + 服务器 Qdrant + Tailscale 直连）复跑结果相同：Recall@5 0.933 / MRR 0.967 /
+权限泄漏 0 / P95 512ms，报告见 `reports/e2-b/`。
+
 失败集中在 multi 题“两个文档只召回一个”（Q023/Q025）与 Q028 被词面闸门挡空。
 基线文件：`baselines/local_local-bge_v1.json`。
 

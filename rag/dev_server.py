@@ -15,18 +15,18 @@ from .ingestion import app as ingestion_app
 from .retrieval import app as retrieval_app
 
 
-def _wait_port(port: int, timeout: float = 20.0) -> None:
+def _wait_port(port: int, host: str = "127.0.0.1", timeout: float = 20.0) -> None:
     deadline = time.time() + timeout
     while time.time() < deadline:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            if s.connect_ex(("127.0.0.1", port)) == 0:
+            if s.connect_ex((host, port)) == 0:
                 return
         time.sleep(0.2)
     raise RuntimeError(f"port {port} did not open")
 
 
-def _serve(app, port: int, name: str) -> threading.Thread:
-    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+def _serve(app, host: str, port: int, name: str) -> threading.Thread:
+    config = uvicorn.Config(app, host=host, port=port, log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, name=name, daemon=True)
     thread.start()
@@ -37,12 +37,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ingestion-port", type=int, default=8101)
     parser.add_argument("--retrieval-port", type=int, default=8100)
+    parser.add_argument("--ingestion-host", default="127.0.0.1")
+    parser.add_argument("--retrieval-host", default="127.0.0.1")
     args = parser.parse_args()
 
-    _serve(ingestion_app.app, args.ingestion_port, "ingestion")
-    _serve(retrieval_app.app, args.retrieval_port, "retrieval")
-    _wait_port(args.ingestion_port)
-    _wait_port(args.retrieval_port)
+    _serve(ingestion_app.app, args.ingestion_host, args.ingestion_port, "ingestion")
+    _serve(retrieval_app.app, args.retrieval_host, args.retrieval_port, "retrieval")
+    _wait_port(args.ingestion_port, args.ingestion_host)
+    _wait_port(args.retrieval_port, args.retrieval_host)
     print(f"rag dev server ready: ingestion={args.ingestion_port} retrieval={args.retrieval_port}", flush=True)
     try:
         while True:

@@ -21,7 +21,7 @@ def get_client(settings: Settings) -> QdrantClient:
     global _client
     if _client is None:
         if settings.qdrant_url:
-            _client = QdrantClient(url=settings.qdrant_url, timeout=30)
+            _client = QdrantClient(url=settings.qdrant_url, timeout=30, trust_env=False)
             log.info("qdrant server mode: %s", settings.qdrant_url)
         else:
             _client = QdrantClient(path=settings.qdrant_path, timeout=30)

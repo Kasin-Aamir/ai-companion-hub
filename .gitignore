@@ -80,6 +80,7 @@ deploy/用户交付版/jar/
 data/rag/
 data/models/
 rag/.env
+rag/.env.b
 tools/rag-eval/reports/
 __pycache__/
 *.pyc

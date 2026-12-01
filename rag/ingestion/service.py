@@ -69,7 +69,7 @@ def ingest(
         s.commit()
 
         doc = s.get(RagDocument, doc_id)
-        if doc and not doc.deleted and doc.content_hash == content_hash:
+        if doc and not doc.deleted and doc.status == "ready" and doc.content_hash == content_hash:
             _finish(s, task.id, "completed", detail="deduped: content unchanged")
             return {"doc_id": doc_id, "task_id": task.id, "deduped": True, "version": doc.version}
 

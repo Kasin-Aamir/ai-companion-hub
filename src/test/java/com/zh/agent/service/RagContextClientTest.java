@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RagContextClientTest {
 
     private HttpServer server;
+    private final AtomicInteger requests = new AtomicInteger();
 
     @AfterEach
     void stopServer() {
@@ -31,8 +33,10 @@ class RagContextClientTest {
     private String start(int status, String body,
                          AtomicReference<String> requestBody,
                          AtomicReference<String> tokenHeader) throws Exception {
+        requests.set(0);
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/api/v1/retrieval/context", exchange -> {
+            requests.incrementAndGet();
             if (requestBody != null) {
                 requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -49,36 +53,52 @@ class RagContextClientTest {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
+    private RagContextClient client(String base, String token, long timeoutMs) {
+        return new RagContextClient(true, base, token, timeoutMs, 5, 1500, 3, 60_000);
+    }
+
     @Test
     void returnsContextAndForwardsUserAndToken() throws Exception {
         AtomicReference<String> body = new AtomicReference<>();
         AtomicReference<String> token = new AtomicReference<>();
         String base = start(200, "{\"context\":\"知识库片段\"}", body, token);
 
-        RagContextClient client = new RagContextClient(true, base, "secret-token", 2000, 5, 1500);
-        assertEquals("知识库片段", client.contextBlock(42L, "许愿内容多少字"));
-
+        assertEquals("知识库片段", client(base, "secret-token", 2000).contextBlock(42L, "许愿内容多少字"));
         assertTrue(body.get().contains("\"user_id\":\"42\""), body.get());
         assertEquals("secret-token", token.get());
     }
 
     @Test
     void emptyContextReturnsNull() throws Exception {
-        String base = start(200, "{\"context\":\"\"}", null, null);
-        RagContextClient client = new RagContextClient(true, base, "", 2000, 5, 1500);
-        assertNull(client.contextBlock(1L, "无关问题"));
+        assertNull(client(start(200, "{\"context\":\"\"}", null, null), "", 2000)
+                .contextBlock(1L, "无关问题"));
     }
 
     @Test
     void serverErrorFallsBackToNull() throws Exception {
-        String base = start(500, "{\"detail\":\"boom\"}", null, null);
-        RagContextClient client = new RagContextClient(true, base, "", 2000, 5, 1500);
-        assertNull(client.contextBlock(1L, "任意问题"));
+        assertNull(client(start(500, "{\"detail\":\"boom\"}", null, null), "", 2000)
+                .contextBlock(1L, "任意问题"));
     }
 
     @Test
     void disabledClientNeverCalls() {
-        RagContextClient client = new RagContextClient(false, "http://127.0.0.1:1", "", 200, 5, 500);
-        assertNull(client.contextBlock(1L, "任意问题"));
+        RagContextClient disabled = new RagContextClient(false, "http://127.0.0.1:1", "",
+                200, 5, 500, 3, 60_000);
+        assertNull(disabled.contextBlock(1L, "任意问题"));
+        assertEquals(0, requests.get());
+    }
+
+    @Test
+    void circuitBreakerStopsCallingAfterThreshold() throws Exception {
+        RagContextClient client = client(start(500, "{\"detail\":\"down\"}", null, null), "", 500);
+
+        assertNull(client.contextBlock(1L, "q"));
+        assertNull(client.contextBlock(1L, "q"));
+        assertNull(client.contextBlock(1L, "q"));
+        assertEquals(3, requests.get());
+
+        // 熔断窗口内直接跳过，不再发起连接
+        assertNull(client.contextBlock(1L, "q"));
+        assertEquals(3, requests.get());
     }
 }

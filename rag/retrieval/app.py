@@ -3,14 +3,18 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from ..common import db
 from ..common.auth import require_token
 from ..ingestion.service import embedder
-from . import service
+from . import knowledge, service
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -79,3 +83,31 @@ def context(body: ContextIn) -> dict:
 @app.get("/api/v1/index/status", dependencies=[Depends(require_token)])
 def index_status() -> dict:
     return service.status()
+
+
+# --- Read-only knowledge base browsing (used by /ui) -------------------------
+
+@app.get("/api/v1/knowledge/stats", dependencies=[Depends(require_token)])
+def knowledge_stats() -> dict:
+    return knowledge.stats()
+
+
+@app.get("/api/v1/knowledge/documents", dependencies=[Depends(require_token)])
+def knowledge_documents(tenant: str | None = None, q: str = "") -> dict:
+    return knowledge.list_documents(tenant=tenant, query=q)
+
+
+@app.get("/api/v1/knowledge/documents/{doc_id}", dependencies=[Depends(require_token)])
+def knowledge_document(doc_id: str) -> dict:
+    found = knowledge.get_document(doc_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"document {doc_id} not found")
+    return found
+
+
+@app.get("/ui", response_class=HTMLResponse)
+def knowledge_ui() -> HTMLResponse:
+    page = STATIC_DIR / "knowledge.html"
+    if not page.is_file():
+        raise HTTPException(status_code=404, detail="knowledge page missing")
+    return HTMLResponse(page.read_text(encoding="utf-8"))

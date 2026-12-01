@@ -15,7 +15,7 @@ from .ingestion import app as ingestion_app
 from .retrieval import app as retrieval_app
 
 
-def _wait_port(port: int, host: str = "127.0.0.1", timeout: float = 20.0) -> None:
+def _wait_port(port: int, host: str = "127.0.0.1", timeout: float = 120.0) -> None:
     deadline = time.time() + timeout
     while time.time() < deadline:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -43,8 +43,13 @@ def main() -> None:
 
     _serve(ingestion_app.app, args.ingestion_host, args.ingestion_port, "ingestion")
     _serve(retrieval_app.app, args.retrieval_host, args.retrieval_port, "retrieval")
-    _wait_port(args.ingestion_port, args.ingestion_host)
-    _wait_port(args.retrieval_port, args.retrieval_host)
+
+    def _probe_host(host: str) -> str:
+        # 0.0.0.0 / :: 是绑定地址而不是可连接地址，探活统一走回环
+        return "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+
+    _wait_port(args.ingestion_port, _probe_host(args.ingestion_host))
+    _wait_port(args.retrieval_port, _probe_host(args.retrieval_host))
     print(f"rag dev server ready: ingestion={args.ingestion_port} retrieval={args.retrieval_port}", flush=True)
     try:
         while True:

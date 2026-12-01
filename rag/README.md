@@ -84,6 +84,25 @@ curl -X POST http://127.0.0.1:8101/api/v1/documents \
 搜索结果字段：`chunk_id / doc_id / doc_version / score / lexical_overlap / title / text / tenant`。
 `lexical_overlap` 是词面覆盖率，用于挡住“向量相似但没说到”的结果。
 
+### 可视化浏览（只读，2026-12-01 新增）
+
+浏览器打开 `http://<retrieval 地址>:8100/ui`（方案 B 本机用 `http://127.0.0.1:8100/ui`，跨机器走 Tailscale `http://<TAILSCALE_IP>:8100/ui`；`RAG_RETRIEVAL_HOST` 设 `0.0.0.0` 时两者都通），
+首次进入填 `RAG_TOKEN`（只存浏览器 localStorage）。页面功能：
+
+- 顶部统计：文档数、分块数、索引版本、向量点数、embedder；
+- 文档列表：按标题/id 过滤、按租户筛选，点击看每篇的 chunk 全文；
+- 检索测试框：输入问句直接看召回结果与分数，等价于 bot 回复前拿到的上下文来源。
+
+对应的只读 API（均需 `X-RAG-Token`）：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/knowledge/stats` | 文档/分块/租户/index_version/向量点数 |
+| GET | `/api/v1/knowledge/documents?tenant=&q=` | 文档列表（已删除的不返回） |
+| GET | `/api/v1/knowledge/documents/{doc_id}` | 单篇文档 + 全部 chunk |
+
+`/ui` 只是静态壳不校验 token，数据接口才校验；公网暴露前必须把 `/ui` 也纳入鉴权。
+
 ## 权限模型（当前阶段）
 
 - 文档有 `tenant`：`public` 或 `user:<qq>`；`visibility` 仅作标记。
@@ -134,4 +153,4 @@ curl -X POST http://127.0.0.1:8101/api/v1/documents \
 2. 入库是同步执行；大文件会占住请求线程（任务表已留，后续可切队列）。
 3. 权限依赖内网可信调用，公网暴露前必须加身份鉴权。
 4. 只支持 md/txt/pdf/docx；扫描版 PDF 无 OCR。
-5. 生产切流未执行：QQbot 侧开关默认关闭，需人工确认后开启。
+5. 生产切流已执行（2026-12-01，方案 B）：bot 侧 `RAG_ENABLED=true`，本机不在线时连续 3 次失败后熔断 60 秒回落普通对话。

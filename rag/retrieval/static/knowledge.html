@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>知识库 · RAG</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --ink: #1f2430; --muted: #6b7280;
+    --line: #e5e7eb; --accent: #4f5bd5; --accent-soft: #eef0ff;
+    --ok: #059669; --warn: #b45309; --bad: #dc2626;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.92);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+  }
+  .bar { max-width: 1180px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .brand { font-weight: 700; font-size: 17px; margin-right: auto; }
+  .brand small { font-weight: 400; color: var(--muted); margin-left: 8px; font-size: 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    background: var(--accent-soft); color: var(--accent); border-radius: 999px;
+    padding: 2px 10px; font-size: 12px; white-space: nowrap;
+  }
+  .chip.muted { background: #f1f2f4; color: var(--muted); }
+  .btn {
+    border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px;
+    padding: 6px 12px; cursor: pointer; font: inherit;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.05); color: #fff; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; }
+  .searchbox { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .searchbox h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  input[type=text], select {
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit;
+    background: #fff; color: var(--ink); min-width: 0;
+  }
+  input[type=text]:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  #query { flex: 1 1 260px; }
+  #topk { width: 88px; }
+  .layout { display: grid; gap: 18px; grid-template-columns: minmax(260px, 340px) 1fr; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  .panel-head { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  .panel-head h2 { font-size: 14px; margin: 0; font-weight: 600; }
+  .panel-head .count { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .filters { padding: 10px 12px; display: flex; gap: 8px; border-bottom: 1px solid var(--line); }
+  .filters input { flex: 1 1 auto; }
+  .filters select { flex: 0 0 132px; }
+  #docList { list-style: none; margin: 0; padding: 6px; max-height: 62vh; overflow: auto; }
+  #docList li {
+    padding: 10px 12px; border-radius: 8px; cursor: pointer; border: 1px solid transparent;
+  }
+  #docList li:hover { background: #f8f9fb; }
+  #docList li.active { background: var(--accent-soft); border-color: #d9dcff; }
+  #docList .t { font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  #docList .m { color: var(--muted); font-size: 12px; margin-top: 2px; display: flex; gap: 10px; }
+  .tag { font-size: 11px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .tag.private { color: var(--warn); border-color: #fde68a; background: #fffbeb; }
+  .tag.public { color: var(--ok); border-color: #a7f3d0; background: #ecfdf5; }
+  #detail { padding: 16px 18px; }
+  #detail h3 { margin: 0 0 4px; font-size: 18px; }
+  .meta { color: var(--muted); font-size: 12px; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 12px; }
+  .chunk { border-top: 1px dashed var(--line); padding: 12px 0; }
+  .chunk:first-of-type { border-top: 0; }
+  .chunk-id { color: var(--muted); font-size: 12px; margin-bottom: 6px; display: flex; gap: 10px; }
+  .chunk pre {
+    margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; line-height: 1.75;
+    background: #fbfbfd; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  }
+  #results { display: grid; gap: 10px; margin-top: 12px; }
+  .hit { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fbfbfd; }
+  .hit .head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .score { font-weight: 700; color: var(--accent); }
+  .hit .id { color: var(--muted); font-size: 12px; }
+  .hit .text { margin-top: 6px; white-space: pre-wrap; color: #333; max-height: 160px; overflow: auto; }
+  .empty { color: var(--muted); padding: 18px; text-align: center; }
+  .gate {
+    position: fixed; inset: 0; background: rgba(20,22,30,.45); display: none;
+    align-items: center; justify-content: center; z-index: 20; padding: 20px;
+  }
+  .gate.show { display: flex; }
+  .gate .box { background: #fff; border-radius: 14px; padding: 22px; width: min(420px, 100%); }
+  .gate h2 { margin: 0 0 6px; font-size: 17px; }
+  .gate p { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+  .gate input { width: 100%; margin-bottom: 12px; }
+  .gate .row { justify-content: flex-end; }
+  .err { color: var(--bad); font-size: 12px; min-height: 18px; margin-bottom: 6px; }
+  .hint { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">知识库<small>RAG · 只读浏览</small></div>
+    <div class="chips" id="stats"></div>
+    <button class="btn" id="tokenBtn">设置 Token</button>
+  </div>
+</header>
+
+<main>
+  <section class="searchbox">
+    <h2>检索测试（等于幽幽收到问题时的召回）</h2>
+    <div class="row">
+      <input id="query" type="text" placeholder="输入问题，例如：生图用哪个端口？">
+      <input id="topk" type="text" value="5" title="top_k">
+      <button class="btn primary" id="searchBtn">检索</button>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>文档</h2><span class="count" id="docCount"></span>
+      </div>
+      <div class="filters">
+        <input id="filter" type="text" placeholder="按标题 / id 过滤">
+        <select id="tenant"><option value="">全部租户</option></select>
+      </div>
+      <ul id="docList"></ul>
+    </section>
+
+    <section class="panel">
+      <div id="detail"><div class="empty">从左边选一篇文档查看全文</div></div>
+    </section>
+  </div>
+</main>
+
+<div class="gate" id="gate">
+  <div class="box">
+    <h2>需要访问 Token</h2>
+    <p>填 RAG_TOKEN（本机 rag/.env.b 里的那个），只存在本浏览器 localStorage。</p>
+    <div class="err" id="gateErr"></div>
+    <input id="tokenInput" type="text" placeholder="X-Rag-Token">
+    <div class="row">
+      <button class="btn" id="gateCancel">取消</button>
+      <button class="btn primary" id="gateOk">连接</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var LS_KEY = 'rag.ui.token';
+  var token = localStorage.getItem(LS_KEY) || '';
+  var docs = [];
+  var activeId = '';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  };
+
+  function api(path, options) {
+    options = options || {};
+    var headers = options.headers || {};
+    headers['X-Rag-Token'] = token;
+    if (options.body) headers['Content-Type'] = 'application/json';
+    return fetch(path, {
+      method: options.method || 'GET',
+      headers: headers,
+      body: options.body,
+      cache: 'no-store'
+    }).then(function (res) {
+      if (res.status === 401) {
+        showGate('Token 不正确，重新填一下');
+        throw new Error('unauthorized');
+      }
+      if (!res.ok) return res.text().then(function (t) { throw new Error(t || res.status); });
+      return res.json();
+    });
+  }
+
+  function showGate(msg) {
+    $('gateErr').textContent = msg || '';
+    $('tokenInput').value = token;
+    $('gate').classList.add('show');
+    setTimeout(function () { $('tokenInput').focus(); }, 50);
+  }
+  function hideGate() { $('gate').classList.remove('show'); }
+
+  function loadStats() {
+    return api('/api/v1/knowledge/stats').then(function (s) {
+      var parts = [
+        ['文档 ' + s.documents, ''],
+        ['分块 ' + s.chunks, ''],
+        ['索引 ' + s.index_version, ''],
+        ['向量点 ' + (s.vector_points >= 0 ? s.vector_points : '不可达'), ''],
+        ['embedder ' + s.embedder, 'muted']
+      ];
+      $('stats').innerHTML = parts.map(function (p) {
+        return '<span class="chip ' + p[1] + '">' + esc(p[0]) + '</span>';
+      }).join('');
+    });
+  }
+
+  function renderTenants(tenants) {
+    var sel = $('tenant');
+    var current = sel.value;
+    var opts = ['<option value="">全部租户</option>'].concat(tenants.map(function (t) {
+      return '<option value="' + esc(t) + '">' + esc(t) + '</option>';
+    }));
+    sel.innerHTML = opts.join('');
+    if (tenants.indexOf(current) >= 0) sel.value = current;
+  }
+
+  function loadDocs() {
+    var qs = [];
+    if ($('filter').value.trim()) qs.push('q=' + encodeURIComponent($('filter').value.trim()));
+    if ($('tenant').value) qs.push('tenant=' + encodeURIComponent($('tenant').value));
+    return api('/api/v1/knowledge/documents' + (qs.length ? '?' + qs.join('&') : ''))
+      .then(function (data) {
+        docs = data.documents || [];
+        renderTenants(data.tenants || []);
+        $('docCount').textContent = data.total + ' 篇';
+        renderDocs();
+        if (!activeId && docs.length) selectDoc(docs[0].id);
+      });
+  }
+
+  function renderDocs() {
+    if (!docs.length) {
+      $('docList').innerHTML = '<li class="empty">没有匹配的文档</li>';
+      return;
+    }
+    $('docList').innerHTML = docs.map(function (d) {
+      var vis = d.visibility === 'private' ? 'private' : 'public';
+      return '<li data-id="' + esc(d.id) + '" class="' + (d.id === activeId ? 'active' : '') + '">' +
+        '<div class="t">' + esc(d.title || d.id) +
+        '<span class="tag ' + vis + '">' + esc(d.tenant) + '</span></div>' +
+        '<div class="m"><span>' + esc(d.id) + '</span><span>' + d.chunks + ' 块</span><span>' +
+        esc(d.status) + '</span></div></li>';
+    }).join('');
+  }
+
+  function selectDoc(id) {
+    activeId = id;
+    renderDocs();
+    $('detail').innerHTML = '<div class="empty">加载中…</div>';
+    api('/api/v1/knowledge/documents/' + encodeURIComponent(id)).then(function (d) {
+      var doc = d.document;
+      var html = '<h3>' + esc(doc.title || doc.id) + '</h3>' +
+        '<div class="meta"><span>' + esc(doc.id) + '</span><span>租户 ' + esc(doc.tenant) + '</span>' +
+        '<span>' + esc(doc.visibility) + '</span><span>v' + esc(doc.version) + '</span>' +
+        '<span>' + esc(doc.status) + '</span><span>' + doc.chunks + ' 块</span>' +
+        '<span>更新 ' + esc(doc.updated_at || '-') + '</span></div>';
+      if (!d.chunks.length) {
+        html += '<div class="empty">这篇文档还没有分块</div>';
+      } else {
+        html += d.chunks.map(function (c) {
+          return '<div class="chunk"><div class="chunk-id"><span>' + esc(c.id) + '</span>' +
+            '<span>ordinal ' + c.ordinal + '</span><span>' + c.chars + ' 字</span></div>' +
+            '<pre>' + esc(c.text) + '</pre></div>';
+        }).join('');
+      }
+      $('detail').innerHTML = html;
+    }).catch(function (e) {
+      if (e.message === 'unauthorized') return;
+      $('detail').innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>';
+    });
+  }
+
+  function doSearch() {
+    var q = $('query').value.trim();
+    if (!q) { $('results').innerHTML = '<div class="empty">先输入问题</div>'; return; }
+    var topk = parseInt($('topk').value, 10) || 5;
+    $('results').innerHTML = '<div class="empty">检索中…</div>';
+    api('/api/v1/retrieval/search', {
+      method: 'POST',
+      body: JSON.stringify({ query: q, top_k: topk })
+    }).then(function (data) {
+      var hits = data.results || [];
+      var head = '<div class="hint">命中 ' + hits.length + ' 条 · ' + data.took_ms + 'ms · 索引 ' +
+        esc(data.index_version) + ' · trace ' + esc(data.trace_id) + '</div>';
+      $('results').innerHTML = head + (hits.length ? hits.map(function (h) {
+        return '<div class="hit"><div class="head"><span class="score">' + h.score.toFixed(3) +
+          '</span><b>' + esc(h.title || h.doc_id) + '</b>' +
+          '<span class="id">' + esc(h.chunk_id) + '</span>' +
+          '<span class="tag ' + (h.tenant && h.tenant.indexOf('user:') === 0 ? 'private' : 'public') + '">' +
+          esc(h.tenant || 'public') + '</span></div>' +
+          '<div class="text">' + esc(h.text) + '</div></div>';
+      }).join('') : '<div class="empty">没有命中（低于阈值会被过滤，这是正常拒答）</div>');
+    }).catch(function (e) {
+      if (e.message === 'unauthorized') return;
+      $('results').innerHTML = '<div class="empty">检索失败：' + esc(e.message) + '</div>';
+    });
+  }
+
+  // events
+  $('tokenBtn').onclick = function () { showGate(''); };
+  $('gateCancel').onclick = hideGate;
+  $('gateOk').onclick = function () {
+    token = $('tokenInput').value.trim();
+    localStorage.setItem(LS_KEY, token);
+    hideGate();
+    boot();
+  };
+  $('tokenInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') $('gateOk').click();
+  });
+  var filterTimer = null;
+  $('filter').addEventListener('input', function () {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(loadDocs, 250);
+  });
+  $('tenant').addEventListener('change', loadDocs);
+  $('docList').addEventListener('click', function (e) {
+    var li = e.target.closest('li[data-id]');
+    if (li) selectDoc(li.getAttribute('data-id'));
+  });
+  $('searchBtn').onclick = doSearch;
+  $('query').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') doSearch();
+  });
+
+  function boot() {
+    loadStats().then(loadDocs).catch(function (e) {
+      if (e.message !== 'unauthorized') {
+        $('stats').innerHTML = '<span class="chip muted">连接失败：' + esc(e.message) + '</span>';
+      }
+    });
+  }
+
+  if (!token) showGate('');
+  else boot();
+})();
+</script>
+</body>
+</html>

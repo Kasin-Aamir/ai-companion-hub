@@ -214,10 +214,16 @@ public class ActiveChatTask {
 
         try {
             QueryWrapper<ChatLog> query = new QueryWrapper<>();
+            // 2026-12-02 修复：原来把 24h 全部聊天记录拉进内存再只取最后 120 条，
+            // 聊天密集的日子是一次无上限大结果集。改为按时间倒序 LIMIT 120，再反转成时间正序。
             query.eq("user_id", bot.getMasterQq())
                     .ge("create_time", LocalDateTime.now().minusDays(1))
-                    .orderByAsc("create_time");
+                    .orderByDesc("create_time")
+                    .last("LIMIT 120");
             List<ChatLog> logs = chatLogMapper.selectList(query);
+            if (logs != null) {
+                java.util.Collections.reverse(logs); // 取最近 120 条后恢复时间正序，供日记按顺序读
+            }
 
             if (logs == null || logs.isEmpty()) {
                 log.info("📭 昨天没有聊天记录，跳过日记生成");

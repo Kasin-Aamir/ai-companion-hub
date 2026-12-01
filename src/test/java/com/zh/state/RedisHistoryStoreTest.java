@@ -204,4 +204,29 @@ class RedisHistoryStoreTest {
         when(valueOps.get(anyString())).thenThrow(new RuntimeException("down"));
         assertTrue(store.readRecent("p1", 20, 300).isEmpty());
     }
+
+    /**
+     * 回归测试（2026-12-02）：历史超过 maxTurns 时必须取「最近」的，不是「最旧」的。
+     * 原实现从 index 0 正向取，CAPACITY=40 / RECENT_TURNS=20 时会拿到最老的 20 条。
+     */
+    @Test
+    @DisplayName("readRecent：超量时取尾部最近的 maxTurns 条（回归：曾取成最旧）")
+    void readRecent_takesTail() throws Exception {
+        List<Map<String, String>> history = new ArrayList<>();
+        history.add(msg("system", "sys"));
+        for (int i = 1; i <= 30; i++) {
+            history.add(msg("user", "u" + i));
+            history.add(msg("assistant", "a" + i));
+        }
+        mockRead("p1", history);
+
+        List<Map<String, String>> recent = store.readRecent("p1", 4, 300);
+
+        assertEquals(4, recent.size());
+        // 最近 4 条 = u29,a29,u30,a30，且保持时间正序
+        assertEquals("u29", recent.get(0).get("content"));
+        assertEquals("a29", recent.get(1).get("content"));
+        assertEquals("u30", recent.get(2).get("content"));
+        assertEquals("a30", recent.get(3).get("content"));
+    }
 }

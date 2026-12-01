@@ -57,7 +57,7 @@ public class ConfigController {
                 }
             }
             merged.putAll(newConfig);
-            mapper.writeValue(file, merged);
+            writeConfigAtomically(file, merged);
 
             // applyConfig 仍按字符串键值处理（与原行为一致），null 值跳过避免 NPE
             Map<String, String> effective = new HashMap<>();
@@ -77,6 +77,34 @@ public class ConfigController {
             result.put("msg", "保存失败：" + e.getMessage());
         }
         return result;
+    }
+
+    /**
+     * 原子写配置（2026-12-02 修复）。
+     * <p>
+     * 原实现 {@code mapper.writeValue(file, merged)} 直接覆盖 bot-config.json：
+     * 写到一半进程崩溃/断电 → 文件是半截 JSON，下次启动 initConfig 解析失败，
+     * <b>整份配置（含密钥、QQ 号、TTS 地址）静默回落默认值</b>，机器人直接失联。
+     * <p>
+     * 现在写同目录 .tmp，再 ATOMIC_MOVE 覆盖。失败时清理临时文件，原文件保持不变。
+     */
+    private void writeConfigAtomically(File target, Object content) throws java.io.IOException {
+        java.nio.file.Path targetPath = target.toPath().toAbsolutePath();
+        java.nio.file.Path tmp = targetPath.resolveSibling(targetPath.getFileName() + ".tmp");
+        try {
+            mapper.writeValue(tmp.toFile(), content);
+            try {
+                java.nio.file.Files.move(tmp, targetPath,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                // 极少数文件系统不支持原子移动（如部分网络盘）：退化为普通替换
+                java.nio.file.Files.move(tmp, targetPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (java.io.IOException e) {
+            java.nio.file.Files.deleteIfExists(tmp);
+            throw e;
+        }
     }
 
     @jakarta.annotation.PostConstruct
@@ -137,7 +165,9 @@ public class ConfigController {
             ttsProperties.setLocalVoice(config.get("ttsLocalVoice").trim());
         }
         // 本地参考文本（GPT-SoVITS prompt_text）：换参考音频后可直接在后台改，无需改代码
-        if (config.containsKey("ttsLocalPrompt")) {
+        // 2026-12-02 修复：只判 containsKey 不判 null，配置里写成 "ttsLocalPrompt": null 时
+        // .trim() 直接 NPE（启动期 initConfig 会整段失败）
+        if (config.containsKey("ttsLocalPrompt") && config.get("ttsLocalPrompt") != null) {
             ttsProperties.setLocalPromptText(config.get("ttsLocalPrompt").trim());
         }
         // 参考音频预设池（2026-11-06）：字符串原样透传，解析在 LocalHttpTtsEngine/TtsLocalPresets 里做

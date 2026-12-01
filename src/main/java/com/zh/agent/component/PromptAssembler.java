@@ -369,7 +369,7 @@ public class PromptAssembler {
         java.util.Map<String, String> cache = cfgCache;
         if (cache == null || mtime != cfgMtime) {
             try {
-                cache = new com.fasterxml.jackson.databind.ObjectMapper().readValue(configFile, java.util.Map.class);
+                cache = mapper.readValue(configFile, java.util.Map.class);
                 cfgCache = cache;
                 cfgMtime = mtime;
             } catch (Exception e) {
@@ -381,8 +381,31 @@ public class PromptAssembler {
 
     /**
      * 原 AIService.createSystemMsg 迁入：日记长期印象（最新一篇日记作为"你们之间沉淀的感觉"）
+     * <p>
+     * 2026-12-02 性能修复：这是每条消息都会跑的一次 DB 查询（order by create_time desc limit 1），
+     * 而日记每天 3:00 才写一次，内容几乎不变。加 5 分钟用户级缓存，省掉绝大部分查询。
      */
     private String diaryImpression(long userId) {
+        long now = System.currentTimeMillis();
+        CachedDiary cached = diaryCache.get(userId);
+        if (cached != null && now - cached.at() < DIARY_CACHE_TTL_MS) {
+            return cached.text();
+        }
+        String text = loadDiaryImpression(userId);
+        if (diaryCache.size() > 2_000) {
+            diaryCache.clear();
+        }
+        diaryCache.put(userId, new CachedDiary(text, now));
+        return text;
+    }
+
+    private record CachedDiary(String text, long at) {
+    }
+
+    private static final long DIARY_CACHE_TTL_MS = 5 * 60_000L;
+    private final java.util.Map<Long, CachedDiary> diaryCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private String loadDiaryImpression(long userId) {
         try {
             com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<MemorySummary> query =
                     new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();

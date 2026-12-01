@@ -54,8 +54,7 @@ public class RedisThrottleStore implements ThrottleStore {
 
     @Override
     public int proactiveCountToday(long userId) {
-        String count = redis.opsForValue().get(proactiveKey(userId));
-        return count == null ? 0 : Integer.parseInt(count);
+        return readCount(proactiveKey(userId));
     }
 
     @Override
@@ -65,8 +64,7 @@ public class RedisThrottleStore implements ThrottleStore {
 
     @Override
     public int messageCountToday(long userId) {
-        String count = redis.opsForValue().get(msgCountKey(userId));
-        return count == null ? 0 : Integer.parseInt(count);
+        return readCount(msgCountKey(userId));
     }
 
     @Override
@@ -76,8 +74,7 @@ public class RedisThrottleStore implements ThrottleStore {
 
     @Override
     public int qzoneCountToday(String channel) {
-        String count = redis.opsForValue().get(qzoneKey(channel));
-        return count == null ? 0 : Integer.parseInt(count);
+        return readCount(qzoneKey(channel));
     }
 
     @Override
@@ -86,6 +83,23 @@ public class RedisThrottleStore implements ThrottleStore {
     }
 
     /* ---------- 私有工具 ---------- */
+
+    /**
+     * 读计数（2026-12-02 加固）：键被外部写成非数字时 Integer.parseInt 会抛
+     * NumberFormatException。疲劳度那边有 catch，但闸门日上限路径没兜住会把
+     * 主动消息整体打成异常，这里统一按 0 处理。
+     */
+    private int readCount(String key) {
+        String count = redis.opsForValue().get(key);
+        if (count == null || count.isBlank()) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(count.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
 
     private String proactiveKey(long userId) {
         return "proactive:count:" + userId + ":" + ThrottleStore.dateSegment(LocalDate.now(clock));

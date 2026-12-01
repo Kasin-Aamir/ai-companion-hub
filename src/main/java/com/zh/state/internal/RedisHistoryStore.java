@@ -27,6 +27,23 @@ public class RedisHistoryStore implements HistoryStore {
     private final StringRedisTemplate redis;
     private final ObjectMapper mapper = new ObjectMapper();
 
+    /**
+     * 会话级写锁（2026-12-02）：所有写方法都是「读全量 → 改 → 覆盖写」，
+     * 同一 session 并发写（用户连发两条 / 提醒 append 撞上主链路 save）会互相覆盖，
+     * 直接丢一轮对话。这里按 key 哈希分 64 段串行化，段数固定不随用户增长。
+     */
+    private static final Object[] SESSION_LOCKS = new Object[64];
+
+    static {
+        for (int i = 0; i < SESSION_LOCKS.length; i++) {
+            SESSION_LOCKS[i] = new Object();
+        }
+    }
+
+    private Object lockOf(String sessionKey) {
+        return SESSION_LOCKS[Math.floorMod(String.valueOf(sessionKey).hashCode(), SESSION_LOCKS.length)];
+    }
+
     public RedisHistoryStore(StringRedisTemplate redis) {
         this.redis = redis;
     }
@@ -52,10 +69,12 @@ public class RedisHistoryStore implements HistoryStore {
 
     @Override
     public void save(String sessionKey, List<Map<String, String>> messages) {
-        try {
-            redis.opsForValue().set(key(sessionKey), mapper.writeValueAsString(messages), TTL_DAYS, TimeUnit.DAYS);
-        } catch (Exception e) {
-            log.error("写对话历史失败 session={}: {}", sessionKey, e.getMessage());
+        synchronized (lockOf(sessionKey)) {
+            try {
+                redis.opsForValue().set(key(sessionKey), mapper.writeValueAsString(messages), TTL_DAYS, TimeUnit.DAYS);
+            } catch (Exception e) {
+                log.error("写对话历史失败 session={}: {}", sessionKey, e.getMessage());
+            }
         }
     }
 
@@ -81,35 +100,39 @@ public class RedisHistoryStore implements HistoryStore {
 
     @Override
     public boolean appendAssistant(String sessionKey, String content) {
-        try {
-            List<Map<String, String>> history = read(sessionKey);
-            if (history.isEmpty()) {
-                return false; // 原语义：主动消息只在已有历史时追加
+        synchronized (lockOf(sessionKey)) {
+            try {
+                List<Map<String, String>> history = read(sessionKey);
+                if (history.isEmpty()) {
+                    return false; // 原语义：主动消息只在已有历史时追加
+                }
+                history.add(Map.of("role", "assistant", "content", content));
+                trimToCapacity(history);
+                save(sessionKey, history);
+                return true;
+            } catch (Exception e) {
+                log.warn("追加 assistant 历史失败 session={}: {}", sessionKey, e.getMessage());
+                return false;
             }
-            history.add(Map.of("role", "assistant", "content", content));
-            trimToCapacity(history);
-            save(sessionKey, history);
-            return true;
-        } catch (Exception e) {
-            log.warn("追加 assistant 历史失败 session={}: {}", sessionKey, e.getMessage());
-            return false;
         }
     }
 
     @Override
     public boolean overwriteLastAssistant(String sessionKey, String newContent) {
-        try {
-            List<Map<String, String>> history = read(sessionKey);
-            if (history.isEmpty()) {
+        synchronized (lockOf(sessionKey)) {
+            try {
+                List<Map<String, String>> history = read(sessionKey);
+                if (history.isEmpty()) {
+                    return false;
+                }
+                history.remove(history.size() - 1);
+                history.add(Map.of("role", "assistant", "content", newContent));
+                save(sessionKey, history);
+                return true;
+            } catch (Exception e) {
+                log.error("❌ 篡改记忆失败 session={}: {}", sessionKey, e.getMessage());
                 return false;
             }
-            history.remove(history.size() - 1);
-            history.add(Map.of("role", "assistant", "content", newContent));
-            save(sessionKey, history);
-            return true;
-        } catch (Exception e) {
-            log.error("❌ 篡改记忆失败 session={}: {}", sessionKey, e.getMessage());
-            return false;
         }
     }
 
@@ -118,30 +141,32 @@ public class RedisHistoryStore implements HistoryStore {
         if (sessionKey == null || sessionKey.isBlank()) {
             return false;
         }
-        try {
-            List<Map<String, String>> history = read(sessionKey);
-            for (int i = history.size() - 1; i >= 0; i--) {
-                Map<String, String> msg = history.get(i);
-                if (!"assistant".equals(msg.get("role"))) {
-                    continue;
+        synchronized (lockOf(sessionKey)) {
+            try {
+                List<Map<String, String>> history = read(sessionKey);
+                for (int i = history.size() - 1; i >= 0; i--) {
+                    Map<String, String> msg = history.get(i);
+                    if (!"assistant".equals(msg.get("role"))) {
+                        continue;
+                    }
+                    String content = msg.get("content");
+                    if (content == null) {
+                        content = "";
+                    }
+                    if (content.startsWith(VOICE_HISTORY_MARK)) {
+                        return false; // 已标记过（幂等）
+                    }
+                    // 反序列化出来的 Map 是可变 LinkedHashMap，但统一用新 Map 替换更稳妥
+                    history.set(i, Map.of("role", "assistant", "content", VOICE_HISTORY_MARK + content));
+                    save(sessionKey, history);
+                    log.info("🎙️ 已标记本轮 assistant 回复为语音 session={}", sessionKey);
+                    return true;
                 }
-                String content = msg.get("content");
-                if (content == null) {
-                    content = "";
-                }
-                if (content.startsWith(VOICE_HISTORY_MARK)) {
-                    return false; // 已标记过（幂等）
-                }
-                // 反序列化出来的 Map 是可变 LinkedHashMap，但统一用新 Map 替换更稳妥
-                history.set(i, Map.of("role", "assistant", "content", VOICE_HISTORY_MARK + content));
-                save(sessionKey, history);
-                log.info("🎙️ 已标记本轮 assistant 回复为语音 session={}", sessionKey);
-                return true;
+                return false;
+            } catch (Exception e) {
+                log.warn("🎙️ 语音历史标记失败（不影响发送）: {}", e.getMessage());
+                return false;
             }
-            return false;
-        } catch (Exception e) {
-            log.warn("🎙️ 语音历史标记失败（不影响发送）: {}", e.getMessage());
-            return false;
         }
     }
 
@@ -150,27 +175,29 @@ public class RedisHistoryStore implements HistoryStore {
         if (sessionKey == null || sessionKey.isBlank() || content == null) {
             return false;
         }
-        try {
-            List<Map<String, String>> history = read(sessionKey);
-            if (history.isEmpty()) {
+        synchronized (lockOf(sessionKey)) {
+            try {
+                List<Map<String, String>> history = read(sessionKey);
+                if (history.isEmpty()) {
+                    return false;
+                }
+                Map<String, String> last = history.get(history.size() - 1);
+                if (!"assistant".equals(last.get("role"))) {
+                    return false;
+                }
+                String text = last.get("content");
+                // 主动消息写入历史的是 cleanText（保留 |），sendWithRetry 会把 | 换成逗号，两种形态都认
+                if (text == null || !(text.equals(content) || text.equals(content.replace("|", "，")))) {
+                    return false;
+                }
+                history.remove(history.size() - 1);
+                save(sessionKey, history);
+                log.info("🧹 主动消息未送达，已回滚历史 session={} content={}", sessionKey, content);
+                return true;
+            } catch (Exception e) {
+                log.warn("🧹 回滚历史失败（不影响主流程） session={}: {}", sessionKey, e.getMessage());
                 return false;
             }
-            Map<String, String> last = history.get(history.size() - 1);
-            if (!"assistant".equals(last.get("role"))) {
-                return false;
-            }
-            String text = last.get("content");
-            // 主动消息写入历史的是 cleanText（保留 |），sendWithRetry 会把 | 换成逗号，两种形态都认
-            if (text == null || !(text.equals(content) || text.equals(content.replace("|", "，")))) {
-                return false;
-            }
-            history.remove(history.size() - 1);
-            save(sessionKey, history);
-            log.info("🧹 主动消息未送达，已回滚历史 session={} content={}", sessionKey, content);
-            return true;
-        } catch (Exception e) {
-            log.warn("🧹 回滚历史失败（不影响主流程） session={}: {}", sessionKey, e.getMessage());
-            return false;
         }
     }
 
@@ -179,47 +206,57 @@ public class RedisHistoryStore implements HistoryStore {
         if (sessionKey == null || sessionKey.isBlank() || expected == null) {
             return false;
         }
-        try {
-            List<Map<String, String>> history = read(sessionKey);
-            if (history.isEmpty()) {
+        synchronized (lockOf(sessionKey)) {
+            try {
+                List<Map<String, String>> history = read(sessionKey);
+                if (history.isEmpty()) {
+                    return false;
+                }
+                int last = history.size() - 1;
+                Map<String, String> msg = history.get(last);
+                if (!"assistant".equals(msg.get("role"))) {
+                    return false;
+                }
+                String content = msg.get("content");
+                if (content == null || !(content.equals(expected) || content.equals(expected.replace("|", "，")))) {
+                    return false;
+                }
+                history.set(last, Map.of("role", "assistant", "content", newContent));
+                save(sessionKey, history);
+                return true;
+            } catch (Exception e) {
+                log.warn("部分送达回写失败 session={}: {}", sessionKey, e.getMessage());
                 return false;
             }
-            int last = history.size() - 1;
-            Map<String, String> msg = history.get(last);
-            if (!"assistant".equals(msg.get("role"))) {
-                return false;
-            }
-            String content = msg.get("content");
-            if (content == null || !(content.equals(expected) || content.equals(expected.replace("|", "，")))) {
-                return false;
-            }
-            history.set(last, Map.of("role", "assistant", "content", newContent));
-            save(sessionKey, history);
-            return true;
-        } catch (Exception e) {
-            log.warn("部分送达回写失败 session={}: {}", sessionKey, e.getMessage());
-            return false;
         }
     }
 
     @Override
     public List<Map<String, String>> readRecent(String sessionKey, int maxTurns, int itemMax) {
         try {
-            List<Map<String, String>> result = new ArrayList<>();
-            for (Map<String, String> msg : read(sessionKey)) {
-                if ("system".equals(msg.get("role"))) {
+            List<Map<String, String>> all = read(sessionKey);
+            // 2026-12-02 修复（真 Bug）：原实现从 index 0 正向遍历取 maxTurns 条。
+            // CAPACITY=40 / RECENT_TURNS=20 时，历史一旦超过 20 条，返回的就是**最旧**的 20 条，
+            // 最近几轮对话永远进不了 Prompt（表现为「刚说过的话她就忘」）。
+            // 改为跳过 system 后从尾部倒取，再反转回时间正序。
+            List<Map<String, String>> picked = new ArrayList<>(Math.min(maxTurns, all.size()));
+            for (int i = all.size() - 1; i >= 0 && picked.size() < maxTurns; i--) {
+                Map<String, String> msg = all.get(i);
+                if (msg == null || "system".equals(msg.get("role"))) {
                     continue; // 旧 system 已被新 system 取代，跳过防重复
                 }
                 String content = msg.get("content");
                 if (content != null && content.length() > itemMax) {
                     content = content.substring(0, itemMax) + "…";
                 }
-                result.add(Map.of("role", msg.get("role"), "content", content));
-                if (result.size() >= maxTurns) {
-                    break;
-                }
+                // 用 LinkedHashMap 而非 Map.of：Map.of 不接受 null 值，content 为 null 时会 NPE
+                Map<String, String> out = new java.util.LinkedHashMap<>(2);
+                out.put("role", msg.get("role"));
+                out.put("content", content);
+                picked.add(out);
             }
-            return result;
+            java.util.Collections.reverse(picked); // 倒取后恢复时间正序
+            return picked;
         } catch (Exception e) {
             log.warn("读取最近历史失败 session={}: {}", sessionKey, e.getMessage());
             return List.of();

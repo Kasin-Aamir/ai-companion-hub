@@ -42,6 +42,17 @@ public interface BotMemoryMapper extends BaseMapper<BotMemory> {
     int archiveDepleted();
 
     /**
+     * 批量归档指定记忆（2026-12-02）：软容量保护用。
+     * 原实现在 MemoryService.enforceCapacity 里 forEach + updateById，50 条就是 50 条单行 UPDATE，
+     * 且跑在消息线程上；合并成一条 IN 更新。
+     */
+    @Update("<script>"
+            + "UPDATE bot_memory SET archived = 1 WHERE id IN "
+            + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>"
+            + "</script>")
+    int archiveByIds(@Param("ids") List<Long> ids);
+
+    /**
      * WebUI 记忆星云数据源：weight / last_access_time 在实体上标了 @TableField(select=false)（P2 降级兼容），
      * MyBatis-Plus 生成列清单不含它们，必须走原生 SQL 才能取到。
      * 未执行 P2 DDL 时本查询会报 Unknown column，由调用方探测降级（与 MemoryService.weightColumnReady 同一策略）。

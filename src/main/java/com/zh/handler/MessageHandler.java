@@ -56,7 +56,11 @@ public class MessageHandler {
     private final ObjectMapper mapper = new ObjectMapper();
     private final Random random = new Random();
 
-    /** 媒体类外呼（TTS / 图片下载）统一线程池，2 线程固定，不占消息处理线程池（P0） */
+    /**
+     * 媒体类外呼（TTS / 图片下载 / 生图）统一线程池。
+     * <b>单线程是有意为之</b>：ComfyUI 与 GPT-SoVITS 共用 6G 显存，并行会触发 native 崩溃
+     * （见 MediaExecutorConfig 注释）。这里只负责把重活挪出消息线程池，不承诺并发。
+     */
     private final ExecutorService mediaExecutor;
 
 
@@ -70,14 +74,28 @@ public class MessageHandler {
     private final ConcurrentLinkedQueue<String> seenMessageOrder = new ConcurrentLinkedQueue<>();
     private final ConcurrentHashMap<String, Boolean> seenMessageIds = new ConcurrentHashMap<>();
     private static final int MAX_TRACKED_MESSAGES = 5000;
-    private final ExecutorService executor = Executors.newFixedThreadPool(4, r -> {
-        Thread t = new Thread(r, "msg-worker-" + MSG_WORKER_SEQ.incrementAndGet());
-        t.setDaemon(true);
-        return t;
-    });
+    /** 消息处理线程数（LLM 调用是阻塞的，4 条并发已能压满单实例的 API 配额） */
+    private static final int MSG_WORKER_THREADS = 4;
+    /**
+     * 消息排队上限（2026-12-02 修复）：原来用 {@code Executors.newFixedThreadPool}，
+     * 内部是<b>无界</b> LinkedBlockingQueue。LLM 慢响应/断线重连消息洪峰时任务无限堆积，
+     * 表现为延迟越来越长 + 堆内存只涨不降，最后 OOM。改为有界队列 + 显式丢弃。
+     */
+    private static final int MSG_QUEUE_CAPACITY = 200;
     private static final java.util.concurrent.atomic.AtomicInteger MSG_WORKER_SEQ = new java.util.concurrent.atomic.AtomicInteger();
+    private final ExecutorService executor = new java.util.concurrent.ThreadPoolExecutor(
+            MSG_WORKER_THREADS, MSG_WORKER_THREADS, 0L, TimeUnit.MILLISECONDS,
+            new java.util.concurrent.LinkedBlockingQueue<>(MSG_QUEUE_CAPACITY),
+            r -> {
+                Thread t = new Thread(r, "msg-worker-" + MSG_WORKER_SEQ.incrementAndGet());
+                t.setDaemon(true);
+                return t;
+            },
+            new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
     private static final String[] DEFAULT_REPLIES = {"嗯？", "咋啦？", "在呢，干嘛？"};
     private static final long POKE_COOLDOWN_MS = 10_000;
+    /** 网络图片下载上限（2026-12-02：与 AIService.MAX_IMAGE_BYTES 同口径） */
+    private static final long MAX_DOWNLOAD_IMAGE_BYTES = 5L * 1024 * 1024;
     private final ConcurrentHashMap<Long, Long> lastPokeAt = new ConcurrentHashMap<>();
     // 趣味小指令（§15）："今天吃什么"重摇记账 [epochDay, attempt]，按人一条、跨天自动归零
     private final ConcurrentHashMap<Long, long[]> foodPickState = new ConcurrentHashMap<>();
@@ -153,7 +171,15 @@ public class MessageHandler {
     }
 
     public void handle(String message) {
-        executor.submit(() -> processMessage(message));
+        try {
+            executor.submit(() -> processMessage(message));
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            // 队列满 = 系统已经跟不上（LLM 慢 / 断线重连消息洪峰）。这里显式丢弃并记日志：
+            // 不做无界堆积（会 OOM），也不在 WS 读线程上同步执行（会把 NapCat 心跳读堵死）。
+            String brief = message != null && message.length() > 120
+                    ? message.substring(0, 120) + "…" : String.valueOf(message);
+            log.warn("🚦 消息队列已满（上限 {}），丢弃一条消息: {}", MSG_QUEUE_CAPACITY, brief);
+        }
     }
 
     /** 触摸互动动作 → 反应提示（桌宠分区点击，PLAN §11.9；与戳一戳共用 10s 冷却） */
@@ -168,9 +194,7 @@ public class MessageHandler {
      */
     public void reactToTouch(long userId, String action) {
         if (userId == bot.getBlockedQq()) return;
-        long now = System.currentTimeMillis();
-        Long last = lastPokeAt.put(userId, now);
-        if (last != null && now - last < POKE_COOLDOWN_MS) return;
+        if (inPokeCooldown(userId)) return;
         String prompt = TOUCH_PROMPTS.getOrDefault(action == null ? "" : action,
                 "（系统提示：对方戳了戳你的头像，请针对这个动作给出反应）");
         com.zh.agent.component.ReplyResult reply = aiService.getAIReply(userId, prompt, false, 0L, "POKE");
@@ -191,13 +215,45 @@ public class MessageHandler {
         boolean isGroupPoke = groupId > 0;
         ChatSession pokeSession = isGroupPoke ? ChatSession.ofGroup(groupId, userId) : ChatSession.ofPrivate(userId);
 
-        long now = System.currentTimeMillis();
-        Long last = lastPokeAt.put(userId, now);
-        if (last != null && now - last < POKE_COOLDOWN_MS) return;
+        if (inPokeCooldown(userId)) return;
 
         String pokePrompt = "（系统提示：对方戳了戳你的头像，请针对这个动作给出反应）";
         com.zh.agent.component.ReplyResult reply = aiService.getAIReply(userId, pokePrompt, isGroupPoke, groupId, "POKE");
         sendReply(pokeSession, reply, false);
+    }
+
+    /**
+     * 戳一戳/触摸冷却判定（2026-12-02 修复真 Bug）。
+     * <p>
+     * 原实现是「先 put(now) 再判断冷却」——每一次被抑制的戳都会把时间戳刷成 now，
+     * 于是用户只要每 &lt;10s 戳一次，就永远满足「距上次不足 10s」，一条回复都拿不到。
+     * 现在统一走 {@link #cooldownPassed}（merge 原子判定，冷却期内保留旧时间戳）。
+     *
+     * @return true = 仍在冷却期，本次应忽略
+     */
+    private boolean inPokeCooldown(long userId) {
+        return !cooldownPassed(lastPokeAt, userId, POKE_COOLDOWN_MS);
+    }
+
+    /** 按用户增长的小 Map 软上限：超限整体清空（丢的只是冷却/重摇记账，无业务损失，且不会 OOM） */
+    private static final int USER_MAP_SOFT_CAP = 5_000;
+
+    /**
+     * 冷却窗口原子判定（2026-12-02）：冷却期内保留旧时间戳，只有真正放行的那次才写入 now。
+     * <p>
+     * 用 {@code merge} 而不是 get+put，避免两个线程同时通过判定。
+     *
+     * @return true = 已过冷却，本次放行
+     */
+    private static boolean cooldownPassed(ConcurrentHashMap<Long, Long> map, long key, long cooldownMs) {
+        if (map.size() > USER_MAP_SOFT_CAP) {
+            map.clear();
+        }
+        long now = System.currentTimeMillis();
+        Long effective = map.merge(key, now,
+                (old, incoming) -> incoming - old < cooldownMs ? old : incoming);
+        // merge 返回落库后的值：等于 now 说明本次抢到了窗口；否则说明还在冷却，时间戳未变
+        return Long.valueOf(now).equals(effective);
     }
 
     // ===== 说说（PLAN §12）=====
@@ -354,12 +410,18 @@ public class MessageHandler {
     /** 重摇短语：只对当天已抽过"吃什么"的人、且消息很短时生效（防"交换/换衣服"误伤） */
     private static final Pattern FOOD_REROLL_CMD = Pattern.compile("^换(一个|个别的?|一家|别的)|再想想|不要这个");
     private static final Pattern DICE_CMD = Pattern.compile("掷骰子|扔骰子|骰子");
+    /** 骰子面数（2026-12-02：提到静态常量，原来每次调用都 Pattern.compile） */
+    private static final Pattern DICE_SIDES = Pattern.compile("(\\d{1,3})");
     private static final Pattern RPS_CMD = Pattern.compile("石头剪刀布|猜拳");
     /** 从原文提取用户出的拳；如「出石头」「剪刀！」 */
     private static final Pattern RPS_MOVE = Pattern.compile("石头|剪刀|布");
     private static final Pattern COIN_CMD = Pattern.compile("抛硬币|掷硬币|翻硬币|硬币");
     private static final Pattern CHOOSE_CMD = Pattern.compile("帮我选|选哪个|选啥|怎么选|选一个|选择困难|好纠结");
     private static final Pattern WORDCLOUD_CMD = Pattern.compile("词云|高频词|聊得最多的|我们聊过什么词");
+    /** CQ 码里的图片 url（2026-12-02：提到静态常量，原来每条图片消息都 Pattern.compile） */
+    private static final Pattern CQ_URL_PATTERN = Pattern.compile("url=([^,\\]]+)");
+    /** 搜图接口返回体里的 "img":"..." 字段 */
+    private static final Pattern IMG_JSON_PATTERN = Pattern.compile("\"img\":\"(.*?)\"");
     /** 小游戏随机源：每次现摇（区别于运势的按天固定 seed） */
     private final Random gameRandom = new Random();
 
@@ -385,10 +447,13 @@ public class MessageHandler {
         if (DICE_CMD.matcher(trimmed).find()) {
             // 「骰子100」/「100面骰子」可指定面数；不带数字默认 d6
             int sides = 6;
-            java.util.regex.Matcher sm = Pattern.compile("(\\d{1,3})").matcher(trimmed);
+            java.util.regex.Matcher sm = DICE_SIDES.matcher(trimmed);
             if (sm.find()) sides = Integer.parseInt(sm.group(1));
             int v = com.zh.agent.component.FunGames.rollDice(gameRandom, sides);
-            sendBySession(session, userId, "🎲 d" + Math.min(Math.max(sides, 2), 100) + " → 掷出了 " + v + " 点！");
+            // 2026-12-02 修复：显示面数必须与 rollDice 实际面数一致（<2 面 rollDice 内部按 6 面掷），
+            // 原来显示 min(max(sides,2),100) 会导致「骰子1」显示 d2 却掷出 1~6。
+            int shown = sides < 2 ? 6 : Math.min(sides, 100);
+            sendBySession(session, userId, "🎲 d" + shown + " → 掷出了 " + v + " 点！");
             return true;
         }
         if (RPS_CMD.matcher(trimmed).find()) {
@@ -436,8 +501,15 @@ public class MessageHandler {
             return true;
         }
         if (FOOD_CMD.matcher(trimmed).find()) {
-            String food = com.zh.agent.component.FoodPicker.pick(bot.getFoodList(), userId, today, attemptOf(userId, today));
+            int attempt = attemptOf(userId, today);
+            String food = com.zh.agent.component.FoodPicker.pick(bot.getFoodList(), userId, today, attempt);
             if (food == null) return false; // 名单没配：不消费，回落 AI
+            // 2026-12-02 修复：首次提问也必须记账。原来只有 reroll 分支才 put，导致 state 恒为 null，
+            // 上面的 reroll 判定（要求 state != null）永远不成立 —— 「换一个」这个功能实际是死的。
+            if (foodPickState.size() > USER_MAP_SOFT_CAP) {
+                foodPickState.clear();
+            }
+            foodPickState.put(userId, new long[]{today.toEpochDay(), attempt});
             sendBySession(session, userId, "今天吃【" + food + "】！就它了，不许反悔喵");
             return true;
         }
@@ -461,9 +533,9 @@ public class MessageHandler {
 
     /** 冷却判定：冷却内返回 true（已消费、回轻提示不查库）；放行则刷新记账 */
     private boolean flashbackOnCooldown(long userId) {
-        long now = System.currentTimeMillis();
-        Long last = lastFlashbackAt.put(userId, now);
-        return last != null && now - last < FLASHBACK_COOLDOWN_MS;
+        // 2026-12-02 修复：原实现同样是「先 put 再判」，连续追问会把冷却时间戳一路刷新，
+        // 结果每 10 秒问一次的用户永远被拦在冷却里。改走统一的原子判定。
+        return !cooldownPassed(lastFlashbackAt, userId, FLASHBACK_COOLDOWN_MS);
     }
 
     /** 重摇记账（同 §15 foodPickState 模式）：[epochDay, attempt]，跨天自动归零 */
@@ -498,6 +570,9 @@ public class MessageHandler {
             return true;
         }
         if (firstDraw) attempt = 0;
+        if (flashbackPickState.size() > USER_MAP_SOFT_CAP) {
+            flashbackPickState.clear();
+        }
         flashbackPickState.put(userId, new long[]{today.toEpochDay(), attempt + 1});
         String text = flashbackService.recall(userId, today, attempt);
         if (text == null) return false;
@@ -1044,7 +1119,7 @@ public class MessageHandler {
             try (Response response = httpClient.newCall(request).execute()) {
                 if (response.isSuccessful() && response.body() != null) {
                     String json = response.body().string();
-                    java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\"img\":\"(.*?)\"").matcher(json);
+                    java.util.regex.Matcher matcher = IMG_JSON_PATTERN.matcher(json);
                     while (matcher.find()) {
                         candidates.add(matcher.group(1).replace("\\/", "/"));
                     }
@@ -1092,13 +1167,19 @@ public class MessageHandler {
 
             try (Response response = httpClient.newCall(request).execute()) {
                 if (response.isSuccessful() && response.body() != null) {
-                    byte[] bytes = response.body().bytes();
-                    log.info("✅ 图片下载成功，大小: {} KB", bytes.length / 1024);
-
-                    if (bytes.length > 5 * 1024 * 1024) {
+                    // 2026-12-02 修复：先看 Content-Length，再用有界读兜住 chunked 响应。
+                    // 原实现 body().bytes() 读全量后才判 5MB，超大图会先整个进堆。
+                    if (response.body().contentLength() > MAX_DOWNLOAD_IMAGE_BYTES) {
                         log.warn("⚠️ 图片超过 5MB，放弃发送");
                         return false;
                     }
+                    byte[] bytes = com.zh.util.BoundedStreams.readAtMost(
+                            response.body().byteStream(), MAX_DOWNLOAD_IMAGE_BYTES);
+                    if (bytes == null) {
+                        log.warn("⚠️ 图片超过 5MB，放弃发送");
+                        return false;
+                    }
+                    log.info("✅ 图片下载成功，大小: {} KB", bytes.length / 1024);
                     // napcatFileProtocol 快速路径：落盘后 file:// 直发，免 base64 多份拷贝
                     if (sendImageFile(session, saveTempImage(bytes))) {
                         log.info("🚀 图片已成功投递给 QQ 协议端（file:// 直发）！");
@@ -1355,7 +1436,7 @@ public class MessageHandler {
     }
 
     private String extractImageUrl(String rawMessage) {
-        Matcher m = Pattern.compile("url=([^,\\]]+)").matcher(rawMessage);
+        Matcher m = CQ_URL_PATTERN.matcher(rawMessage);
         if (m.find()) {
             return m.group(1).replace("&#44;", ",").replace("&amp;", "&");
         }

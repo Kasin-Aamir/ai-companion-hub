@@ -283,16 +283,34 @@ public class QQMessageSender {
             params.put(idField, idValue);
             params.put("message", message);
             client.send(node.toString());
-            // 如果消息包含 base64 图片，或者太长了，就只打印前 50 个字符，防止刷爆控制台
-            String logMsg = message;
-            if (message.contains("base64://") || message.length() > 200) {
-                logMsg = message.substring(0, 50) + "... [图片/长文本已省略]";
-            }
-            log.info("📤 发送消息给 {}: {}", targetId, logMsg);
+            log.info("📤 发送消息给 {}: {}", targetId, previewForLog(message));
             return true;
         } catch (Exception e) {
             log.error("发送消息失败", e);
             return false;
         }
+    }
+
+    /**
+     * 日志预览（2026-12-02 加固）：
+     * ① 原实现 {@code message.substring(0, 50)} 可能切在代理对中间，产生乱码字符；
+     * ② 长文本（如 LLM 一次性输出几百字）每条都全量进 info 日志，20MB×7 轮转很快就顶满。
+     * 统一截到 80 字符，并按码点边界回退，避免劈开 emoji。
+     */
+    static String previewForLog(String message) {
+        if (message == null) {
+            return "";
+        }
+        boolean hasBase64 = message.contains("base64://");
+        int limit = hasBase64 ? 50 : 80;
+        if (message.length() <= limit) {
+            return message;
+        }
+        int cut = limit;
+        // 不劈开代理对：高位代理结尾时回退一位
+        if (Character.isHighSurrogate(message.charAt(cut - 1))) {
+            cut--;
+        }
+        return message.substring(0, cut) + "…" + (hasBase64 ? "[base64 已省略]" : "[已截断]");
     }
 }

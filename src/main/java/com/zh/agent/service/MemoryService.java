@@ -109,6 +109,8 @@ public class MemoryService {
         memoryMapper.insert(m);
 
         enforceCapacity(userId);
+        // 新记忆写入后立即失效检索缓存，否则下一轮 Prompt 还是旧的那 5 条
+        promptCache.remove(userId);
         return true;
     }
 
@@ -146,6 +148,32 @@ public class MemoryService {
 
     /** 拼接为 Prompt 片段；无记忆返回空串（调用方可整段省略） */
     public String retrieveMemoriesPrompt(long userId, String recentInput) {
+        // 2026-12-02 性能修复：这是每条消息里最贵的一次 DB 操作
+        //（最多 8 个关键词 × content/tags = 16 个 LIKE '%x%' OR，索引全废 + ORDER BY 里算 DATEDIFF 必 filesort）。
+        // 同一用户 60s 内复用上一次结果；saveMemory / decayMemories 会主动失效。
+        long now = System.currentTimeMillis();
+        CachedPrompt cached = promptCache.get(userId);
+        if (cached != null && now - cached.at() < PROMPT_CACHE_TTL_MS) {
+            return cached.prompt();
+        }
+        String prompt = buildMemoriesPrompt(userId, recentInput);
+        if (promptCache.size() > PROMPT_CACHE_MAX) {
+            promptCache.clear(); // 按用户增长的小 Map 软上限，丢的只是缓存
+        }
+        promptCache.put(userId, new CachedPrompt(prompt, now));
+        return prompt;
+    }
+
+    /** 检索缓存条目（60s TTL） */
+    private record CachedPrompt(String prompt, long at) {
+    }
+
+    private static final long PROMPT_CACHE_TTL_MS = 60_000;
+    private static final int PROMPT_CACHE_MAX = 2_000;
+    private final java.util.Map<Long, CachedPrompt> promptCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** 真正的检索 + 拼装（原 retrieveMemoriesPrompt 实现） */
+    private String buildMemoriesPrompt(long userId, String recentInput) {
         List<BotMemory> list = retrieveMemories(userId, recentInput);
         if (list.isEmpty()) return "";
         StringBuilder sb = new StringBuilder("【历史记忆】以下是你们过去的重要记忆，可自然引用，不要逐条复读；\n"
@@ -206,6 +234,7 @@ public class MemoryService {
         }
         int decayed = memoryMapper.decayWeights(Math.max(0, bot.getMemoryDecay()), Math.max(1, bot.getMemoryDecayDays()));
         int archived = memoryMapper.archiveDepleted();
+        promptCache.clear(); // 衰减/归档后全局失效
         log.info("🧠 记忆衰减完成：{} 条 {} 天未访问的记忆权重 -{}，{} 条权重归零已归档",
                 decayed, bot.getMemoryDecayDays(), bot.getMemoryDecay(), archived);
     }
@@ -347,11 +376,14 @@ public class MemoryService {
                 .orderByAsc(BotMemory::getImportance)
                 .orderByAsc(BotMemory::getCreatedAt)
                 .last("LIMIT 50"));
-        victims.forEach(m -> {
-            m.setArchived(BotMemory.ARCHIVED);
-            memoryMapper.updateById(m);
-        });
-        log.info("🗜️ 用户 {} 记忆超容，已归档 {} 条低价值旧记忆", userId, victims.size());
+        // 2026-12-02 修复：原实现 forEach + updateById，50 条 = 50 次单行 UPDATE（跑在消息线程上）。
+        // 合并成一条 IN 更新；id 为空时直接跳过，避免拼出 WHERE id IN () 的非法 SQL。
+        List<Long> ids = victims.stream().map(BotMemory::getId).filter(Objects::nonNull).toList();
+        if (ids.isEmpty()) {
+            return;
+        }
+        int archived = memoryMapper.archiveByIds(ids);
+        log.info("🗜️ 用户 {} 记忆超容，已归档 {} 条低价值旧记忆", userId, archived);
     }
 
     private String typeLabel(String type) {

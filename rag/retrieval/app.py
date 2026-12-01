@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from ..common import db
 from ..common.auth import require_token
+from ..ingestion.service import embedder
 from . import service
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -20,6 +21,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init_db()
+    try:
+
+        embedder().embed_query("预热")
+    except Exception as exc:
+        logging.getLogger("rag.retrieval").warning("embedder warmup failed: %s", exc)
     yield
 
 app = FastAPI(title="rag-retrieval", version="0.1.0", lifespan=lifespan)

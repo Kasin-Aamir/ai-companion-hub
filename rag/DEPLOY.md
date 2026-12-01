@@ -64,7 +64,9 @@ python -m rag.dev_server --ingestion-port 8101 --retrieval-port 8100 --retrieval
 
 首次启动会加载并预热 BGE（约 8–20 秒），之后单次检索热态约 0.5–0.9 秒。
 
-## 4. QQbot 接入（未重启，需你确认）
+## 4. QQbot 接入（已上线，2026-12-01）
+
+bot 侧已注入并生效（`deploy/server/docker-compose.yml` 已同步，防止下次部署覆盖）：
 
 `application.yml` 是部署期配置，默认关闭。服务器上把以下环境变量给 bot 容器/进程：
 
@@ -77,7 +79,7 @@ RAG_CIRCUIT_FAILURES=3
 RAG_CIRCUIT_COOLDOWN_MS=60000
 ```
 
-然后重启 bot 才生效。**本次没有动线上 bot**。
+然后重启 bot 才生效。
 
 ## 5. 验证
 
@@ -101,6 +103,9 @@ python -m runner.run --target local --judge rule --out reports\e2-b
 ```
 
 当前基线：Recall@5 0.933 / MRR 0.967 / 泄漏 0 / P95 512ms。
+
+> ⚠ 真机测试别用「许愿 …」开头的问题——以「许愿」开头会被许愿指令拦截，
+> 根本不进 RAG 管线（2026-12-01 真机踩过）。用「生图用哪个端口？」这类中性问题验证。
 
 ## 6. 故障与回滚
 

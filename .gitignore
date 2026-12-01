@@ -23,6 +23,10 @@ target/
 # 开发者本地脚本
 deploy.bat
 start.bat
+tools/_webui_tunnel.py
+
+# WorkBuddy 本地工作区数据（记忆/会话，不提交）
+.workbuddy-ai/
 
 ### NetBeans ###
 /nbproject/private/

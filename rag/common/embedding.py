@@ -7,8 +7,10 @@ import math
 import re
 import time
 from abc import ABC, abstractmethod
+from pathlib import Path
 
 import httpx
+import numpy as np
 
 from .config import Settings
 
@@ -117,6 +119,77 @@ class LocalBgeEmbedder(Embedder):
         return self._encode([self.QUERY_PREFIX + text])[0]
 
 
+class OnnxBgeEmbedder(Embedder):
+    """BGE-small-zh-v1.5 via onnxruntime (optionally INT8). No torch, low RSS (~150-250M).
+
+    Same math as LocalBgeEmbedder: CLS pooling over last_hidden_state[:, 0] + L2 norm,
+    so vectors stay compatible with an existing collection built by the torch path.
+    """
+
+    name = "onnx-bge"
+    QUERY_PREFIX = "为这个句子生成表示以用于检索相关文章："
+
+    def __init__(self, path: str, max_length: int = 512, threads: int | None = None) -> None:
+        import threading
+
+        import onnxruntime as ort
+        from transformers import AutoTokenizer
+
+        self.tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
+        self.max_length = max_length
+        opts = ort.SessionOptions()
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        if threads and threads > 0:
+            opts.intra_op_num_threads = threads
+        self.session = ort.InferenceSession(
+            str(self._pick_model(Path(path))), sess_options=opts, providers=["CPUExecutionProvider"]
+        )
+        self.input_names = {i.name for i in self.session.get_inputs()}
+        self.dim = int(self.session.get_outputs()[0].shape[-1])
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _pick_model(root: Path) -> Path:
+        """Prefer the INT8 build when present (4x smaller, ~0.99 cosine vs FP32)."""
+        for name in ("model.int8.onnx", "model.onnx"):
+            candidate = root / name
+            if candidate.is_file():
+                return candidate
+        raise FileNotFoundError(f"no model.int8.onnx / model.onnx under {root}")
+
+    def _encode(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        out: list[list[float]] = []
+        batch_size = 16
+        with self._lock:
+            for i in range(0, len(texts), batch_size):
+                batch = self.tokenizer(
+                    texts[i:i + batch_size],
+                    padding=True,
+                    truncation=True,
+                    max_length=self.max_length,
+                )
+                feeds: dict[str, np.ndarray] = {}
+                for key in ("input_ids", "attention_mask", "token_type_ids"):
+                    if key in self.input_names:
+                        feeds[key] = np.asarray(batch.get(key, batch["input_ids"]), dtype=np.int64)
+                hidden = self.session.run(["last_hidden_state"], feeds)[0][:, 0]
+                norms = np.linalg.norm(hidden, axis=1, keepdims=True)
+                hidden = hidden / np.where(norms == 0, 1.0, norms)
+                out.extend(hidden.astype(np.float32).tolist())
+        return out
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        return self._encode(texts)
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return self._encode(texts)
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._encode([self.QUERY_PREFIX + text])[0]
+
+
 class ZhipuEmbedder(Embedder):
     name = "zhipu"
 
@@ -162,6 +235,15 @@ class ZhipuEmbedder(Embedder):
 
 def build_embedder(settings: Settings) -> Embedder:
     provider = settings.embed_provider_effective
+    if provider == "onnx":
+        path = settings.embed_onnx_path or settings.embed_model_path
+        try:
+            emb = OnnxBgeEmbedder(path, max_length=settings.embed_max_length, threads=settings.embed_threads)
+            log.info("embedder=%s dim=%s path=%s", emb.name, emb.dim, path)
+            return emb
+        except Exception as exc:  # noqa: BLE001
+            log.error("onnx embedder unavailable (%s) — refusing to fall back to hash", exc)
+            raise
     if provider == "local":
         try:
             return LocalBgeEmbedder(settings.embed_model_path, settings.embed_device)

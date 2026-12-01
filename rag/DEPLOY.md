@@ -1,7 +1,9 @@
-# RAG 部署手册（方案 B：服务器只存 Qdrant，模型在本机）
+# RAG 部署手册（线上 = 方案 A：服务器单机 ONNX/INT8；方案 B 保留作回滚）
 
-> 适用：阿里云 1.6G ECS + 家用 Windows 主机（同一 Tailscale 网络）。
-> 服务器不装 torch/BGE，只跑 Qdrant；文档切块、Embedding、检索都在本机。
+> **当前线上形态（2026-12-02 起）= 方案 A**：服务器单机跑 Qdrant + rag-retrieval（onnxruntime INT8，无 torch），
+> bot `RAG_BASE_URL=http://127.0.0.1:8100`，本机是否开机不影响 bot。**第 9 节是 A 的部署实录**。
+> 第 1~7 节是**方案 B**（服务器只存 Qdrant、模型在本机、走 Tailscale）：2026-12-01 首次切流用过，
+> 现为回滚/离线开发形态，适用阿里云 1.6G ECS + 家用 Windows 主机同一 tailnet。
 
 ## 1. 拓扑
 
@@ -64,7 +66,7 @@ python -m rag.dev_server --ingestion-port 8101 --retrieval-port 8100 --retrieval
 
 首次启动会加载并预热 BGE（约 8–20 秒），之后单次检索热态约 0.5–0.9 秒。
 
-## 4. QQbot 接入（已上线，2026-12-01）
+## 4. QQbot 接入（已上线；方案 A 填 `127.0.0.1:8100`，方案 B 填 `<本机TailscaleIP>:8100`）
 
 bot 侧已注入并生效（`deploy/server/docker-compose.yml` 已同步，防止下次部署覆盖）：
 
@@ -72,7 +74,7 @@ bot 侧已注入并生效（`deploy/server/docker-compose.yml` 已同步，防�
 
 ```
 RAG_ENABLED=true
-RAG_BASE_URL=http://<本机TailscaleIP>:8100
+RAG_BASE_URL=http://127.0.0.1:8100      # 方案 A（当前线上）；方案 B 回滚时改回 http://<本机TailscaleIP>:8100
 RAG_TOKEN=<与 ingestion/retrieval 相同>
 RAG_TIMEOUT_MS=2500
 RAG_CIRCUIT_FAILURES=3
@@ -124,7 +126,46 @@ python -m runner.run --target local --judge rule --out reports\e2-b
 - 不要把 `.env.b`、token、数据库密码提交进 git。
 - 若以后 tailnet 里设备变多，给 Qdrant 加 API key 或收紧 ACL。
 
-## 8. 与方案 A/C 的关系
+## 8. 方案 A / B 的关系（A = 线上，B = 回滚）
 
-- `rag/docker-compose.yml` 是“服务器跑双服务”的方案 A/C，不是当前 B。
-- 方案 B 的服务器只需要 `rag/docker-compose.qdrant.yml`。
+- **方案 A（2026-12-02 切流，当前线上）**：服务器单机跑 Qdrant + ONNX/INT8 retrieval，见第 9 节实录；compose 是 `rag/docker-compose.a.yml`。
+- **方案 B（2026-12-01 首次切流，现为回滚/离线开发）**：服务器只跑 Qdrant、本机跑双服务，见第 1~7 节；本机资产（`start-home-b.bat` + `.env.b`）完整保留，服务器只需要 `rag/docker-compose.qdrant.yml`。
+- `rag/docker-compose.yml` 是早期“服务器跑 torch 双服务”的草稿（torch 太重，已弃用）。
+
+## 9. 方案 A 部署实录（服务器 ONNX/INT8，已上线）
+
+```bash
+# 1) 导出 + 量化（本机，torch 环境）
+python rag/scripts/export_onnx.py --model data/models/bge-small-zh-v1.5 \
+    --out data/models/bge-small-zh-v1.5-onnx        # 得 model.onnx（FP32）
+# INT8 量化本机临时目录会炸，到 Linux 容器里做：
+docker run --rm -v <model目录>:/m -v <quant脚本>:/q.py <python镜像> \
+    sh -c 'pip install -q onnxruntime onnx numpy && python /q.py'
+# 结果 model.int8.onnx ≈ 23MB（FP32 的 1/4）
+
+# 2) 服务器铺目录 + 模型 + 元数据
+scp model.int8.onnx <tokenizer文件> root@<服务器>:/opt/youyou/rag/data/models/bge-small-zh-v1.5-onnx/
+scp data/rag/qqbot_rag_b_dump.sql root@<服务器>:/tmp/
+ssh root@<服务器> 'mysql -uroot -p*** -e "CREATE DATABASE qqbot_rag_b ..." &&
+    sed "s/qqbot_rag/qqbot_rag_b/g" rag/sql/001_init.sql | mysql ... qqbot_rag_b &&
+    mysql qqbot_rag_b < /tmp/rag_dump.sql'
+
+# 3) 构建镜像（docker.io 拉不到，用镜像源）
+cd /opt/youyou/rag/build
+docker build -f rag/docker/retrieval-onnx.Dockerfile \
+    --build-arg BASE=docker.1ms.run/library/python:3.12-slim \
+    -t youyou-rag-retrieval-onnx:latest .
+
+# 4) 起服务（注意 qdrant 数据卷要在 ./data/qdrant，compose 挂载点）
+cp rag/.env.a.example /opt/youyou/rag/.env   # 填 MySQL 密码 / RAG_TOKEN（模板里是 CHANGE_ME）
+docker compose -f /opt/youyou/rag/docker-compose.a.yml up -d
+curl http://127.0.0.1:8100/health
+curl -H 'X-RAG-Token: ***' http://127.0.0.1:8100/api/v1/knowledge/stats
+
+# 5) bot 切流：RAG_BASE_URL=http://127.0.0.1:8100，重启 bot 容器
+```
+
+- 实测内存：qdrant 69MB / 320MB 限额，retrieval 198MB / 420MB 限额；检索 ~92ms。
+- 坑：① qdrant 旧数据卷在 `/opt/youyou/rag/qdrant`，compose 挂的是 `./data/qdrant`，要挪；
+  ② 服务器 `docker.io` 直连不通，镜像全走 `docker.1ms.run` 前缀；③ INT8 最小余弦 0.9787，
+  50 题指标与 torch 版完全一致（Recall@5 0.933 / MRR 0.967 / nDCG@10 0.941）。

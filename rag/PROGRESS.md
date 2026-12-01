@@ -1,13 +1,28 @@
 # RAG 落地进度
 
-更新时间：2026-12-01 21:1x（本地时区）
+更新时间：2026-12-02 02:0x（本地时区）
 
-## 状态：方案 B 已上线（bot 已切流），真机 RAG 对话验证待用户发中性问题
+## 状态：方案 A 已上线（服务器内 ONNX/INT8 retrieval），bot 已切流；NapCat 需扫码一次
 
-> 方案 B：服务器只跑 Qdrant；模型、入库、检索都在本机；bot 通过 Tailscale 访问本机 8100。
-> 本机不常开时，bot 连续 3 次失败后熔断 60 秒，直接回落普通对话。
+> 方案 A：服务器单机跑 Qdrant + rag-retrieval（onnxruntime INT8，无 torch），
+> bot 直连 127.0.0.1:8100，不再依赖本机开机。
 
 ### 已完成
+
+12. **方案 A：服务器内 ONNX/INT8 retrieval（2026-12-02 上线）**
+   - `OnnxBgeEmbedder`（onnxruntime，CLS pooling + L2 norm，自动优先 `model.int8.onnx`）；
+     `RAG_EMBED_PROVIDER=onnx` 失败直接报错，不静默降级 hash。
+   - 导出/量化/对比/基准：`rag/scripts/{export_onnx,compare_onnx,bench_embedder}.py`。
+     INT8 与 torch 最小余弦 0.9787、Top1 全一致；50 题评测 Recall@5 0.933 / MRR 0.967 /
+     nDCG@10 0.941 / 泄漏 0 / P95 519ms（报告 `tools/rag-eval/reports/e3-onnx-int8`）。
+   - 镜像 `rag/docker/retrieval-onnx.Dockerfile`（无 torch，单 worker，OMP=2）；
+     服务器构建必须 `--build-arg BASE=docker.1ms.run/library/python:3.12-slim`（docker.io 拉不到）。
+   - 编排 `docker-compose.a.yml`：qdrant 320m + retrieval 420m；实测 qdrant 69MB、
+     retrieval 198MB；检索 92ms。
+   - 元数据迁移：本机 `qqbot_rag_b` → 服务器 `qqbot_rag_b`（12 文档/12 chunk/版本 000012），
+     Qdrant 数据卷从 `/opt/youyou/rag/qdrant` 挪到 compose 挂载点 `data/qdrant`。
+   - bot 切流：`RAG_BASE_URL=http://127.0.0.1:8100`（compose 已同步，重启生效）。
+   - 单测 13 项全绿（含 ONNX 形状/排序/≈torch 三项）。
 
 1. **双服务**
    - `rag-ingestion`（8101，只绑 127.0.0.1）：解析 md/txt/pdf/docx、切块、去重、Embedding、索引、任务、候选知识。
@@ -60,17 +75,25 @@
 4. ~~GLM judge 未跑~~ **已完成（21:07，见已完成第 9 条）**；后续可换更强 judge 模型复测 L3。
 5. **服务器网络修复记录**：eth0 DNS 补了 `223.5.5.5 119.29.29.29`；`/etc/hosts` 加过镜像域名条目（有备份 `/etc/hosts.bak_rag*`）。
 
-### 本机运行态
+### 本机运行态（方案 A 后：本机不再是线上依赖）
 
-- dev server PID：`logs/rag/dev-ts.pid`，retrieval 绑 `0.0.0.0:8100`（2026-12-01 22:0x 由 `<TAILSCALE_IP>` 改为 `0.0.0.0`，让本机浏览器直开 `http://127.0.0.1:8100/ui`，服务器仍走 Tailscale `<TAILSCALE_IP>:8100`）；启动方式 `rag\start-home-b.bat`（读 `rag\.env.b`）。
+- 方案 A 线上链路全在服务器：本机无需常开；bot `RAG_BASE_URL=http://127.0.0.1:8100`。
+- 本机保留方案 B 资产（`start-home-b.bat` + `.env.b`）作回滚/离线开发；评测、入库可临时起
+  `python -m rag.dev_server`（SQLite 或本机 MySQL）。
+- 服务器：`/opt/youyou/rag/`（build/rag 代码、data/models/bge-small-zh-v1.5-onnx INT8 模型、
+  data/qdrant 向量卷、.env、docker-compose.a.yml）；MySQL `qqbot_rag_b`（root/123456）。
 - MySQL：`qqbot_rag_b`，12 篇文档 / 12 chunk，index_version 000012。
-- 服务器 Qdrant：`rag_chunks_bge_v1`，12 个点。
-- 提交链：`9742615`（B 部署+熔断）→ `e16af16`（昵称+弹幕修复）。
+- 服务器 Qdrant：`rag_chunks_bge_v1`，12 个点；容器 320MB 限额，实测 69MB。
+- 提交链：`9742615`（B 部署+熔断）→ `e16af16`（昵称+弹幕修复）→ `51b672f` → `4985fa5`
+  （/ui + judge）→ `2cf768d`（服务管家）。方案 A 代码待提交。
 
 ### 下一步
 
-1. ~~用户真机发中性问题 → 查 bot 日志确认 RAG 注入与命中文档~~ **已完成（21:11）**。
-2. 换正式 token（本机 + bot compose 一起改，重启容器）。
-3. ~~接千帆 key 跑 `--judge openai`，补 L3 基线~~ **已完成（21:07）**。
-4. 可选：~~给知识库加只读浏览入口~~ **已完成（/ui，见已完成第 11 条）**；后续可加在线入库编辑（当前只读）。
-4. 若本机经常关机，再考虑方案 A（服务器 ONNX 轻量检索）。
+1. **NapCat 扫码**：2026-12-02 02:02 登录态过期，二维码已存
+   `data/rag/napcat-qrcode-20261202.png`（解码 URL 见服务器日志）；扫码后 bot 自动重连，
+   真机发中性问题验证 RAG 注入。
+2. 换正式 token（服务器 `.env` + bot compose 的 `RAG_TOKEN` 一起改，重启容器）。
+3. 入库链路：ingestion 仍在本机（torch 太重不上服务器），批量入库后直写服务器
+   Qdrant + MySQL；后续可把 ingestion 也做成 ONNX 版上服务器，或走一次性脚本。
+4. 方案 A 若不稳，回滚：bot compose `RAG_BASE_URL` 改回 `http://<TAILSCALE_IP>:8100` +
+   本机 `start-home-b.bat`（方案 B 资产完整保留）。

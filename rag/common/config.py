@@ -31,6 +31,9 @@ class Settings:
     embed_provider: str = "auto"
     embed_model: str = "embedding-3"
     embed_model_path: str = ""
+    embed_onnx_path: str = ""
+    embed_max_length: int = 512
+    embed_threads: int = 0
     embed_device: str = "cpu"
     zhipu_url: str = "https://open.bigmodel.cn/api/paas/v4/embeddings"
     zhipu_key: str = field(default="", repr=False)
@@ -69,6 +72,11 @@ def load_settings() -> Settings:
             "RAG_EMBED_MODEL_PATH", str(REPO_ROOT / "data" / "models" / "bge-small-zh-v1.5")
         ),
         embed_device=os.getenv("RAG_EMBED_DEVICE", "cpu"),
+        embed_onnx_path=os.getenv(
+            "RAG_EMBED_ONNX_PATH", str(REPO_ROOT / "data" / "models" / "bge-small-zh-v1.5-onnx")
+        ),
+        embed_max_length=int(os.getenv("RAG_EMBED_MAX_LENGTH", "512")),
+        embed_threads=int(os.getenv("RAG_EMBED_THREADS", "0")),
         zhipu_url=os.getenv("RAG_ZHIPU_URL", "https://open.bigmodel.cn/api/paas/v4/embeddings"),
         zhipu_key=_read_zhipu_key(),
         token=os.getenv("RAG_TOKEN", "").strip(),

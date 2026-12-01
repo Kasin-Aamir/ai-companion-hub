@@ -16,7 +16,7 @@ rag-retrieval ──► Qdrant（向量）
 rag-ingestion ──────┘  写文档、切块、向量化、更新索引
 ```
 
-## 当前部署形态（B：服务器只存向量，模型在本机）
+## 部署形态 B（服务器只存向量，模型在本机）—— 2026-12-02 起为回滚态
 
 ```
 QQbot（阿里云）──Tailscale──► 本机 rag-retrieval（8100）──Tailscale──► 服务器 Qdrant（6333）
@@ -29,8 +29,25 @@ QQbot（阿里云）──Tailscale──► 本机 rag-retrieval（8100）─�
 - 本机关机时 bot 连续 3 次失败后熔断 60 秒，直接回落普通对话。
 - 完整步骤、IP/端口、回滚见 `DEPLOY.md`。
 
+## 部署形态 A（服务器内跑 ONNX/INT8 retrieval，2026-12-02 落地并切流）
+
+```
+QQbot（同机）──127.0.0.1:8100──► rag-retrieval（onnxruntime，INT8 模型 23MB）
+                                    ├──► 本机 Qdrant（host 网络，320MB 限额）
+                                    └──► 本机 MySQL（qqbot_rag_b，元数据）
+```
+
+- 不再依赖本机开机：模型、检索、向量库、元数据全在服务器。
+- 镜像 `rag/docker/retrieval-onnx.Dockerfile`：**无 torch**，只装 onnxruntime + transformers(tokenizer)。
+  服务器构建需带 `--build-arg BASE=docker.1ms.run/library/python:3.12-slim`（docker.io 拉不到）。
+- `RAG_EMBED_PROVIDER=onnx`，模型自动优先加载 `model.int8.onnx`（INT8 与 torch 版最小余弦 0.9787，
+  50 题评测 Recall@5/MRR/nDCG 与 torch 版完全一致）。
+- 编排：`docker-compose.a.yml`（qdrant 320m + retrieval 420m，1.6G 机器可行）。
+- 导出/量化/对比脚本：`rag/scripts/{export_onnx,compare_onnx,bench_embedder}.py`。
+
 ## 快速开始（本机）
 
+**线上是方案 A，日常不需要在本机起任何东西**；下面只用于方案 B 回滚、离线开发或临时评测/入库。
 方案 B 直接双击 `rag\start-home-b.bat`（读 `rag\.env.b`）。
 下面的“本地嵌入式 Qdrant”方式只用于离线开发/测试：
 
@@ -86,7 +103,7 @@ curl -X POST http://127.0.0.1:8101/api/v1/documents \
 
 ### 可视化浏览（只读，2026-12-01 新增）
 
-浏览器打开 `http://<retrieval 地址>:8100/ui`（方案 B 本机用 `http://127.0.0.1:8100/ui`，跨机器走 Tailscale `http://<TAILSCALE_IP>:8100/ui`；`RAG_RETRIEVAL_HOST` 设 `0.0.0.0` 时两者都通），
+浏览器打开 `http://<retrieval 地址>:8100/ui`（**方案 A 线上**：服务在服务器且只绑 127.0.0.1，本地开 `ssh -L 8100:127.0.0.1:8100 root@<服务器>` 后访问 `http://127.0.0.1:8100/ui`；**方案 B**：本机直接 `http://127.0.0.1:8100/ui`，跨机器走 Tailscale `http://<TAILSCALE_IP>:8100/ui`；`RAG_RETRIEVAL_HOST` 设 `0.0.0.0` 时都不必绕隧道），
 首次进入填 `RAG_TOKEN`（只存浏览器 localStorage）。页面功能：
 
 - 顶部统计：文档数、分块数、索引版本、向量点数、embedder；
@@ -143,9 +160,9 @@ curl -X POST http://127.0.0.1:8101/api/v1/documents \
 
 ## 部署
 
-当前线上采用方案 B：服务器只跑 Qdrant，本机跑 ingestion/retrieval，bot 通过 Tailscale 访问。
-完整步骤见 `DEPLOY.md`；方案 A/C（服务器跑双服务）的 compose 是 `docker-compose.yml`，方案 B 是
-`docker-compose.qdrant.yml`。
+当前线上采用**方案 A**（2026-12-02 起）：服务器单机跑 Qdrant + ONNX/INT8 retrieval，bot 走 `RAG_BASE_URL=http://127.0.0.1:8100`。
+方案 B（本机双服务 + Tailscale + 服务器 Qdrant）自 2026-12-01 切流后已退为**回滚/离线开发形态**，资产（`start-home-b.bat` + `.env.b`）保留。
+完整步骤见 `DEPLOY.md`；方案 A 的 compose 是 `docker-compose.a.yml`，方案 B 是 `docker-compose.qdrant.yml`，方案 C（服务器跑 torch 双服务）是 `docker-compose.yml`（已弃用）。
 
 ## 当前限制
 
@@ -153,4 +170,4 @@ curl -X POST http://127.0.0.1:8101/api/v1/documents \
 2. 入库是同步执行；大文件会占住请求线程（任务表已留，后续可切队列）。
 3. 权限依赖内网可信调用，公网暴露前必须加身份鉴权。
 4. 只支持 md/txt/pdf/docx；扫描版 PDF 无 OCR。
-5. 生产切流已执行（2026-12-01，方案 B）：bot 侧 `RAG_ENABLED=true`，本机不在线时连续 3 次失败后熔断 60 秒回落普通对话。
+5. 生产切流已执行：2026-12-01 先切方案 B（`RAG_ENABLED=true` + 本机双服务），2026-12-02 切到方案 A（`RAG_BASE_URL=http://127.0.0.1:8100`），本机是否开机不再影响 bot；连续 3 次失败仍熔断 60 秒回落普通对话。

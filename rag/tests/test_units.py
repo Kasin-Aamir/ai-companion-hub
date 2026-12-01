@@ -10,10 +10,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from rag.common.chunker import make_chunks, split_text  # noqa: E402
-from rag.common.embedding import HashEmbedder, LocalBgeEmbedder  # noqa: E402
+from rag.common.embedding import HashEmbedder, LocalBgeEmbedder, OnnxBgeEmbedder  # noqa: E402
 from rag.common.parser import normalize  # noqa: E402
 
 MODEL_DIR = ROOT / "data" / "models" / "bge-small-zh-v1.5"
+ONNX_DIR = ROOT / "data" / "models" / "bge-small-zh-v1.5-onnx"
 
 
 class ChunkerTest(unittest.TestCase):
@@ -50,6 +51,34 @@ class EmbedderTest(unittest.TestCase):
         unrelated = emb.embed_documents(["生图服务使用 9188 端口。"])[0]
         sim = lambda a, b: sum(x * y for x, y in zip(a, b))  # noqa: E731
         self.assertGreater(sim(query, related), sim(query, unrelated) + 0.05)
+
+    @unittest.skipUnless(
+        (ONNX_DIR / "model.onnx").is_file() and (ONNX_DIR / "tokenizer.json").is_file(),
+        "onnx model not exported",
+    )
+    def test_onnx_bge_matches_shape_and_ranks(self) -> None:
+        emb = OnnxBgeEmbedder(str(ONNX_DIR))
+        self.assertEqual(emb.dim, 512)
+        query = emb.embed_query("许愿内容最多多少字")
+        self.assertAlmostEqual(sum(x * x for x in query), 1.0, places=4)
+        related = emb.embed_documents(["许愿内容最长 100 个字符。"])[0]
+        unrelated = emb.embed_documents(["生图服务使用 9188 端口。"])[0]
+        sim = lambda a, b: sum(x * y for x, y in zip(a, b))  # noqa: E731
+        self.assertGreater(sim(query, related), sim(query, unrelated) + 0.05)
+
+    @unittest.skipUnless(
+        MODEL_DIR.is_dir()
+        and (ONNX_DIR / "model.onnx").is_file()
+        and (ONNX_DIR / "tokenizer.json").is_file(),
+        "torch or onnx model missing",
+    )
+    def test_onnx_close_to_torch(self) -> None:
+        torch_emb = LocalBgeEmbedder(str(MODEL_DIR))
+        onnx_emb = OnnxBgeEmbedder(str(ONNX_DIR))
+        text = "生图服务使用 9188 端口。"
+        a = torch_emb.embed_documents([text])[0]
+        b = onnx_emb.embed_documents([text])[0]
+        self.assertGreater(sum(x * y for x, y in zip(a, b)), 0.98)
 
 
 if __name__ == "__main__":

@@ -130,7 +130,15 @@ public class WishApiClient {
     }
 
     public static String normalizeNickname(String nickname, long userId) {
-        String t = nickname == null ? "" : nickname.trim();
+        return normalizeNickname(nickname, null, userId);
+    }
+
+    public static String normalizeNickname(String explicit, String qqNickname, long userId) {
+        String t = explicit == null ? "" : explicit.trim();
+        if (t.isEmpty() && qqNickname != null) {
+            String q = qqNickname.trim();
+            if (!q.isEmpty() && !"Unknown".equalsIgnoreCase(q)) t = q;
+        }
         if (t.isEmpty()) t = String.format(NICKNAME_FALLBACK, userId % 10000);
         return t.length() > NICKNAME_MAX ? t.substring(0, NICKNAME_MAX) : t;
     }

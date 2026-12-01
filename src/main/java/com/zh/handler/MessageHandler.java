@@ -479,7 +479,7 @@ public class MessageHandler {
         else sender.sendPrivate(userId, text);
     }
 
-    private boolean handleWishCommand(ChatSession session, long userId, String rawMessage) {
+    private boolean handleWishCommand(ChatSession session, long userId, String rawMessage, String qqNickname) {
         if (!bot.isBlogWishEnabled()) return false;
         com.zh.agent.service.WishApiClient.WishInput input =
                 com.zh.agent.service.WishApiClient.parseInput(rawMessage);
@@ -492,7 +492,7 @@ public class MessageHandler {
             }
             return false;
         }
-        String nickname = com.zh.agent.service.WishApiClient.normalizeNickname(input.nickname(), userId);
+        String nickname = com.zh.agent.service.WishApiClient.normalizeNickname(input.nickname(), qqNickname, userId);
         String content = input.content();
         com.zh.agent.service.WishApiClient.WishResult result = wishApiClient.wish(userId, nickname, content);
         switch (result.kind()) {
@@ -620,7 +620,7 @@ public class MessageHandler {
 
             if (handleBlogCommand(session, userId, userText)) return;
 
-            if (handleWishCommand(session, userId, userText)) return;
+            if (handleWishCommand(session, userId, userText, nickname)) return;
 
             boolean wantsPhoto = isRequestingPhoto(userText);
 

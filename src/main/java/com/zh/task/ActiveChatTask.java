@@ -194,10 +194,15 @@ public class ActiveChatTask {
 
         try {
             QueryWrapper<ChatLog> query = new QueryWrapper<>();
+
             query.eq("user_id", bot.getMasterQq())
                     .ge("create_time", LocalDateTime.now().minusDays(1))
-                    .orderByAsc("create_time");
+                    .orderByDesc("create_time")
+                    .last("LIMIT 120");
             List<ChatLog> logs = chatLogMapper.selectList(query);
+            if (logs != null) {
+                java.util.Collections.reverse(logs);
+            }
 
             if (logs == null || logs.isEmpty()) {
                 log.info("昨天没有聊天记录，跳过日记生成");

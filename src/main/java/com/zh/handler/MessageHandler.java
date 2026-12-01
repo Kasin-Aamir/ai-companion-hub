@@ -73,14 +73,24 @@ public class MessageHandler {
     private final ConcurrentLinkedQueue<String> seenMessageOrder = new ConcurrentLinkedQueue<>();
     private final ConcurrentHashMap<String, Boolean> seenMessageIds = new ConcurrentHashMap<>();
     private static final int MAX_TRACKED_MESSAGES = 5000;
-    private final ExecutorService executor = Executors.newFixedThreadPool(4, r -> {
-        Thread t = new Thread(r, "msg-worker-" + MSG_WORKER_SEQ.incrementAndGet());
-        t.setDaemon(true);
-        return t;
-    });
+
+    private static final int MSG_WORKER_THREADS = 4;
+
+    private static final int MSG_QUEUE_CAPACITY = 200;
     private static final java.util.concurrent.atomic.AtomicInteger MSG_WORKER_SEQ = new java.util.concurrent.atomic.AtomicInteger();
+    private final ExecutorService executor = new java.util.concurrent.ThreadPoolExecutor(
+            MSG_WORKER_THREADS, MSG_WORKER_THREADS, 0L, TimeUnit.MILLISECONDS,
+            new java.util.concurrent.LinkedBlockingQueue<>(MSG_QUEUE_CAPACITY),
+            r -> {
+                Thread t = new Thread(r, "msg-worker-" + MSG_WORKER_SEQ.incrementAndGet());
+                t.setDaemon(true);
+                return t;
+            },
+            new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
     private static final String[] DEFAULT_REPLIES = {"嗯？", "咋啦？", "在呢，干嘛？"};
     private static final long POKE_COOLDOWN_MS = 10_000;
+
+    private static final long MAX_DOWNLOAD_IMAGE_BYTES = 5L * 1024 * 1024;
     private final ConcurrentHashMap<Long, Long> lastPokeAt = new ConcurrentHashMap<>();
 
     private final ConcurrentHashMap<Long, long[]> foodPickState = new ConcurrentHashMap<>();
@@ -151,7 +161,14 @@ public class MessageHandler {
     }
 
     public void handle(String message) {
-        executor.submit(() -> processMessage(message));
+        try {
+            executor.submit(() -> processMessage(message));
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+
+            String brief = message != null && message.length() > 120
+                    ? message.substring(0, 120) + "…" : String.valueOf(message);
+            log.warn("消息队列已满（上限 {}），丢弃一条消息: {}", MSG_QUEUE_CAPACITY, brief);
+        }
     }
 
     private static final java.util.Map<String, String> TOUCH_PROMPTS = java.util.Map.of(
@@ -161,9 +178,7 @@ public class MessageHandler {
 
     public void reactToTouch(long userId, String action) {
         if (userId == bot.getBlockedQq()) return;
-        long now = System.currentTimeMillis();
-        Long last = lastPokeAt.put(userId, now);
-        if (last != null && now - last < POKE_COOLDOWN_MS) return;
+        if (inPokeCooldown(userId)) return;
         String prompt = TOUCH_PROMPTS.getOrDefault(action == null ? "" : action,
                 "（系统提示：对方戳了戳你的头像，请针对这个动作给出反应）");
         com.zh.agent.component.ReplyResult reply = aiService.getAIReply(userId, prompt, false, 0L, "POKE");
@@ -178,13 +193,28 @@ public class MessageHandler {
         boolean isGroupPoke = groupId > 0;
         ChatSession pokeSession = isGroupPoke ? ChatSession.ofGroup(groupId, userId) : ChatSession.ofPrivate(userId);
 
-        long now = System.currentTimeMillis();
-        Long last = lastPokeAt.put(userId, now);
-        if (last != null && now - last < POKE_COOLDOWN_MS) return;
+        if (inPokeCooldown(userId)) return;
 
         String pokePrompt = "（系统提示：对方戳了戳你的头像，请针对这个动作给出反应）";
         com.zh.agent.component.ReplyResult reply = aiService.getAIReply(userId, pokePrompt, isGroupPoke, groupId, "POKE");
         sendReply(pokeSession, reply, false);
+    }
+
+    private boolean inPokeCooldown(long userId) {
+        return !cooldownPassed(lastPokeAt, userId, POKE_COOLDOWN_MS);
+    }
+
+    private static final int USER_MAP_SOFT_CAP = 5_000;
+
+    private static boolean cooldownPassed(ConcurrentHashMap<Long, Long> map, long key, long cooldownMs) {
+        if (map.size() > USER_MAP_SOFT_CAP) {
+            map.clear();
+        }
+        long now = System.currentTimeMillis();
+        Long effective = map.merge(key, now,
+                (old, incoming) -> incoming - old < cooldownMs ? old : incoming);
+
+        return Long.valueOf(now).equals(effective);
     }
 
     private static final java.util.regex.Pattern QZONE_CMD =
@@ -313,12 +343,18 @@ public class MessageHandler {
 
     private static final Pattern FOOD_REROLL_CMD = Pattern.compile("^换(一个|个别的?|一家|别的)|再想想|不要这个");
     private static final Pattern DICE_CMD = Pattern.compile("掷骰子|扔骰子|骰子");
+
+    private static final Pattern DICE_SIDES = Pattern.compile("(\\d{1,3})");
     private static final Pattern RPS_CMD = Pattern.compile("石头剪刀布|猜拳");
 
     private static final Pattern RPS_MOVE = Pattern.compile("石头|剪刀|布");
     private static final Pattern COIN_CMD = Pattern.compile("抛硬币|掷硬币|翻硬币|硬币");
     private static final Pattern CHOOSE_CMD = Pattern.compile("帮我选|选哪个|选啥|怎么选|选一个|选择困难|好纠结");
     private static final Pattern WORDCLOUD_CMD = Pattern.compile("词云|高频词|聊得最多的|我们聊过什么词");
+
+    private static final Pattern CQ_URL_PATTERN = Pattern.compile("url=([^,\\]]+)");
+
+    private static final Pattern IMG_JSON_PATTERN = Pattern.compile("\"img\":\"(.*?)\"");
 
     private final Random gameRandom = new Random();
 
@@ -336,10 +372,12 @@ public class MessageHandler {
         if (DICE_CMD.matcher(trimmed).find()) {
 
             int sides = 6;
-            java.util.regex.Matcher sm = Pattern.compile("(\\d{1,3})").matcher(trimmed);
+            java.util.regex.Matcher sm = DICE_SIDES.matcher(trimmed);
             if (sm.find()) sides = Integer.parseInt(sm.group(1));
             int v = com.zh.agent.component.FunGames.rollDice(gameRandom, sides);
-            sendBySession(session, userId, "🎲 d" + Math.min(Math.max(sides, 2), 100) + " → 掷出了 " + v + " 点！");
+
+            int shown = sides < 2 ? 6 : Math.min(sides, 100);
+            sendBySession(session, userId, "🎲 d" + shown + " → 掷出了 " + v + " 点！");
             return true;
         }
         if (RPS_CMD.matcher(trimmed).find()) {
@@ -387,8 +425,14 @@ public class MessageHandler {
             return true;
         }
         if (FOOD_CMD.matcher(trimmed).find()) {
-            String food = com.zh.agent.component.FoodPicker.pick(bot.getFoodList(), userId, today, attemptOf(userId, today));
+            int attempt = attemptOf(userId, today);
+            String food = com.zh.agent.component.FoodPicker.pick(bot.getFoodList(), userId, today, attempt);
             if (food == null) return false;
+
+            if (foodPickState.size() > USER_MAP_SOFT_CAP) {
+                foodPickState.clear();
+            }
+            foodPickState.put(userId, new long[]{today.toEpochDay(), attempt});
             sendBySession(session, userId, "今天吃【" + food + "】！就它了，不许反悔喵");
             return true;
         }
@@ -407,9 +451,8 @@ public class MessageHandler {
     private final ConcurrentHashMap<Long, Long> lastFlashbackAt = new ConcurrentHashMap<>();
 
     private boolean flashbackOnCooldown(long userId) {
-        long now = System.currentTimeMillis();
-        Long last = lastFlashbackAt.put(userId, now);
-        return last != null && now - last < FLASHBACK_COOLDOWN_MS;
+
+        return !cooldownPassed(lastFlashbackAt, userId, FLASHBACK_COOLDOWN_MS);
     }
 
     private final ConcurrentHashMap<Long, long[]> flashbackPickState = new ConcurrentHashMap<>();
@@ -436,6 +479,9 @@ public class MessageHandler {
             return true;
         }
         if (firstDraw) attempt = 0;
+        if (flashbackPickState.size() > USER_MAP_SOFT_CAP) {
+            flashbackPickState.clear();
+        }
         flashbackPickState.put(userId, new long[]{today.toEpochDay(), attempt + 1});
         String text = flashbackService.recall(userId, today, attempt);
         if (text == null) return false;
@@ -904,7 +950,7 @@ public class MessageHandler {
             try (Response response = httpClient.newCall(request).execute()) {
                 if (response.isSuccessful() && response.body() != null) {
                     String json = response.body().string();
-                    java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\"img\":\"(.*?)\"").matcher(json);
+                    java.util.regex.Matcher matcher = IMG_JSON_PATTERN.matcher(json);
                     while (matcher.find()) {
                         candidates.add(matcher.group(1).replace("\\/", "/"));
                     }
@@ -949,13 +995,18 @@ public class MessageHandler {
 
             try (Response response = httpClient.newCall(request).execute()) {
                 if (response.isSuccessful() && response.body() != null) {
-                    byte[] bytes = response.body().bytes();
-                    log.info("图片下载成功，大小: {} KB", bytes.length / 1024);
 
-                    if (bytes.length > 5 * 1024 * 1024) {
+                    if (response.body().contentLength() > MAX_DOWNLOAD_IMAGE_BYTES) {
                         log.warn("图片超过 5MB，放弃发送");
                         return false;
                     }
+                    byte[] bytes = com.zh.util.BoundedStreams.readAtMost(
+                            response.body().byteStream(), MAX_DOWNLOAD_IMAGE_BYTES);
+                    if (bytes == null) {
+                        log.warn("图片超过 5MB，放弃发送");
+                        return false;
+                    }
+                    log.info("图片下载成功，大小: {} KB", bytes.length / 1024);
 
                     if (sendImageFile(session, saveTempImage(bytes))) {
                         log.info("图片已成功投递给 QQ 协议端（file:// 直发）！");
@@ -1160,7 +1211,7 @@ public class MessageHandler {
     }
 
     private String extractImageUrl(String rawMessage) {
-        Matcher m = Pattern.compile("url=([^,\\]]+)").matcher(rawMessage);
+        Matcher m = CQ_URL_PATTERN.matcher(rawMessage);
         if (m.find()) {
             return m.group(1).replace("&#44;", ",").replace("&amp;", "&");
         }

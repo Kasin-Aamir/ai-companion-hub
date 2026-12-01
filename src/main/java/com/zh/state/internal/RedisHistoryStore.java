@@ -30,6 +30,18 @@ public class RedisHistoryStore implements HistoryStore {
     private final StringRedisTemplate redis;
     private final ObjectMapper mapper = new ObjectMapper();
 
+    private static final Object[] SESSION_LOCKS = new Object[64];
+
+    static {
+        for (int i = 0; i < SESSION_LOCKS.length; i++) {
+            SESSION_LOCKS[i] = new Object();
+        }
+    }
+
+    private Object lockOf(String sessionKey) {
+        return SESSION_LOCKS[Math.floorMod(String.valueOf(sessionKey).hashCode(), SESSION_LOCKS.length)];
+    }
+
     public RedisHistoryStore(StringRedisTemplate redis) {
         this.redis = redis;
     }
@@ -55,10 +67,12 @@ public class RedisHistoryStore implements HistoryStore {
 
     @Override
     public void save(String sessionKey, List<Map<String, String>> messages) {
-        try {
-            redis.opsForValue().set(key(sessionKey), mapper.writeValueAsString(messages), TTL_DAYS, TimeUnit.DAYS);
-        } catch (Exception e) {
-            log.error("写对话历史失败 session={}: {}", sessionKey, e.getMessage());
+        synchronized (lockOf(sessionKey)) {
+            try {
+                redis.opsForValue().set(key(sessionKey), mapper.writeValueAsString(messages), TTL_DAYS, TimeUnit.DAYS);
+            } catch (Exception e) {
+                log.error("写对话历史失败 session={}: {}", sessionKey, e.getMessage());
+            }
         }
     }
 
@@ -84,35 +98,39 @@ public class RedisHistoryStore implements HistoryStore {
 
     @Override
     public boolean appendAssistant(String sessionKey, String content) {
-        try {
-            List<Map<String, String>> history = read(sessionKey);
-            if (history.isEmpty()) {
+        synchronized (lockOf(sessionKey)) {
+            try {
+                List<Map<String, String>> history = read(sessionKey);
+                if (history.isEmpty()) {
+                    return false;
+                }
+                history.add(Map.of("role", "assistant", "content", content));
+                trimToCapacity(history);
+                save(sessionKey, history);
+                return true;
+            } catch (Exception e) {
+                log.warn("追加 assistant 历史失败 session={}: {}", sessionKey, e.getMessage());
                 return false;
             }
-            history.add(Map.of("role", "assistant", "content", content));
-            trimToCapacity(history);
-            save(sessionKey, history);
-            return true;
-        } catch (Exception e) {
-            log.warn("追加 assistant 历史失败 session={}: {}", sessionKey, e.getMessage());
-            return false;
         }
     }
 
     @Override
     public boolean overwriteLastAssistant(String sessionKey, String newContent) {
-        try {
-            List<Map<String, String>> history = read(sessionKey);
-            if (history.isEmpty()) {
+        synchronized (lockOf(sessionKey)) {
+            try {
+                List<Map<String, String>> history = read(sessionKey);
+                if (history.isEmpty()) {
+                    return false;
+                }
+                history.remove(history.size() - 1);
+                history.add(Map.of("role", "assistant", "content", newContent));
+                save(sessionKey, history);
+                return true;
+            } catch (Exception e) {
+                log.error("篡改记忆失败 session={}: {}", sessionKey, e.getMessage());
                 return false;
             }
-            history.remove(history.size() - 1);
-            history.add(Map.of("role", "assistant", "content", newContent));
-            save(sessionKey, history);
-            return true;
-        } catch (Exception e) {
-            log.error("篡改记忆失败 session={}: {}", sessionKey, e.getMessage());
-            return false;
         }
     }
 
@@ -121,30 +139,32 @@ public class RedisHistoryStore implements HistoryStore {
         if (sessionKey == null || sessionKey.isBlank()) {
             return false;
         }
-        try {
-            List<Map<String, String>> history = read(sessionKey);
-            for (int i = history.size() - 1; i >= 0; i--) {
-                Map<String, String> msg = history.get(i);
-                if (!"assistant".equals(msg.get("role"))) {
-                    continue;
-                }
-                String content = msg.get("content");
-                if (content == null) {
-                    content = "";
-                }
-                if (content.startsWith(VOICE_HISTORY_MARK)) {
-                    return false;
-                }
+        synchronized (lockOf(sessionKey)) {
+            try {
+                List<Map<String, String>> history = read(sessionKey);
+                for (int i = history.size() - 1; i >= 0; i--) {
+                    Map<String, String> msg = history.get(i);
+                    if (!"assistant".equals(msg.get("role"))) {
+                        continue;
+                    }
+                    String content = msg.get("content");
+                    if (content == null) {
+                        content = "";
+                    }
+                    if (content.startsWith(VOICE_HISTORY_MARK)) {
+                        return false;
+                    }
 
-                history.set(i, Map.of("role", "assistant", "content", VOICE_HISTORY_MARK + content));
-                save(sessionKey, history);
-                log.info("已标记本轮 assistant 回复为语音 session={}", sessionKey);
-                return true;
+                    history.set(i, Map.of("role", "assistant", "content", VOICE_HISTORY_MARK + content));
+                    save(sessionKey, history);
+                    log.info("已标记本轮 assistant 回复为语音 session={}", sessionKey);
+                    return true;
+                }
+                return false;
+            } catch (Exception e) {
+                log.warn("语音历史标记失败（不影响发送）: {}", e.getMessage());
+                return false;
             }
-            return false;
-        } catch (Exception e) {
-            log.warn("语音历史标记失败（不影响发送）: {}", e.getMessage());
-            return false;
         }
     }
 
@@ -153,27 +173,29 @@ public class RedisHistoryStore implements HistoryStore {
         if (sessionKey == null || sessionKey.isBlank() || content == null) {
             return false;
         }
-        try {
-            List<Map<String, String>> history = read(sessionKey);
-            if (history.isEmpty()) {
-                return false;
-            }
-            Map<String, String> last = history.get(history.size() - 1);
-            if (!"assistant".equals(last.get("role"))) {
-                return false;
-            }
-            String text = last.get("content");
+        synchronized (lockOf(sessionKey)) {
+            try {
+                List<Map<String, String>> history = read(sessionKey);
+                if (history.isEmpty()) {
+                    return false;
+                }
+                Map<String, String> last = history.get(history.size() - 1);
+                if (!"assistant".equals(last.get("role"))) {
+                    return false;
+                }
+                String text = last.get("content");
 
-            if (text == null || !(text.equals(content) || text.equals(content.replace("|", "，")))) {
+                if (text == null || !(text.equals(content) || text.equals(content.replace("|", "，")))) {
+                    return false;
+                }
+                history.remove(history.size() - 1);
+                save(sessionKey, history);
+                log.info("主动消息未送达，已回滚历史 session={} content={}", sessionKey, content);
+                return true;
+            } catch (Exception e) {
+                log.warn("回滚历史失败（不影响主流程） session={}: {}", sessionKey, e.getMessage());
                 return false;
             }
-            history.remove(history.size() - 1);
-            save(sessionKey, history);
-            log.info("主动消息未送达，已回滚历史 session={} content={}", sessionKey, content);
-            return true;
-        } catch (Exception e) {
-            log.warn("回滚历史失败（不影响主流程） session={}: {}", sessionKey, e.getMessage());
-            return false;
         }
     }
 
@@ -182,47 +204,54 @@ public class RedisHistoryStore implements HistoryStore {
         if (sessionKey == null || sessionKey.isBlank() || expected == null) {
             return false;
         }
-        try {
-            List<Map<String, String>> history = read(sessionKey);
-            if (history.isEmpty()) {
+        synchronized (lockOf(sessionKey)) {
+            try {
+                List<Map<String, String>> history = read(sessionKey);
+                if (history.isEmpty()) {
+                    return false;
+                }
+                int last = history.size() - 1;
+                Map<String, String> msg = history.get(last);
+                if (!"assistant".equals(msg.get("role"))) {
+                    return false;
+                }
+                String content = msg.get("content");
+                if (content == null || !(content.equals(expected) || content.equals(expected.replace("|", "，")))) {
+                    return false;
+                }
+                history.set(last, Map.of("role", "assistant", "content", newContent));
+                save(sessionKey, history);
+                return true;
+            } catch (Exception e) {
+                log.warn("部分送达回写失败 session={}: {}", sessionKey, e.getMessage());
                 return false;
             }
-            int last = history.size() - 1;
-            Map<String, String> msg = history.get(last);
-            if (!"assistant".equals(msg.get("role"))) {
-                return false;
-            }
-            String content = msg.get("content");
-            if (content == null || !(content.equals(expected) || content.equals(expected.replace("|", "，")))) {
-                return false;
-            }
-            history.set(last, Map.of("role", "assistant", "content", newContent));
-            save(sessionKey, history);
-            return true;
-        } catch (Exception e) {
-            log.warn("部分送达回写失败 session={}: {}", sessionKey, e.getMessage());
-            return false;
         }
     }
 
     @Override
     public List<Map<String, String>> readRecent(String sessionKey, int maxTurns, int itemMax) {
         try {
-            List<Map<String, String>> result = new ArrayList<>();
-            for (Map<String, String> msg : read(sessionKey)) {
-                if ("system".equals(msg.get("role"))) {
+            List<Map<String, String>> all = read(sessionKey);
+
+            List<Map<String, String>> picked = new ArrayList<>(Math.min(maxTurns, all.size()));
+            for (int i = all.size() - 1; i >= 0 && picked.size() < maxTurns; i--) {
+                Map<String, String> msg = all.get(i);
+                if (msg == null || "system".equals(msg.get("role"))) {
                     continue;
                 }
                 String content = msg.get("content");
                 if (content != null && content.length() > itemMax) {
                     content = content.substring(0, itemMax) + "…";
                 }
-                result.add(Map.of("role", msg.get("role"), "content", content));
-                if (result.size() >= maxTurns) {
-                    break;
-                }
+
+                Map<String, String> out = new java.util.LinkedHashMap<>(2);
+                out.put("role", msg.get("role"));
+                out.put("content", content);
+                picked.add(out);
             }
-            return result;
+            java.util.Collections.reverse(picked);
+            return picked;
         } catch (Exception e) {
             log.warn("读取最近历史失败 session={}: {}", sessionKey, e.getMessage());
             return List.of();

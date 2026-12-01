@@ -197,4 +197,25 @@ class RedisHistoryStoreTest {
         when(valueOps.get(anyString())).thenThrow(new RuntimeException("down"));
         assertTrue(store.readRecent("p1", 20, 300).isEmpty());
     }
+
+    @Test
+    @DisplayName("readRecent：超量时取尾部最近的 maxTurns 条（回归：曾取成最旧）")
+    void readRecent_takesTail() throws Exception {
+        List<Map<String, String>> history = new ArrayList<>();
+        history.add(msg("system", "sys"));
+        for (int i = 1; i <= 30; i++) {
+            history.add(msg("user", "u" + i));
+            history.add(msg("assistant", "a" + i));
+        }
+        mockRead("p1", history);
+
+        List<Map<String, String>> recent = store.readRecent("p1", 4, 300);
+
+        assertEquals(4, recent.size());
+
+        assertEquals("u29", recent.get(0).get("content"));
+        assertEquals("a29", recent.get(1).get("content"));
+        assertEquals("u30", recent.get(2).get("content"));
+        assertEquals("a30", recent.get(3).get("content"));
+    }
 }

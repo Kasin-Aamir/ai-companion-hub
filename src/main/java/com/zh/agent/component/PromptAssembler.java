@@ -293,7 +293,7 @@ public class PromptAssembler {
         java.util.Map<String, String> cache = cfgCache;
         if (cache == null || mtime != cfgMtime) {
             try {
-                cache = new com.fasterxml.jackson.databind.ObjectMapper().readValue(configFile, java.util.Map.class);
+                cache = mapper.readValue(configFile, java.util.Map.class);
                 cfgCache = cache;
                 cfgMtime = mtime;
             } catch (Exception e) {
@@ -304,6 +304,26 @@ public class PromptAssembler {
     }
 
     private String diaryImpression(long userId) {
+        long now = System.currentTimeMillis();
+        CachedDiary cached = diaryCache.get(userId);
+        if (cached != null && now - cached.at() < DIARY_CACHE_TTL_MS) {
+            return cached.text();
+        }
+        String text = loadDiaryImpression(userId);
+        if (diaryCache.size() > 2_000) {
+            diaryCache.clear();
+        }
+        diaryCache.put(userId, new CachedDiary(text, now));
+        return text;
+    }
+
+    private record CachedDiary(String text, long at) {
+    }
+
+    private static final long DIARY_CACHE_TTL_MS = 5 * 60_000L;
+    private final java.util.Map<Long, CachedDiary> diaryCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private String loadDiaryImpression(long userId) {
         try {
             com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<MemorySummary> query =
                     new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<>();

@@ -194,16 +194,28 @@ public class QQMessageSender {
             params.put(idField, idValue);
             params.put("message", message);
             client.send(node.toString());
-
-            String logMsg = message;
-            if (message.contains("base64://") || message.length() > 200) {
-                logMsg = message.substring(0, 50) + "... [图片/长文本已省略]";
-            }
-            log.info("发送消息给 {}: {}", targetId, logMsg);
+            log.info("发送消息给 {}: {}", targetId, previewForLog(message));
             return true;
         } catch (Exception e) {
             log.error("发送消息失败", e);
             return false;
         }
+    }
+
+    static String previewForLog(String message) {
+        if (message == null) {
+            return "";
+        }
+        boolean hasBase64 = message.contains("base64://");
+        int limit = hasBase64 ? 50 : 80;
+        if (message.length() <= limit) {
+            return message;
+        }
+        int cut = limit;
+
+        if (Character.isHighSurrogate(message.charAt(cut - 1))) {
+            cut--;
+        }
+        return message.substring(0, cut) + "…" + (hasBase64 ? "[base64 已省略]" : "[已截断]");
     }
 }

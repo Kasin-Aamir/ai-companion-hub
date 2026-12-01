@@ -52,8 +52,7 @@ public class RedisThrottleStore implements ThrottleStore {
 
     @Override
     public int proactiveCountToday(long userId) {
-        String count = redis.opsForValue().get(proactiveKey(userId));
-        return count == null ? 0 : Integer.parseInt(count);
+        return readCount(proactiveKey(userId));
     }
 
     @Override
@@ -63,8 +62,7 @@ public class RedisThrottleStore implements ThrottleStore {
 
     @Override
     public int messageCountToday(long userId) {
-        String count = redis.opsForValue().get(msgCountKey(userId));
-        return count == null ? 0 : Integer.parseInt(count);
+        return readCount(msgCountKey(userId));
     }
 
     @Override
@@ -74,13 +72,24 @@ public class RedisThrottleStore implements ThrottleStore {
 
     @Override
     public int qzoneCountToday(String channel) {
-        String count = redis.opsForValue().get(qzoneKey(channel));
-        return count == null ? 0 : Integer.parseInt(count);
+        return readCount(qzoneKey(channel));
     }
 
     @Override
     public void recordQzonePosted(String channel) {
         incrementWithMidnightExpiry(qzoneKey(channel));
+    }
+
+    private int readCount(String key) {
+        String count = redis.opsForValue().get(key);
+        if (count == null || count.isBlank()) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(count.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     private String proactiveKey(long userId) {

@@ -89,6 +89,8 @@ public class MemoryService {
         memoryMapper.insert(m);
 
         enforceCapacity(userId);
+
+        promptCache.remove(userId);
         return true;
     }
 
@@ -115,6 +117,28 @@ public class MemoryService {
     }
 
     public String retrieveMemoriesPrompt(long userId, String recentInput) {
+
+        long now = System.currentTimeMillis();
+        CachedPrompt cached = promptCache.get(userId);
+        if (cached != null && now - cached.at() < PROMPT_CACHE_TTL_MS) {
+            return cached.prompt();
+        }
+        String prompt = buildMemoriesPrompt(userId, recentInput);
+        if (promptCache.size() > PROMPT_CACHE_MAX) {
+            promptCache.clear();
+        }
+        promptCache.put(userId, new CachedPrompt(prompt, now));
+        return prompt;
+    }
+
+    private record CachedPrompt(String prompt, long at) {
+    }
+
+    private static final long PROMPT_CACHE_TTL_MS = 60_000;
+    private static final int PROMPT_CACHE_MAX = 2_000;
+    private final java.util.Map<Long, CachedPrompt> promptCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private String buildMemoriesPrompt(long userId, String recentInput) {
         List<BotMemory> list = retrieveMemories(userId, recentInput);
         if (list.isEmpty()) return "";
         StringBuilder sb = new StringBuilder("【历史记忆】以下是你们过去的重要记忆，可自然引用，不要逐条复读；\n"
@@ -164,6 +188,7 @@ public class MemoryService {
         }
         int decayed = memoryMapper.decayWeights(Math.max(0, bot.getMemoryDecay()), Math.max(1, bot.getMemoryDecayDays()));
         int archived = memoryMapper.archiveDepleted();
+        promptCache.clear();
         log.info("记忆衰减完成：{} 条 {} 天未访问的记忆权重 -{}，{} 条权重归零已归档",
                 decayed, bot.getMemoryDecayDays(), bot.getMemoryDecay(), archived);
     }
@@ -290,11 +315,13 @@ public class MemoryService {
                 .orderByAsc(BotMemory::getImportance)
                 .orderByAsc(BotMemory::getCreatedAt)
                 .last("LIMIT 50"));
-        victims.forEach(m -> {
-            m.setArchived(BotMemory.ARCHIVED);
-            memoryMapper.updateById(m);
-        });
-        log.info("用户 {} 记忆超容，已归档 {} 条低价值旧记忆", userId, victims.size());
+
+        List<Long> ids = victims.stream().map(BotMemory::getId).filter(Objects::nonNull).toList();
+        if (ids.isEmpty()) {
+            return;
+        }
+        int archived = memoryMapper.archiveByIds(ids);
+        log.info("用户 {} 记忆超容，已归档 {} 条低价值旧记忆", userId, archived);
     }
 
     private String typeLabel(String type) {

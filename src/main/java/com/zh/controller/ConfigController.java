@@ -61,7 +61,7 @@ public class ConfigController {
                 }
             }
             merged.putAll(newConfig);
-            mapper.writeValue(file, merged);
+            writeConfigAtomically(file, merged);
 
             Map<String, String> effective = new HashMap<>();
             for (Map.Entry<String, Object> e : merged.entrySet()) {
@@ -80,6 +80,25 @@ public class ConfigController {
             result.put("msg", "保存失败：" + e.getMessage());
         }
         return result;
+    }
+
+    private void writeConfigAtomically(File target, Object content) throws java.io.IOException {
+        java.nio.file.Path targetPath = target.toPath().toAbsolutePath();
+        java.nio.file.Path tmp = targetPath.resolveSibling(targetPath.getFileName() + ".tmp");
+        try {
+            mapper.writeValue(tmp.toFile(), content);
+            try {
+                java.nio.file.Files.move(tmp, targetPath,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+
+                java.nio.file.Files.move(tmp, targetPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (java.io.IOException e) {
+            java.nio.file.Files.deleteIfExists(tmp);
+            throw e;
+        }
     }
 
     @jakarta.annotation.PostConstruct
@@ -138,7 +157,7 @@ public class ConfigController {
             ttsProperties.setLocalVoice(config.get("ttsLocalVoice").trim());
         }
 
-        if (config.containsKey("ttsLocalPrompt")) {
+        if (config.containsKey("ttsLocalPrompt") && config.get("ttsLocalPrompt") != null) {
             ttsProperties.setLocalPromptText(config.get("ttsLocalPrompt").trim());
         }
 

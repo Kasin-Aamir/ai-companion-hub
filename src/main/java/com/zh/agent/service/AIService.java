@@ -358,8 +358,14 @@ public class AIService {
             if (!imgResp.isSuccessful() || imgResp.body() == null) {
                 return null;
             }
-            byte[] bytes = imgResp.body().bytes();
-            if (bytes.length > MAX_IMAGE_BYTES) {
+
+            if (imgResp.body().contentLength() > MAX_IMAGE_BYTES) {
+                log.warn("图片超过 {} 字节，放弃识别", MAX_IMAGE_BYTES);
+                return null;
+            }
+            byte[] bytes = com.zh.util.BoundedStreams.readAtMost(imgResp.body().byteStream(), MAX_IMAGE_BYTES);
+            if (bytes == null) {
+                log.warn("图片超过 {} 字节，放弃识别", MAX_IMAGE_BYTES);
                 return null;
             }
 

@@ -558,7 +558,7 @@ public class MessageHandler {
      * 「许愿 xxx」→ 博客许愿墙 API（B2）。
      * 限频：发提示并消费消息（防连点刷屏）；接口失败：不消费回落 LLM（降级死命令，T3 上线前=没这功能）。
      */
-    private boolean handleWishCommand(ChatSession session, long userId, String rawMessage) {
+    private boolean handleWishCommand(ChatSession session, long userId, String rawMessage, String qqNickname) {
         if (!bot.isBlogWishEnabled()) return false;
         com.zh.agent.service.WishApiClient.WishInput input =
                 com.zh.agent.service.WishApiClient.parseInput(rawMessage);
@@ -572,7 +572,7 @@ public class MessageHandler {
             }
             return false;
         }
-        String nickname = com.zh.agent.service.WishApiClient.normalizeNickname(input.nickname(), userId);
+        String nickname = com.zh.agent.service.WishApiClient.normalizeNickname(input.nickname(), qqNickname, userId);
         String content = input.content();
         com.zh.agent.service.WishApiClient.WishResult result = wishApiClient.wish(userId, nickname, content);
         switch (result.kind()) {
@@ -717,7 +717,7 @@ public class MessageHandler {
             if (handleBlogCommand(session, userId, userText)) return;
 
             // QQ 许愿直达（B2）：许愿 xxx → 博客许愿墙 API；开关关/解析不出内容/接口挂自然回落 LLM
-            if (handleWishCommand(session, userId, userText)) return;
+            if (handleWishCommand(session, userId, userText, nickname)) return;
 
             boolean wantsPhoto = isRequestingPhoto(userText);
             // 上限保护（2026-11-05）：version 只用于本轮打断判定，清零最多损失一轮打断精度

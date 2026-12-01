@@ -88,6 +88,14 @@ class WishApiClientTest {
     }
 
     @Test
+    void normalizeNickname_prefersQqNicknameUnlessExplicit() {
+        assertEquals("阿屿", WishApiClient.normalizeNickname(null, "阿屿", 1L));
+        assertEquals("阿屿", WishApiClient.normalizeNickname("  ", " 阿屿 ", 1L));
+        assertEquals("昵称", WishApiClient.normalizeNickname("昵称", "阿屿", 1L));
+        assertEquals("QQ…0001", WishApiClient.normalizeNickname(null, "Unknown", 1L));
+    }
+
+    @Test
     void pickColor_stableAndInPool() {
         for (String c : new String[]{"a", "b", "世界和平", "", null}) {
             assertTrue(java.util.Arrays.asList(WishApiClient.COLORS).contains(WishApiClient.pickColor(c)));

@@ -49,6 +49,15 @@ class Settings:
     chunk_size: int = 420
     chunk_overlap: int = 60
 
+    recall_vector_k: int = 20
+    recall_fts_k: int = 10
+    rrf_k: int = 60
+
+    rerank_provider: str = "none"
+    rerank_model_path: str = ""
+    rerank_max_length: int = 256
+    rerank_threads: int = 0
+
     @property
     def embed_provider_effective(self) -> str:
         from pathlib import Path as _Path
@@ -90,6 +99,15 @@ def load_settings() -> Settings:
         max_context_chars=int(os.getenv("RAG_MAX_CONTEXT_CHARS", "1800")),
         chunk_size=int(os.getenv("RAG_CHUNK_SIZE", "420")),
         chunk_overlap=int(os.getenv("RAG_CHUNK_OVERLAP", "60")),
+        recall_vector_k=int(os.getenv("RAG_RECALL_VECTOR_K", "20")),
+        recall_fts_k=int(os.getenv("RAG_RECALL_FTS_K", "10")),
+        rrf_k=int(os.getenv("RAG_RRF_K", "60")),
+        rerank_provider=os.getenv("RAG_RERANK_PROVIDER", "none").strip().lower(),
+        rerank_model_path=os.getenv(
+            "RAG_RERANK_MODEL_PATH", str(REPO_ROOT / "data" / "models" / "bge-reranker-base-onnx")
+        ),
+        rerank_max_length=int(os.getenv("RAG_RERANK_MAX_LENGTH", "256")),
+        rerank_threads=int(os.getenv("RAG_RERANK_THREADS", "0")),
     )
 
 settings = load_settings()

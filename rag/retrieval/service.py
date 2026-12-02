@@ -11,14 +11,29 @@ import time
 import uuid
 
 from ..common import db, vector
+from ..common import rerank as rerank_mod
 from ..common.config import settings
 from ..ingestion.service import embedder
+from . import fts
 
 log = logging.getLogger("rag.retrieval")
 
 _WORD = re.compile(r"[a-z0-9]{2,}")
 _ZH = re.compile(r"[\u4e00-\u9fff]")
 _STOP = {"什么", "怎么", "多少", "哪个", "哪些", "如何", "为什么", "可以", "是否", "一个", "这个", "那个"}
+
+_RERANKER = None
+_RERANKER_READY = False
+
+_RERANK_CANDIDATES = 20
+
+
+def _get_reranker():
+    global _RERANKER, _RERANKER_READY
+    if not _RERANKER_READY:
+        _RERANKER = rerank_mod.build_reranker(settings)
+        _RERANKER_READY = True
+    return _RERANKER
 
 
 def _tokens(text: str) -> set[str]:
@@ -44,6 +59,42 @@ def _tenant_of(user_id: str | None, tenant: str | None) -> str:
     return "public"
 
 
+def fuse_rrf(vector_items: list[dict], fts_rows: list[dict], rrf_k: int = 60) -> list[dict]:
+    """用倒数排名融合两路召回结果。
+
+    按排名而非原始分加权，是因为向量相似度与全文检索分数量纲不同，
+    直接相加会让其中一路主导排序；RRF 只依赖名次，两路权重天然可比。
+    """
+
+    fused: dict[str, dict] = {}
+    for rank, item in enumerate(vector_items, 1):
+        item["vector_score"] = item.get("score")
+        item["rrf"] = 1.0 / (rrf_k + rank)
+        item["retrieval_path"] = "vector"
+        fused[item["chunk_id"]] = item
+    for rank, row in enumerate(fts_rows, 1):
+        cid = row.get("chunk_id", "")
+        contrib = 1.0 / (rrf_k + rank)
+        if cid in fused:
+            fused[cid]["rrf"] += contrib
+            fused[cid]["retrieval_path"] = "hybrid-rrf"
+        else:
+            fused[cid] = {
+                "chunk_id": cid,
+                "doc_id": row.get("doc_id", ""),
+                "doc_version": int(row.get("version") or 0),
+                "score": 0.0,
+                "vector_score": None,
+                "lexical_overlap": None,
+                "retrieval_path": "fts",
+                "title": row.get("title", ""),
+                "text": row.get("text", ""),
+                "tenant": row.get("tenant", ""),
+                "rrf": contrib,
+            }
+    return sorted(fused.values(), key=lambda it: it["rrf"], reverse=True)
+
+
 def search(
     query: str,
     top_k: int | None = None,
@@ -63,9 +114,12 @@ def search(
     if not query_vector:
         raise RuntimeError("query embedding failed")
     vector.ensure_collection(settings, len(query_vector))
-    raw = vector.search(settings, query_vector, top_k, requester)
 
-    results = []
+    recall_k = max(settings.recall_vector_k, top_k)
+    raw = vector.search(settings, query_vector, recall_k, requester)
+    fts_rows = fts.search(settings, query, requester, settings.recall_fts_k)
+
+    vector_items: list[dict] = []
     for hit in raw:
         payload = hit.payload or {}
         score = float(hit.score)
@@ -74,7 +128,7 @@ def search(
         overlap = _lexical_overlap(query, payload.get("text", ""))
         if overlap < settings.lexical_min and score < 0.62:
             continue
-        results.append({
+        vector_items.append({
             "chunk_id": payload.get("chunk_id", ""),
             "doc_id": payload.get("doc_id", ""),
             "doc_version": payload.get("doc_version", 0),
@@ -85,11 +139,38 @@ def search(
             "text": payload.get("text", ""),
             "tenant": payload.get("tenant", ""),
         })
+
+    fused = fuse_rrf(vector_items, fts_rows, settings.rrf_k)
+    candidates = fused[:max(top_k, _RERANK_CANDIDATES)]
+
+    rk = _get_reranker()
+    if rk is not None and len(candidates) > 1:
+        try:
+            scores = rk.score(query, [c["text"] for c in candidates])
+            for c, s in zip(candidates, scores):
+                c["rerank_score"] = round(float(s), 6)
+                c["retrieval_path"] += "+rerank"
+            candidates.sort(key=lambda c: c["rerank_score"], reverse=True)
+        except Exception as exc:
+            log.warning("rerank failed (%s) — keeping RRF order", exc)
+
+    results = candidates[:top_k]
+    for item in results:
+
+        if item.get("vector_score") is not None:
+            item["score"] = item["vector_score"]
+        elif "rerank_score" in item:
+            item["score"] = item["rerank_score"]
+        else:
+            item["score"] = round(item.get("rrf", 0.0), 6)
+
     with db.session_scope() as s:
         index_version = db.get_index_version(s)
     took_ms = int((time.perf_counter() - started) * 1000)
-    log.info("search trace=%s tenant=%s top_k=%d hits=%d took=%dms",
-             trace_id, requester, top_k, len(results), took_ms)
+    dual = sum(1 for it in results if it["retrieval_path"].startswith("hybrid"))
+    log.info("search trace=%s tenant=%s top_k=%d vector=%d fts=%d dual=%d rerank=%s hits=%d took=%dms",
+             trace_id, requester, top_k, len(vector_items), len(fts_rows), dual,
+             "on" if rk else "off", len(results), took_ms)
     return {
         "query": query,
         "results": results,
@@ -153,4 +234,5 @@ def status() -> dict:
             "pending_tasks": db.pending_task_count(s),
             "vector_points": vector.count(settings),
             "embedder": embedder().name,
+            "reranker": (_get_reranker().name if _get_reranker() else None),
         }

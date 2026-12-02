@@ -30,14 +30,23 @@ QQbot 容器（阿里云 1.6G，host 网络；只有 bot / frps）
 ## 2. 本机启动 / 自启
 
 ```powershell
-# 手动
+# 开机自启（线上就是这么跑的）：注册表 HKCU\...\Run → QQbotRagLocal
+#   "…\pythonw.exe" "<LOCAL_DIR>\Word\QQbot\rag\scripts\rag-autostart.pyw"
+# 手动起（调试用，会开一个控制台窗口）：
 rag\start-home-b.bat        # ASCII-only；崩溃 10s 自动重启；日志 rag\start-home-b.log
-# 开机自启：注册表 HKCU\...\Run → QQbotRagLocal（登录时静默拉起）
 ```
 
+- **为什么有 pythonw 启动器**：`Start-Process -WindowStyle Hidden` 对 `.bat` 无效（cmd 不认），
+  登录时会弹一个控制台窗口，还带重启循环的刷屏。`pythonw.exe` 天生无控制台，所以自启走
+  `rag/scripts/rag-autostart.pyw`：它读 `.env.b` → 起 `python -m rag.dev_server` → 挂了 10s 重启，
+  日志同样写 `rag/start-home-b.log`（带 `[rag] supervisor:` 前缀的行是它写的）。
+- **单实例**：两处都有守卫——pyw 先探 127.0.0.1:8100，bat 用 `netstat | findstr LISTENING`；
+  已在跑就直接退出。**两个实例同时起会抢 Qdrant 嵌入式目录锁**，表现就是满屏
+  `另一个程序正在使用此文件，进程无法访问`（2026-12-03 踩过）。
 - 配置在 `rag/.env.b`（**纯 ASCII**，口令不入 git）。
-- ⚠️ **改 `.env.b` 必须重启整个 bat 进程**——bat 启动时已把变量读进环境，只杀 python 读到的还是旧值。
-- ⚠️ 从 IDE/工具会话里起的进程会随会话被杀；常驻必须由 explorer / 计划任务拉起。
+- ⚠️ **改 `.env.b` 必须重启整个进程链**（pythonw → python）：变量在启动时读进环境，只杀 python 读到还是旧值。
+  停：`Stop-Process` 掉 pythonw 和 python（或重启后由自启项拉起）。
+- ⚠️ 从 IDE/工具会话里起的进程会随会话被杀；常驻必须由 explorer / 注册表 Run / 计划任务拉起。
 
 ## 3. bot 接入（服务器侧）
 

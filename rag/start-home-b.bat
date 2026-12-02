@@ -20,6 +20,13 @@ if not exist "%RAG_PYTHON%" (
   exit /b 1
 )
 REM Crash-restart loop: exit -> wait 10s -> start again (self-heals port conflicts too).
+REM Single instance: the logon autostart (pythonw + rag/scripts/rag-autostart.pyw) may
+REM already own the port - starting a second loop only fights over the Qdrant dir lock.
+netstat -ano | findstr /c:":%RAG_RETRIEVAL_PORT% " | findstr /i "LISTENING" >nul
+if not errorlevel 1 (
+  echo [rag] already running on port %RAG_RETRIEVAL_PORT% - nothing to do
+  exit /b 0
+)
 :loop
 "%RAG_PYTHON%" -m rag.dev_server --ingestion-port %RAG_INGESTION_PORT% --retrieval-port %RAG_RETRIEVAL_PORT% --retrieval-host %RAG_RETRIEVAL_HOST% >> "rag\start-home-b.log" 2>&1
 echo [rag] dev_server exited, restart in 10s...

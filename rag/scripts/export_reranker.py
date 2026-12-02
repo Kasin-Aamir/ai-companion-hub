@@ -29,36 +29,24 @@ TOKENIZER_FILES = (
 )
 
 
-class _LogitsWrapper:
-    """包一层让 forward 只返回 logits 张量（SequenceClassification 默认返回对象）。"""
-
-    def __init__(self, model) -> None:
-        import torch
-
-        self.torch = torch
-        self.model = model
-        self.eval()
-
-    def eval(self):
-        self.model.eval()
-        return self
-
-    def __call__(self, input_ids, attention_mask):
-        return self.model(input_ids=input_ids, attention_mask=attention_mask).logits
-
-    # torch.onnx.export 会探查 modules，透传给内层
-    def __getattr__(self, name):
-        return getattr(self.model, name)
-
-
 def export(src: Path, out: Path, opset: int, no_quantize: bool) -> None:
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
+    class _LogitsWrapper(torch.nn.Module):
+        """包一层让 forward 只返回 logits 张量（SequenceClassification 默认返回对象）。"""
+
+        def __init__(self, model) -> None:
+            super().__init__()
+            self.model = model
+
+        def forward(self, *inputs):
+            return self.model(*inputs).logits
+
     out.mkdir(parents=True, exist_ok=True)
 
     tok = AutoTokenizer.from_pretrained(str(src), local_files_only=True)
-    model = _LogitsWrapper(AutoModelForSequenceClassification.from_pretrained(str(src), local_files_only=True))
+    wrapper = _LogitsWrapper(AutoModelForSequenceClassification.from_pretrained(str(src), local_files_only=True).eval())
 
     dummy = tok(
         ["示例问题", "示例问题"],
@@ -76,7 +64,7 @@ def export(src: Path, out: Path, opset: int, no_quantize: bool) -> None:
             stale.unlink()
     with torch.no_grad():
         torch.onnx.export(
-            model,
+            wrapper,
             tuple(dummy[k] for k in keys),
             str(onnx_path),
             input_names=keys,
@@ -85,6 +73,7 @@ def export(src: Path, out: Path, opset: int, no_quantize: bool) -> None:
             opset_version=opset,
             do_constant_folding=True,
             external_data=False,
+            dynamo=False,  # torch 2.15 默认 dynamo 导出器要求严格 tracing，这里走传统 trace
         )
     if (out / "model.onnx.data").exists():
         raise RuntimeError("exporter spilled weights to model.onnx.data; rerun with --no-quantize")

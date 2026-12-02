@@ -16,6 +16,7 @@ from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
 from rag.common import models  # noqa: E402
+from rag.common import rerank as rerank_mod  # noqa: E402
 from rag.common.config import Settings  # noqa: E402
 from rag.common.rerank import build_reranker  # noqa: E402
 from rag.retrieval import fts, service  # noqa: E402
@@ -203,6 +204,70 @@ class BuildRerankerTest(unittest.TestCase):
         # 模型目录不存在 → 降级 None + error 日志，绝不 raise
         self.assertIsNone(build_reranker(Settings(
             rerank_provider="local", rerank_model_path="data/models/__no_such_model__")))
+
+    def test_api_provider_builds_client(self):
+        rk = build_reranker(Settings(
+            rerank_provider="api", rerank_api_url="https://api.siliconflow.cn/v1/rerank",
+            rerank_api_model="BAAI/bge-reranker-v2-m3", rerank_api_key="sk-test"))
+        self.assertIsInstance(rk, rerank_mod.ApiReranker)
+
+    def test_api_provider_missing_key_degrades(self):
+        self.assertIsNone(build_reranker(Settings(
+            rerank_provider="api", rerank_api_url="https://x/v1/rerank",
+            rerank_api_model="m", rerank_api_key="")))
+
+
+class ApiRerankerTest(unittest.TestCase):
+    """两种协议的请求体与返回解析（不触网）。"""
+
+    @staticmethod
+    def _fake_post(store, payload):
+        class FakeResp:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return payload
+
+        def post(url, json=None, headers=None, timeout=None):
+            store["url"] = url
+            store["json"] = json
+            store["headers"] = headers
+            store["timeout"] = timeout
+            return FakeResp()
+
+        return post
+
+    def test_siliconflow_style(self):
+        store = {}
+        payload = {"results": [{"index": 1, "relevance_score": 0.9}, {"index": 0, "relevance_score": 0.2}]}
+        with mock.patch("httpx.post", self._fake_post(store, payload)):
+            rk = rerank_mod.ApiReranker("https://api.siliconflow.cn/v1/rerank", "BAAI/bge-reranker-v2-m3", "sk-x")
+            scores = rk.score("端口", ["甲", "乙"])
+        self.assertEqual(scores, [0.2, 0.9])          # 按 index 回填到输入顺序
+        self.assertEqual(store["json"]["query"], "端口")
+        self.assertEqual(store["json"]["documents"], ["甲", "乙"])
+        self.assertIn("Bearer sk-x", store["headers"]["Authorization"])
+
+    def test_bailian_style(self):
+        store = {}
+        payload = {"output": {"results": [{"index": 0, "relevance_score": 0.75},
+                                          {"index": 1, "relevance_score": 0.11}]}}
+        with mock.patch("httpx.post", self._fake_post(store, payload)):
+            rk = rerank_mod.ApiReranker("https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank",
+                                        "qwen3-rerank", "sk-y", style="bailian")
+            scores = rk.score("端口", ["甲", "乙"])
+        self.assertEqual(scores, [0.75, 0.11])
+        self.assertEqual(store["json"]["input"]["query"], "端口")
+        self.assertEqual(store["json"]["parameters"]["top_n"], 2)
+
+    def test_missing_index_defaults_to_zero(self):
+        store = {}
+        payload = {"results": [{"index": 5, "relevance_score": 0.5}]}
+        with mock.patch("httpx.post", self._fake_post(store, payload)):
+            rk = rerank_mod.ApiReranker("https://x/v1/rerank", "m", "sk")
+            scores = rk.score("q", ["甲", "乙"])
+        self.assertEqual(scores, [0.0, 0.0])
 
 
 if __name__ == "__main__":

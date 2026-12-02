@@ -193,3 +193,36 @@ RAG_RERANK_MODEL_PATH=/opt/youyou/rag/data/models/bge-reranker-base-onnx
   会被 OOMKill，改回 `RAG_RERANK_PROVIDER=none` 重启即可（rerank 是增益项，缺失自动降级）。
 - 验证：`/api/v1/retrieval/search` 返回里看 `retrieval_path`（应出现 `hybrid-rrf`），
   `/api/v1/index/status` 的 `reranker` 字段应为 `onnx-reranker`。
+
+### 2026-12-03 增补：本地重排在 1.6G 机器上不现实，改走 API
+
+**事故记录（勿重复）**：在服务器上跑 `onnxruntime.quantization.quantize_dynamic`（1.1G FP32 → INT8）
+把机器内存打爆，SSH 完全连不上（ping 通、sshd 分配不出内存），只能从阿里云控制台重启。
+原因：① 量化容器**没有加 mem_limit**；② 第一次前台跑超时被杀后**远端 docker 进程仍在跑**，
+我又起了第二个，1.6G 机器上两个 ~1.2G 进程同时量化 → 必炸。
+**铁律**：① 任何模型量化/大内存任务**不在服务器上跑**，本机做（Windows 上
+`quantize_dynamic` 会报 `model-inferred.onnx` 找不到，把 TMPDIR 指到英文路径即可绕开），
+量化产物再 scp 上去；② 跑长任务前先 `docker run --memory=512m` 限死；③ 超时被杀后**先确认远端进程死透**再重试。
+
+**因此重排改走 API**（零本地内存）：
+
+```bash
+# /opt/youyou/rag/.env 追加（二选一）
+# 阿里云百炼 qwen3-rerank（推荐：中文强、国内直连、新人有免费额度）
+RAG_RERANK_PROVIDER=api
+RAG_RERANK_API_STYLE=bailian
+RAG_RERANK_API_URL=https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank
+RAG_RERANK_API_MODEL=qwen3-rerank
+RAG_RERANK_API_KEY=<DASHSCOPE_API_KEY>
+
+# 或硅基流动 bge-reranker-v2-m3
+RAG_RERANK_PROVIDER=api
+RAG_RERANK_API_STYLE=siliconflow
+RAG_RERANK_API_URL=https://api.siliconflow.cn/v1/rerank
+RAG_RERANK_API_MODEL=BAAI/bge-reranker-v2-m3
+RAG_RERANK_API_KEY=<SF_API_KEY>
+```
+- 成本量级：一次检索 20 个 chunk ≈ 3~5K tokens，约 0.002~0.005 元/次；
+  bot 实际一天几十次检索，月成本几块钱，新人免费额度基本够长期跑。
+- 降级：key 失效/接口报错/超时 → 自动退回 RRF 顺序，检索不中断（日志有 warn）。
+- 验证：`/api/v1/index/status` 的 `reranker` 应为 `api-reranker`；search 返回里出现 `rerank_score`。

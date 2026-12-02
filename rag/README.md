@@ -116,6 +116,21 @@ curl -X POST http://127.0.0.1:8101/api/v1/documents \
 sqlite（本机开发/单测）没有 MATCH...AGAINST，FTS 路自动退化为空，等同 vector-only。
 重排模型导出：`rag/scripts/export_reranker.py`（用法见 DEPLOY.md 第 9 节末）。
 
+**重排三种形态**（`RAG_RERANK_PROVIDER` 切换，失败一律降级回 RRF 顺序）：
+
+| provider | 说明 | 内存 | 适用 |
+|---|---|---|---|
+| `none` | 关闭（默认） | 0 | 只用双召回 + RRF |
+| `local` | 本地 bge-reranker ONNX INT8 | +300MB 左右 | 内存够的机器（≥4G） |
+| `api` | 外部推理服务，零本地内存 | 0 | **1.6G 小机器的正解** |
+
+`api` 支持两种协议（`RAG_RERANK_API_STYLE`）：
+- `siliconflow`：`POST {RAG_RERANK_API_URL}`，body `{model, query, documents}` → `{results:[{index, relevance_score}]}`
+  （Jina 兼容同一形状，换 URL 即可）；模型 `BAAI/bge-reranker-v2-m3`。
+- `bailian`（阿里云百炼）：`POST {RAG_RERANK_API_URL}`，body `{model, input:{query,documents}, parameters:{top_n}}`
+  → `{output:{results:[{index, relevance_score}]}}`；模型 `qwen3-rerank` / `gte-rerank-v2`。
+两种协议的返回都按 `index` 回填到输入顺序，缺 index 的记 0 分。
+
 ### 可视化浏览（只读，2026-12-01 新增）
 
 浏览器打开 `http://<retrieval 地址>:8100/ui`（**方案 A 线上**：服务在服务器且只绑 127.0.0.1，本地开 `ssh -L 8100:127.0.0.1:8100 root@<服务器>` 后访问 `http://127.0.0.1:8100/ui`；**方案 B**：本机直接 `http://127.0.0.1:8100/ui`，跨机器走 Tailscale `http://<TAILSCALE_IP>:8100/ui`；`RAG_RETRIEVAL_HOST` 设 `0.0.0.0` 时都不必绕隧道），

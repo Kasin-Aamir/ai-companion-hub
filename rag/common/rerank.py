@@ -78,8 +78,88 @@ class OnnxReranker:
         return out
 
 
-def build_reranker(settings) -> OnnxReranker | None:
-    """provider != local → None；加载失败 → None + error 日志（检索退回 RRF 排序，不炸）。"""
+class ApiReranker:
+    """外部推理服务的重排客户端（零本地内存）。
+
+    支持两种协议：
+    - siliconflow：POST {url}/v1/rerank，body {model, query, documents} → {results:[{index, relevance_score}]}
+      （Jina 兼容同一形状，可直接换 URL）
+    - bailian（阿里云百炼）：POST {url}，body {model, input:{query, documents}, parameters:{top_n}}
+      → {output:{results:[{index, relevance_score}]}}
+
+    两种协议的返回都按 index 回填，保证分数与输入 documents 同序（服务可能重排返回）。
+    """
+
+    name = "api-reranker"
+
+    def __init__(self, url: str, model: str, api_key: str, style: str = "siliconflow", timeout: int = 20) -> None:
+        if not url or not model or not api_key:
+            raise ValueError("api rerank needs url/model/key")
+        self.url = url
+        self.model = model
+        self.api_key = api_key
+        self.style = (style or "siliconflow").lower()
+        self.timeout = timeout
+
+    def _payload(self, query: str, texts: list[str]) -> dict:
+        if self.style == "bailian":
+            return {
+                "model": self.model,
+                "input": {"query": query, "documents": texts},
+                "parameters": {"top_n": len(texts), "return_documents": False},
+            }
+        return {"model": self.model, "query": query, "documents": texts}
+
+    @staticmethod
+    def _extract(data: dict) -> list[dict]:
+        if isinstance(data.get("results"), list):
+            return data["results"]
+        out = (data.get("output") or {}).get("results")
+        return out if isinstance(out, list) else []
+
+    def score(self, query: str, texts: list[str]) -> list[float]:
+        if not texts:
+            return []
+        import httpx
+
+        resp = httpx.post(
+            self.url,
+            json=self._payload(query, texts),
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            timeout=self.timeout,
+        )
+        resp.raise_for_status()
+        rows = self._extract(resp.json())
+        scores = [0.0] * len(texts)
+        for row in rows:
+            try:
+                idx = int(row.get("index"))
+                score = float(row.get("relevance_score", 0.0))
+            except (TypeError, ValueError):
+                continue
+            if 0 <= idx < len(scores):
+                scores[idx] = score
+        return scores
+
+
+def build_reranker(settings) -> "OnnxReranker | ApiReranker | None":
+    """provider：none=关；local=本地 ONNX 模型；api=外部服务。
+    任何加载/配置错误都只记日志并返回 None——rerank 是增益项，不是硬依赖。"""
+    if settings.rerank_provider == "api":
+        try:
+            rk = ApiReranker(
+                settings.rerank_api_url,
+                settings.rerank_api_model,
+                settings.rerank_api_key,
+                style=settings.rerank_api_style,
+                timeout=settings.rerank_api_timeout,
+            )
+            log.info("reranker=%s url=%s model=%s style=%s",
+                     rk.name, rk.url, rk.model, rk.style)
+            return rk
+        except Exception as exc:  # noqa: BLE001
+            log.error("api reranker unavailable (%s) — continuing without rerank", exc)
+            return None
     if settings.rerank_provider != "local":
         return None
     try:

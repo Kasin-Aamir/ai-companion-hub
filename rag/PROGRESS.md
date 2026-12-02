@@ -114,3 +114,29 @@
   召回宽度），`unittest discover` 全量 25 项全绿（Python 3.12 本机环境）。
 - **未部署**：需要服务器跑 `002_hybrid_fts.sql` + 上传 reranker 模型 + `.env` 加 7 个新变量，
   内存红线与步骤见 DEPLOY.md 第 9 节末的增量段。
+
+## 部署与事故复盘（2026-12-02 夜 ~ 12-03 00:5x）
+
+**已上线并实测**（服务器 `/opt/youyou/rag`）：混合检索双召回 + RRF。`002_hybrid_fts.sql` 已建
+`ft_chunk_text`（FULLTEXT ngram，12 chunk）；`ComfyUI` 专名查询实测从 `fts` 路召回（原来向量路会漏）；
+容器内存 193.6MiB / 420MiB。
+
+**事故：服务器被量化任务打爆，SSH 失联。**
+- 起因：服务器上跑 `quantize_dynamic`（1.1G FP32→INT8）无 mem_limit；前台超时被杀后远端
+  docker 进程没死，我又起了第二个 → 1.6G 机器两个 ~1.2G 进程同时量化 → swap 抖动，ping 通但
+  sshd 起不来。老大从阿里云控制台重启才恢复。
+- 教训：① 模型量化一律**本机做**，产物 scp 上去（Windows 上把 TMPDIR 指到英文路径可绕开
+  `model-inferred.onnx` 找不到的坑）；② 长任务 docker 必须 `--memory` 限死；③ 超时被杀先确认
+  远端进程死透再重试。
+- 重启后带出两个 P0：**systemd-resolved 上游 DNS 丢失**（resolved.conf 里 [Resolve] 空）→
+  容器全不能出网，已写回 `DNS=223.5.5.5 119.29.29.29 100.100.2.136` 修复，备份
+  `resolved.conf.bak-20261203`；**NapCat QQ 登录态过期** → 4100 不监听，扫码后恢复（bot 00:49 重连成功）。
+
+**重排改走 API**：本地 reranker 推理也要 +300MB，1.6G 机器扛不住；实测魔搭 API（key 已验证有效）
+**没有 rerank 能力**（39 个模型全是 LLM，/v1/rerank 404），tokenrhythm 中转也没有（31 个 LLM 模型）。
+新增 `RAG_RERANK_PROVIDER=api` 通路（`common/rerank.py` 的 `ApiReranker`，支持 siliconflow /
+bailian 两种协议，按 index 回填分数），百炼 `qwen3-rerank`（新人有免费额度）与硅基流动
+`BAAI/bge-reranker-v2-m3` 二选一，待补 key 后开启。测试：rag 全量 30 项全绿。
+
+**本地重排资产**：bge-reranker-base 已下载（data/models/bge-reranker-base，1.1G）+ 导出 FP32
+ONNX（data/models/bge-reranker-base-onnx/model.onnx 1.1G），等升配 ≥4G 后本机 INT8 量化再上服务器。

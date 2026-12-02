@@ -1,73 +1,57 @@
 # RAG（rag-ingestion / rag-retrieval）
 
-QQbot 的知识入库与在线检索子系统。两个 HTTP 服务共享 MySQL 与 Qdrant，但业务职责分离：
+QQbot 的知识入库与在线检索子系统。代码上按职责分两块（ingestion / retrieval），
+**但线上跑在同一进程里**（`rag.dev_server`），因为 Qdrant 嵌入式模式不支持多进程并发访问：
 
-- **rag-ingestion（8101）**：文档解析、切分、去重、Embedding、索引更新、任务查询。
-- **rag-retrieval（8100）**：查询向量化、权限过滤、召回、上下文拼装。
+- **ingestion（8101）**：文档解析、切分、去重、Embedding、索引更新、任务查询。
+- **retrieval（8100）**：查询向量化、权限过滤、召回、重排、上下文拼装。
 
 ```
 QQbot (AIService)
-      │  POST /api/v1/retrieval/context
+      │  POST /api/v1/retrieval/context   (经 Tailscale 到本机)
       ▼
-rag-retrieval ──► Qdrant（向量）
-      │
-      └────────► MySQL（文档/版本/任务/索引版本）
-                    ▲
-rag-ingestion ──────┘  写文档、切块、向量化、更新索引
+rag.dev_server 单进程
+      ├──► Qdrant 嵌入式（data/rag/qdrant-bge，向量）
+      └──► MySQL（qqbot_rag_b：文档/版本/任务/索引版本）
 ```
 
-## 部署形态 B（服务器只存向量，模型在本机）—— 2026-12-02 起为回滚态
+## 线上形态：全本地（2026-12-03 起）
 
 ```
-QQbot（阿里云）──Tailscale──► 本机 rag-retrieval（8100）──Tailscale──► 服务器 Qdrant（6333）
-                                      │
-                                      └── 本机 MySQL（qqbot_rag_b，元数据）
+QQbot 容器（阿里云 1.6G）
+   │  Tailscale  RAG_BASE_URL=http://<TAILSCALE_IP>:8100
+   ▼
+本机 Windows（8 核 / 15.2G）
+   ├─ rag.dev_server：retrieval 8100（X-RAG-Token）+ ingestion 8101（仅 127.0.0.1）
+   ├─ MySQL qqbot_rag_b（ngram FTS 索引 ft_chunk_text）
+   ├─ Qdrant 嵌入式 data/rag/qdrant-bge（collection rag_chunks_bge_v1）
+   ├─ embedding bge-small-zh-v1.5-onnx（INT8）
+   └─ reranker  bge-reranker-base-onnx（INT8 267M，本地交叉编码）
 ```
 
-- 服务器不装 torch/BGE，只跑 Qdrant（256MB 限额，仅绑 Tailscale IP）。
-- 文档解析、切块、Embedding、检索全部在本机；向量写服务器 Qdrant。
-- 本机关机时 bot 连续 3 次失败后熔断 60 秒，直接回落普通对话。
-- 完整步骤、IP/端口、回滚见 `DEPLOY.md`。
+- **服务器侧零 RAG 组件**（旧方案 A 的目录/库/容器/镜像已全删）。
+- 本机关机/休眠 → bot 连续 3 次失败熔断 60 秒，回落普通对话。
+- 运维（启动/自启/备份/故障）见 `DEPLOY.md`。
 
-## 部署形态 A（服务器内跑 ONNX/INT8 retrieval，2026-12-02 落地并切流）
-
-```
-QQbot（同机）──127.0.0.1:8100──► rag-retrieval（onnxruntime，INT8 模型 23MB）
-                                    ├──► 本机 Qdrant（host 网络，320MB 限额）
-                                    └──► 本机 MySQL（qqbot_rag_b，元数据）
-```
-
-- 不再依赖本机开机：模型、检索、向量库、元数据全在服务器。
-- 镜像 `rag/docker/retrieval-onnx.Dockerfile`：**无 torch**，只装 onnxruntime + transformers(tokenizer)。
-  服务器构建需带 `--build-arg BASE=docker.1ms.run/library/python:3.12-slim`（docker.io 拉不到）。
-- `RAG_EMBED_PROVIDER=onnx`，模型自动优先加载 `model.int8.onnx`（INT8 与 torch 版最小余弦 0.9787，
-  50 题评测 Recall@5/MRR/nDCG 与 torch 版完全一致）。
-- 编排：`docker-compose.a.yml`（qdrant 320m + retrieval 420m，1.6G 机器可行）。
-- 导出/量化/对比脚本：`rag/scripts/{export_onnx,compare_onnx,bench_embedder}.py`。
-
-## 快速开始（本机）
-
-**线上是方案 A，日常不需要在本机起任何东西**；下面只用于方案 B 回滚、离线开发或临时评测/入库。
-方案 B 直接双击 `rag\start-home-b.bat`（读 `rag\.env.b`）。
-下面的“本地嵌入式 Qdrant”方式只用于离线开发/测试：
+## 快速开始（本机 = 唯一形态）
 
 ```powershell
-# 1. 本地 embedding 模型（BGE-small-zh-v1.5，95MB，不调云端）
+# 1. 依赖 + 模型（首次）
+python -m pip install -r rag\requirements.txt
 python rag\scripts\download_embed_model.py
 
-# 2. 依赖
-python -m pip install -r rag\requirements.txt
+# 2. 配置（纯 ASCII，口令不入 git）
+Copy-Item rag\.env.b.example rag\.env.b   # 填 DB 口令 / RAG_TOKEN
 
-# 3. 启动（同一进程内跑两个服务，共享 Qdrant 本地实例）
-$env:RAG_DB_URL="mysql+pymysql://root:root@127.0.0.1:3306/qqbot_rag?charset=utf8mb4"
-$env:RAG_QDRANT_PATH="<LOCAL_DIR>\Word\QQbot\data\rag\qdrant-bge"
-$env:RAG_QDRANT_COLLECTION="rag_chunks_bge_v1"
-$env:RAG_TOKEN="dev-token"
-python -m rag.dev_server
+# 3. 起服务（单进程；崩溃 10s 自动重启；日志 rag\start-home-b.log）
+rag\start-home-b.bat
 ```
 
+`start-all.bat` 的 `[r]/[x]` 或桌面「服务管家」也能起停。
+⚠️ 改 `.env.b` 后必须重启整个 bat 进程（bat 启动时已把变量读进环境）。
+
 首次启动会创建库表；`RAG_DB_URL` 不设时回落到 `data/rag/rag.db`（SQLite，仅测试）。
-Qdrant 不设 `RAG_QDRANT_URL` 时使用嵌入式本地目录；生产必须连 Qdrant 服务。
+`RAG_QDRANT_URL` 留空即用嵌入式本地目录（线上就是这么跑的，不需要 Docker）。
 
 ## API
 
@@ -101,28 +85,32 @@ curl -X POST http://127.0.0.1:8101/api/v1/documents \
 搜索结果字段：`chunk_id / doc_id / doc_version / score / vector_score / lexical_overlap / retrieval_path / rerank_score? / title / text / tenant`。
 `lexical_overlap` 是词面覆盖率，用于挡住“向量相似但没说到”的结果。
 
-### 混合检索 + 重排（2026-12-02，默认 vector-only，加配置即生效）
+### 混合检索 + 重排（线上已全开）
 
 1. **双召回**：向量（Qdrant）之外多一路 MySQL ngram FULLTEXT（`sql/002_hybrid_fts.sql` 建
    `ft_chunk_text` 索引），专补专名/代码名/标题这类"词面就是语义"的漏召回；
 2. **RRF 融合**（倒数排名，`RAG_RRF_K=60`）：只融合排名不比分数，对余弦/BM25 量纲差异免疫；
-3. **重排**（可选，`RAG_RERANK_PROVIDER=local` 开）：bge-reranker ONNX INT8 交叉编码
-   精排候选（默认候选 20 条），再截取 top_k——召回走宽、精排走严。
+3. **重排**（`RAG_RERANK_PROVIDER=local`，线上已开）：bge-reranker ONNX INT8 交叉编码
+   精排前 12 条候选，再截取 top_k——召回走宽、精排走严。
    模型缺失/推理失败自动降级回 RRF 顺序，检索不炸。
 
 相关环境变量：`RAG_RECALL_VECTOR_K`(20) / `RAG_RECALL_FTS_K`(10) / `RAG_RRF_K`(60) /
-`RAG_RERANK_PROVIDER`(none) / `RAG_RERANK_MODEL_PATH` / `RAG_RERANK_MAX_LENGTH`(256) / `RAG_RERANK_THREADS`。
+`RAG_RERANK_PROVIDER`(local) / `RAG_RERANK_MODEL_PATH` / `RAG_RERANK_MAX_LENGTH`(192) /
+`RAG_RERANK_THREADS`(8) / `RAG_RERANK_CANDIDATES`(12)。
 `retrieval_path` 取值：`vector` → `hybrid-rrf`（双路命中）→ `fts`（仅词面命中）→ 尾缀 `+rerank`。
-sqlite（本机开发/单测）没有 MATCH...AGAINST，FTS 路自动退化为空，等同 vector-only。
-重排模型导出：`rag/scripts/export_reranker.py`（用法见 DEPLOY.md 第 9 节末）。
+对外 `score` 字段 = **最终排序依据**（重排分优先，其次向量分，最后 RRF 分）。
+sqlite（本机单测）没有 MATCH...AGAINST，FTS 路自动退化为空，等同 vector-only。
+
+> 延迟约束：bot 侧 `RAG_TIMEOUT_MS=2500`。20 候选 / 256 token 实测 1.5~3.3s 会超时，
+> 所以压到 12 候选 / 192 token（p95 774ms）。改大参数前先想清楚这条线。
 
 **重排三种形态**（`RAG_RERANK_PROVIDER` 切换，失败一律降级回 RRF 顺序）：
 
 | provider | 说明 | 内存 | 适用 |
 |---|---|---|---|
-| `none` | 关闭（默认） | 0 | 只用双召回 + RRF |
-| `local` | 本地 bge-reranker ONNX INT8 | +300MB 左右 | 内存够的机器（≥4G） |
-| `api` | 外部推理服务，零本地内存 | 0 | **1.6G 小机器的正解** |
+| `local` | 本地 bge-reranker ONNX INT8（**线上**） | +300MB 左右 | 内存够的机器（≥4G） |
+| `none` | 关闭，只用双召回 + RRF | 0 | 排障/降级 |
+| `api` | 外部推理服务，零本地内存 | 0 | 本机推理挂了时的备选 |
 
 `api` 支持两种协议（`RAG_RERANK_API_STYLE`）：
 - `siliconflow`：`POST {RAG_RERANK_API_URL}`，body `{model, query, documents}` → `{results:[{index, relevance_score}]}`
@@ -133,7 +121,7 @@ sqlite（本机开发/单测）没有 MATCH...AGAINST，FTS 路自动退化为�
 
 ### 可视化浏览（只读，2026-12-01 新增）
 
-浏览器打开 `http://<retrieval 地址>:8100/ui`（**方案 A 线上**：服务在服务器且只绑 127.0.0.1，本地开 `ssh -L 8100:127.0.0.1:8100 root@<服务器>` 后访问 `http://127.0.0.1:8100/ui`；**方案 B**：本机直接 `http://127.0.0.1:8100/ui`，跨机器走 Tailscale `http://<TAILSCALE_IP>:8100/ui`；`RAG_RETRIEVAL_HOST` 设 `0.0.0.0` 时都不必绕隧道），
+浏览器打开 `http://127.0.0.1:8100/ui`（本机直接开；跨机器走 Tailscale `http://<TAILSCALE_IP>:8100/ui`），
 首次进入填 `RAG_TOKEN`（只存浏览器 localStorage）。页面功能：
 
 - 顶部统计：文档数、分块数、索引版本、向量点数、embedder；
@@ -178,8 +166,8 @@ sqlite（本机开发/单测）没有 MATCH...AGAINST，FTS 路自动退化为�
 |---|---|---|
 | `RAG_DB_URL` | `sqlite:///<repo>/data/rag/rag.db` | 生产用 `mysql+pymysql://.../qqbot_rag?charset=utf8mb4` |
 | `RAG_QDRANT_URL` | 空 | 设置后连 Qdrant 服务；空则用本地目录 |
-| `RAG_QDRANT_PATH` | `data/rag/qdrant` | 本地模式目录 |
-| `RAG_QDRANT_COLLECTION` | `rag_chunks` | 换 embedding 时换 collection |
+| `RAG_QDRANT_PATH` | `data/rag/qdrant` | 本地嵌入式目录（线上用 `data/rag/qdrant-bge`） |
+| `RAG_QDRANT_COLLECTION` | `rag_chunks` | 换 embedding 时换 collection（线上 `rag_chunks_bge_v1`） |
 | `RAG_EMBED_PROVIDER` | `auto` | `auto/local/hash/zhipu` |
 | `RAG_EMBED_MODEL_PATH` | `data/models/bge-small-zh-v1.5` | 本地模型目录 |
 | `RAG_TOKEN` | 空 | 共享令牌；生产必须设置 |
@@ -190,14 +178,15 @@ sqlite（本机开发/单测）没有 MATCH...AGAINST，FTS 路自动退化为�
 
 ## 部署
 
-当前线上采用**方案 A**（2026-12-02 起）：服务器单机跑 Qdrant + ONNX/INT8 retrieval，bot 走 `RAG_BASE_URL=http://127.0.0.1:8100`。
-方案 B（本机双服务 + Tailscale + 服务器 Qdrant）自 2026-12-01 切流后已退为**回滚/离线开发形态**，资产（`start-home-b.bat` + `.env.b`）保留。
-完整步骤见 `DEPLOY.md`；方案 A 的 compose 是 `docker-compose.a.yml`，方案 B 是 `docker-compose.qdrant.yml`，方案 C（服务器跑 torch 双服务）是 `docker-compose.yml`（已弃用）。
+当前线上 = **全本地**（2026-12-03 起）：本机单进程跑 MySQL + Qdrant 嵌入式 + ONNX embedding + 本地重排，
+服务器只留 bot 走 Tailscale `RAG_BASE_URL=http://<TAILSCALE_IP>:8100`。
+完整运维（启动/自启/备份/故障/回滚）见 `DEPLOY.md`；历史方案 A（服务器单机）与旧方案 B（服务器存向量）
+已废弃，实录看 git 历史。
 
 ## 当前限制
 
-1. 没有 Rerank/Cross-Encoder；排序是向量分 + 词面闸门。
+1. 重排只精排前 12 条候选、截断 192 token——是 bot 2500ms 超时下的折中，不是最优精度。
 2. 入库是同步执行；大文件会占住请求线程（任务表已留，后续可切队列）。
 3. 权限依赖内网可信调用，公网暴露前必须加身份鉴权。
-4. 只支持 md/txt/pdf/docx；扫描版 PDF 无 OCR。
-5. 生产切流已执行：2026-12-01 先切方案 B（`RAG_ENABLED=true` + 本机双服务），2026-12-02 切到方案 A（`RAG_BASE_URL=http://127.0.0.1:8100`），本机是否开机不再影响 bot；连续 3 次失败仍熔断 60 秒回落普通对话。
+4. 只支持 md/txt/pdf/docx；扫描版 PDF 无 OCR（`.sql` 也不在白名单，DDL 要转 `.txt`）。
+5. **本机是单点**：关机/休眠/Tailscale 断 → bot 熔断 60s 回落普通对话（不会崩，但没知识库）。

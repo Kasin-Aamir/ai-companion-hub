@@ -3,7 +3,7 @@
 QQbot 仓库内的 RAG 离线评测子系统。它不参与线上对话，只以 HTTP 客户端身份调用
 `rag-retrieval`，跑完输出可对比的报告。
 
-- 状态：**E1 已跑通**（本地 BGE + MySQL + Qdrant 真实链路）。
+- 状态：**已跑通**（本地 BGE + MySQL + Qdrant 真实链路；线上形态已复跑，见下方基线）。
 - 数据集：50 题（40 条问答 + 10 条权限负样本）。
 - judge：规则判定（离线）或千帆 GLM（需环境变量）；**key 不写入仓库**。
 
@@ -34,7 +34,9 @@ python -m runner.run --target local --judge openai --out reports\e1-judge
 python -m runner.selftest
 ```
 
-## 当前基线（2026-11-30，本地 BGE-small-zh-v1.5）
+## 基线
+
+**seed 语料（`datasets/seed/` 12 篇，2026-11-30，本地 BGE-small-zh-v1.5）**
 
 | 指标 | 值 |
 |---|---|
@@ -47,11 +49,19 @@ python -m runner.selftest
 | 拒答正确率 | 0.750 |
 | P50 / P95 | 12ms / 15ms |
 
-方案 B（本机检索 + 服务器 Qdrant + Tailscale 直连）复跑结果相同：Recall@5 0.933 / MRR 0.967 /
-权限泄漏 0 / P95 512ms，报告见 `reports/e2-b/`。
+基线文件：`baselines/local_local-bge_v1.json`。失败集中在 multi 题"两个文档只召回一个"（Q023/Q025）
+与 Q028 被词面闸门挡空。
 
-失败集中在 multi 题“两个文档只召回一个”（Q023/Q025）与 Q028 被词面闸门挡空。
-基线文件：`baselines/local_local-bge_v1.json`。
+**线上库现状（33 篇 / 371 chunk，全本地 + 本地重排，2026-12-03）**
+
+| 配置 | Recall@5 | MRR | nDCG@10 | 权限泄漏 | P95 |
+|---|---|---|---|---|---|
+| 12 篇 · 无重排 | 0.933 | 0.967 | 0.941 | 0 | 18ms |
+| 33 篇 · 无重排 | 0.933 | 0.911 | 0.900 | 0 | 25ms |
+| **33 篇 · 本地重排（现状）** | **0.933** | **0.933** | **0.916** | **0** | 774ms |
+
+⚠️ 这套题是针对 seed 12 篇出的，对线上扩库后的库只能反映"候选集变大 → 排序精度略降"，
+**测不出新增文档的价值**；换库复跑请用 `--out` 另存，别覆盖基线。
 
 ## 目录
 
@@ -103,7 +113,7 @@ tools/rag-eval/
  "forbidden_doc_ids":["doc-p-002"]}
 ```
 
-## 与双服务的接口要求
+## 与被测服务的接口要求
 
 检索响应需带：`index_version`、`trace_id`、`results[].chunk_id/doc_id/doc_version/score`。
 上下文响应需带：`context`、`sources[].doc_id/version`。

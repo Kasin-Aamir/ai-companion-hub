@@ -1,11 +1,16 @@
 # RAG 落地进度
 
-更新时间：2026-12-02 02:0x（本地时区）
+> **本文是时间线台账，不是现状说明**。当前形态/运维一律以 `DEPLOY.md` 为准。
 
-## 状态：方案 A 已上线（服务器内 ONNX/INT8 retrieval），bot 已切流；NapCat 需扫码一次
+更新时间：2026-12-03 03:00（本地时区）
 
-> 方案 A：服务器单机跑 Qdrant + rag-retrieval（onnxruntime INT8，无 torch），
-> bot 直连 127.0.0.1:8100，不再依赖本机开机。
+## 状态：全本地已上线（2026-12-03 定案），服务器侧零 RAG 组件
+
+> 本机单进程跑 MySQL `qqbot_rag_b` + Qdrant 嵌入式 + ONNX embedding + 本地重排，
+> bot 经 Tailscale 取上下文。服务器只跑 bot。
+> 知识库 33 篇 / 371 chunk；50 题：Recall@5 0.933 / MRR 0.933 / nDCG@10 0.916 / 泄漏 0 / p95 774ms。
+>
+> 下面按时间倒序记录决策与踩坑；文中"方案 A / 方案 B"均为**历史形态**（A 已删除，B 已演进为全本地）。
 
 ### 已完成
 
@@ -199,3 +204,23 @@ ONNX（data/models/bge-reranker-base-onnx/model.onnx 1.1G），等升配 ≥4G �
 - 坑：改 `.env.b` 必须**重启 bat 进程**（变量在 bat 启动时读入，只重启 python 循环读旧值）；
   Windows `quantize_dynamic` 要 `TMPDIR` 指英文路径；XLM-R tokenizer 需要 `sentencepiece`
   （已加进 requirements）；导出目录要拷齐 tokenizer 文件（量化中断时脚本没跑到复制那步）。
+
+## 文档口径同步 + 知识库刷新（03:00-03:10）
+
+老大问「全部文档有没有更新到最新」，审计发现 6 份 living 文档还写着"线上 = 方案 A"：
+
+- 已改：`rules/overview.md`（子系统表 + 关键固定信息）、`rules/agent_share.md`（RAG 留言条）、
+  `deploy/部署手册.md` 第六节（整节重写：全本地拓扑/本机侧/bot 侧/验收/回滚）、
+  `rag/README.md`（部署形态 A/B → 现状单进程；重排默认值 local/12/192；配置表；当前限制）、
+  `PROJECT_STRUCTURE.md`（rag 目录树 + 子系统表 + 12-03 补记）、`rules/handover_agent1|2.md`。
+- 保持历史态但加了口径声明：`rag/PROGRESS.md`（本文，顶部改为"时间线台账，现状看 DEPLOY.md"）、
+  `rag/DEPLOY.md` 第 10 节（历史方案一句话）、`tools/rag-eval/README.md`（基线分 seed / 线上两段）。
+
+**连带发现：知识库里存的是旧文档副本**（`data/rag/corpus/` 是入库 staging，里面还是"方案 A"）。
+处理：重跑 `prepare-corpus.ps1` → `ingest_dir.py`（doc_id 由路径哈希，原地更新）→ `index_version 000047`。
+顺手清掉 5 个早期手工 `cp` 留下的重复文档（`schema/p2_memory_weight.txt` 等，与 `schema/memory-weight.txt` 同内容），
+文档数回到 **33 篇 / 373 chunk**（比 371 多 2 是文档改写后切块边界变化）。
+
+复跑评测（`reports/e3-docs-refresh`）：recall@5 0.933 / mrr 0.917 / ndcg@10 0.904 / 泄漏 0 / p95 784ms。
+mrr 比刷新前低 0.016 全部来自 **Q018 单题**（"服务器上的 NapCat 以什么方式运行" gold 从 rank1 → rank2，
+因为 overview 的重启约定段落改写后重排排前），召回未变，属内容改写后的排序噪声。

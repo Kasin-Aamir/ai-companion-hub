@@ -60,6 +60,9 @@ class Settings:
     rerank_api_key: str = field(default="", repr=False)
     rerank_api_style: str = "siliconflow"   # siliconflow / bailian
     rerank_api_timeout: int = 20
+    # 重排候选数：交叉编码是逐条 pair 推理，候选越多延迟线性上涨（20 条实测 1.5~3.3s）。
+    # 取 12 条在"能压掉噪音"和"不拖慢整轮检索"之间折中。
+    rerank_candidates: int = 12
 
     @property
     def embed_provider_effective(self) -> str:
@@ -116,6 +119,7 @@ def load_settings() -> Settings:
         rerank_api_key=os.getenv("RAG_RERANK_API_KEY", "").strip(),
         rerank_api_style=os.getenv("RAG_RERANK_API_STYLE", "siliconflow").strip().lower(),
         rerank_api_timeout=int(os.getenv("RAG_RERANK_API_TIMEOUT", "20")),
+        rerank_candidates=int(os.getenv("RAG_RERANK_CANDIDATES", "12")),
     )
 
 

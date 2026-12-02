@@ -183,3 +183,19 @@ ONNX（data/models/bge-reranker-base-onnx/model.onnx 1.1G），等升配 ≥4G �
   （`cyber-maid.md` / `ai-script-story.md`，git mv 保留历史）——脚本引用 + 跨平台都稳。
 - 编码坑第三版：`.ps1` 必须是 **UTF-8 with BOM**（5.1 按 ANSI 读无 BOM → 中文路径乱），
   而 `.bat` / `.env.b` 必须是**纯 ASCII**（cmd 按 GBK 读）——两者规则相反，别搞混。
+
+## 本地重排启用（02:45-03:00，扩库后的自然下一步）
+
+- 扩库到 371 chunk → 重排有收益了；且它**跑在本机**（8 核 / 15.2G 内存），不是服务器。
+- 模型：`data/models/bge-reranker-base-onnx/model.int8.onnx` **267M**（本机 INT8 量化，FP32 1.1G 保留）。
+  参数 `MAX_LENGTH=192` / `THREADS=8` / `CANDIDATES=12`。
+- 延迟：20 候选 / 256 token 实测 1.5~3.3s（**超过 bot 的 RAG_TIMEOUT_MS=2500 会超时**）→
+  压到 12 候选 / 192 token 后 p95 **774ms**。交叉编码耗时与候选数、序列长度都近似线性。
+- 指标（50 题 judge=rule）：recall@5 0.933、mrr 0.911→**0.933**、ndcg@10 0.900→**0.916**、
+  权限泄漏 **0**、abstain 0.65、p95 774ms。重排把扩库的排序损失拉回大半。
+- min_score 0.25 vs 0.38 指标**完全一致** → 保留默认 0.38（放宽召回没带来可验证收益）。
+- 顺手修两个 bug：① 重排器懒加载原来无条件调用 → 空结果请求也要等 2.4s 加载 267M 模型；
+  ② 对外 `score` 字段填的是向量分、而排序按重排分 → 契约不一致（现在 score = 排序依据）。
+- 坑：改 `.env.b` 必须**重启 bat 进程**（变量在 bat 启动时读入，只重启 python 循环读旧值）；
+  Windows `quantize_dynamic` 要 `TMPDIR` 指英文路径；XLM-R tokenizer 需要 `sentencepiece`
+  （已加进 requirements）；导出目录要拷齐 tokenizer 文件（量化中断时脚本没跑到复制那步）。

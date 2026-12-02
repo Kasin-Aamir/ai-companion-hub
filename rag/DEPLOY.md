@@ -278,6 +278,50 @@ DDL（`schema.sql`、`sql/qqbot_schema.sql`、`sql/p2|p10|p11|p12`）。
 进程保护）都能命中对应文档，混合检索的 `hybrid-rrf` 路径在真实查询里生效。
 把 `RAG_MIN_SCORE` 提到 0.45 后指标**完全不变** → 精度下降不是弱命中造成的，只能靠重排解决。
 
+## 12. 本地重排（2026-12-03 启用，跑在本机）
+
+扩库到 371 chunk 后重排才划算，而且**必须跑在本机**（服务器 1.6G 扛不住，见第 9 节事故）。
+本机 8 核 / 15.2G 内存，重排模型常驻不心疼。
+
+**模型**：`data/models/bge-reranker-base-onnx/`
+- `model.int8.onnx` **267M**（FP32 1.1G → INT8），`OnnxReranker` 优先加载它；
+- tokenizer 文件必须与模型同目录（`tokenizer.json` / `sentencepiece.bpe.model` / `config.json` …）。
+
+**配置**（`rag/.env.b`）
+```
+RAG_RERANK_PROVIDER=local
+RAG_RERANK_MODEL_PATH=<LOCAL_DIR>\Word\QQbot\data\models\bge-reranker-base-onnx
+RAG_RERANK_MAX_LENGTH=192     # 长 chunk 的交叉编码很贵
+RAG_RERANK_THREADS=8          # 本机物理核
+RAG_RERANK_CANDIDATES=12      # 候选数（延迟线性上涨）
+```
+
+**延迟与 bot 超时的平衡**：bot 侧 `RAG_TIMEOUT_MS=2500`，重排是逐条 pair 推理，
+20 候选 / 256 token 实测 **1.5~3.3s（会超时）** → 压到 12 候选 / 192 token 后 p95 **774ms**，安全。
+推理耗时与候选数、序列长度都近似线性，先压这两个再动线程数。
+
+**指标**（`tools/rag-eval` 50 题，judge=rule）
+
+| 配置 | recall@5 | mrr | ndcg@10 | 权限泄漏 | abstain | p95 |
+|---|---|---|---|---|---|---|
+| 12 篇 · 无重排 | 0.933 | 0.967 | 0.941 | 0 | 0.70 | 18ms |
+| 33 篇 · 无重排 | 0.933 | 0.911 | 0.900 | 0 | 0.65 | 25ms |
+| **33 篇 · 重排** | **0.933** | **0.933** | **0.916** | **0** | 0.65 | 774ms |
+
+重排把扩库带来的排序损失拉回大半（mrr +0.022 / ndcg +0.016），剩下那点差距是"库大了同类内容抢位"的结构性代价。
+
+**坑**
+- 改 `.env.b` 后**必须重启 bat 进程**（`start-home-b.bat`）——它在启动时把变量读进环境，
+  只杀 python 重启循环读到的还是旧值（本机踩过）。
+- Windows 上 `quantize_dynamic` 会报 `model-inferred.onnx` 找不到 → 把 `TMPDIR/TEMP/TMP`
+  指到**英文路径**（如 `D:\tmp\ragquant`）。
+- bge-reranker 是 XLM-R 系 → tokenizer 需要 `sentencepiece`（已加进 `requirements*.txt`）；
+  只装 `transformers` 会报 "Couldn't instantiate the backend tokenizer"。
+- `OnnxReranker.score` 一次最多 8 条（`_BATCH`），候选多时自动分批。
+- 重排器**懒加载**且只在有候选时才加载：没有候选的请求不必把 267M 模型拉进内存
+  （修掉"空结果请求要等 2.4s 加载模型"的问题）。
+- 对外 `score` 字段 = **最终排序依据**：有重排分用重排分，其次向量分，都没有才退 RRF 分。
+
 ### 2026-12-03 增补：本地重排在 1.6G 机器上不现实，改走 API
 
 **事故记录（勿重复）**：在服务器上跑 `onnxruntime.quantization.quantize_dynamic`（1.1G FP32 → INT8）

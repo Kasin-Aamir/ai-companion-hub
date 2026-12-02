@@ -9,3 +9,4 @@ python-docx>=1.1
 python-multipart>=0.0.9
 torch>=2.2
 transformers>=4.40
+sentencepiece>=0.2.0   # XLM-R reranker tokenizer (bge-reranker) needs the slow->fast converter

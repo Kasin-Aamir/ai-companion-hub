@@ -29,8 +29,8 @@ _STOP = {"什么", "怎么", "多少", "哪个", "哪些", "如何", "为什么"
 _RERANKER = None
 _RERANKER_READY = False
 
-# 重排候选上限：融合后的前 N 条送精排（再宽就吃 CPU 了；top_k 最大 50，够用）
-_RERANK_CANDIDATES = 20
+# 重排候选上限由配置控制（settings.rerank_candidates）：交叉编码逐条推理，候选越多延迟线性上涨
+# 2026-12-03 实测（本机 8 核 / 20 条候选 / 256 token）：1.5~3.3s，bot 侧 RAG_TIMEOUT_MS=2500 会超时
 
 
 def _get_reranker():
@@ -145,27 +145,30 @@ def search(
         })
 
     fused = fuse_rrf(vector_items, fts_rows, settings.rrf_k)
-    candidates = fused[:max(top_k, _RERANK_CANDIDATES)]
+    candidates = fused[:max(top_k, settings.rerank_candidates)]
 
     # 精排：重排模型可用且候选 > 1 才跑；失败只记 warn，保 RRF 顺序
-    rk = _get_reranker()
-    if rk is not None and len(candidates) > 1:
-        try:
-            scores = rk.score(query, [c["text"] for c in candidates])
-            for c, s in zip(candidates, scores):
-                c["rerank_score"] = round(float(s), 6)
-                c["retrieval_path"] += "+rerank"
-            candidates.sort(key=lambda c: c["rerank_score"], reverse=True)
-        except Exception as exc:  # noqa: BLE001 - rerank 是增益项，不是硬依赖
-            log.warning("rerank failed (%s) — keeping RRF order", exc)
+    # （懒加载放在这里：没有候选时不必把 267M 的重排模型拉进内存，首次请求也不用等它）
+    rk = None
+    if len(candidates) > 1:
+        rk = _get_reranker()
+        if rk is not None:
+            try:
+                scores = rk.score(query, [c["text"] for c in candidates])
+                for c, s in zip(candidates, scores):
+                    c["rerank_score"] = round(float(s), 6)
+                    c["retrieval_path"] += "+rerank"
+                candidates.sort(key=lambda c: c["rerank_score"], reverse=True)
+            except Exception as exc:  # noqa: BLE001 - rerank 是增益项，不是硬依赖
+                log.warning("rerank failed (%s) — keeping RRF order", exc)
 
     results = candidates[:top_k]
     for item in results:
-        # score 对外口径：有向量分用向量分；FTS-only 用重排分（无重排时退 RRF 分）
-        if item.get("vector_score") is not None:
-            item["score"] = item["vector_score"]
-        elif "rerank_score" in item:
+        # score 对外口径 = 最终排序依据：有重排分用重排分，其次向量分，都没有则退 RRF 分
+        if "rerank_score" in item:
             item["score"] = item["rerank_score"]
+        elif item.get("vector_score") is not None:
+            item["score"] = item["vector_score"]
         else:
             item["score"] = round(item.get("rrf", 0.0), 6)
 

@@ -239,6 +239,45 @@ RAG_RERANK_MODEL_PATH=/opt/youyou/rag/data/models/bge-reranker-base-onnx
   改用 `cmd /c` 字节直通重定向；② PowerShell 自己的 `>` 会写 UTF-16LE，dump 必须走 cmd 重定向；
   ③ 验证恢复要用 cmd/bash 的 `<` 字节直通，PowerShell 管道会把 SQL 喂坏（恢复后 0 行）。
 
+## 11. 知识库扩容（2026-12-03：12 篇 / 12 chunk → 33 篇 / 371 chunk）
+
+**两步流程**（都在本机跑，ingestion 与 retrieval 同一个进程，避开 Qdrant 嵌入式模式的文件锁）：
+
+```powershell
+# 1) 准备语料：把仓库里的文档拷成 staging 目录（幂等，映射写在脚本里）
+powershell -NoProfile -ExecutionPolicy Bypass -File rag\scripts\prepare-corpus.ps1
+# 2) 入库：走 ingestion HTTP API（8101），doc_id = sha1(相对路径)[:10]
+python rag\scripts\ingest_dir.py --dir data\rag\corpus --tenant public `
+    --base-url http://127.0.0.1:8101 --token dev-token
+```
+
+**语料清单（21 个文件）**：`PROJECT_STRUCTURE.md`、`AGENTS.md`、`rules/`（overview / common / knowledge_pitfall /
+start / end / agent_share）、`deploy/`（部署手册、服务器加固与反代方案）、`articles/`（3 篇技术文 + 2 篇 published）、
+DDL（`schema.sql`、`sql/qqbot_schema.sql`、`sql/p2|p10|p11|p12`）。
+
+**规则与坑**
+- **doc_id 由相对路径哈希决定** → 语料目录结构一旦改了，同一内容会变成新文档（重复）。
+  要增量更新就保持 `prepare-corpus.ps1` 里的 dst 路径不变。
+- `.sql` 不在上传白名单（`.md/.markdown/.txt/.pdf/.docx`）→ DDL 一律转 `.txt` 再入。
+- `prepare-corpus.ps1` 必须是 **UTF-8 with BOM**（PowerShell 5.1 按 ANSI 读无 BOM 文件 → 中文路径全乱）。
+  文件名带 `？` `“”` 全角标点的源文件（`articles/published/` 两篇）已改名为 ASCII。
+- 暂未入库（怕过时内容引噪音）：`PLAN.md`、`rules/archive_*.md`、`rules/handover_agent*.md`、`sql/blog_*.sql`。
+
+**扩库前后评测对比**（`tools/rag-eval`，50 题，judge=rule）
+
+| 指标 | 12 篇 | 33 篇 | 说明 |
+|---|---|---|---|
+| recall@5 | 0.933 | 0.933 | 持平 |
+| mrr | 0.967 | 0.911 | ↓ 库大了同类内容挤位 |
+| ndcg@10 | 0.941 | 0.900 | ↓ 同上 |
+| permission_leaks | 0 | 0 | 私有文档未泄漏 |
+| abstain_accuracy | 0.70 | 0.65 | ↓ |
+| p95_ms | 18 | 25 | 库大了检索略慢 |
+
+评测题是针对旧 12 篇出的，**测不出新增文档的价值**；实测新领域问题（项目结构 / 好感度暴击 / 安全加固 /
+进程保护）都能命中对应文档，混合检索的 `hybrid-rrf` 路径在真实查询里生效。
+把 `RAG_MIN_SCORE` 提到 0.45 后指标**完全不变** → 精度下降不是弱命中造成的，只能靠重排解决。
+
 ### 2026-12-03 增补：本地重排在 1.6G 机器上不现实，改走 API
 
 **事故记录（勿重复）**：在服务器上跑 `onnxruntime.quantization.quantize_dynamic`（1.1G FP32 → INT8）

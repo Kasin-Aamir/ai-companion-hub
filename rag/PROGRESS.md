@@ -167,3 +167,19 @@ ONNX（data/models/bge-reranker-base-onnx/model.onnx 1.1G），等升配 ≥4G �
 （导入临时库 12 chunk / 12 document 完整）。
 
 **未做**：知识库扩容（现在仍是 12 文档 / 12 chunk，`articles/` 里的文章没入库）——这才是检索质量真瓶颈。
+
+## 知识库扩容：12 篇 / 12 chunk → 33 篇 / 371 chunk（02:33-02:45）
+
+- 语料来源（21 个文件）：`PROJECT_STRUCTURE.md`、`AGENTS.md`、`rules/` 6 篇、`deploy/` 2 篇、
+  `articles/` 5 篇（3 篇技术文 + 2 篇 published）、DDL 6 份（`.sql` 转 `.txt` 才在上传白名单内）。
+- 流程固化：`rag/scripts/prepare-corpus.ps1`（拷语料，幂等）+ `rag/scripts/ingest_dir.py`（入库 8101）。
+  **doc_id = sha1(相对路径)[:10]** → 语料目录结构不能乱改，否则同一内容变新文档（重复）。
+- 入库后：33 文档 / 371 chunk / 向量点 371，`index_version 000033`。
+- 评测对比（50 题 judge=rule）：recall@5 0.933→0.933、mrr 0.967→0.911、ndcg@10 0.941→0.900、
+  **permission_leaks 0→0**、abstain 0.70→0.65、p95 18ms→25ms。评测题是旧 12 篇的，测不出新增价值；
+  实测新领域问题（项目结构/好感度暴击/安全加固/进程保护）全部命中对应文档，hybrid-rrf 路径生效。
+- `RAG_MIN_SCORE` 提到 0.45 后指标**一模一样** → 精度下降是"库大同类挤位"，不是弱命中，只能靠重排解。
+- 顺手规整：`articles/published/` 两篇带 `？` `“”` 全角标点的文件名改为 ASCII
+  （`cyber-maid.md` / `ai-script-story.md`，git mv 保留历史）——脚本引用 + 跨平台都稳。
+- 编码坑第三版：`.ps1` 必须是 **UTF-8 with BOM**（5.1 按 ANSI 读无 BOM → 中文路径乱），
+  而 `.bat` / `.env.b` 必须是**纯 ASCII**（cmd 按 GBK 读）——两者规则相反，别搞混。

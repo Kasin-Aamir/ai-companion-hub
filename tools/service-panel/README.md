@@ -25,6 +25,8 @@
 
 - 状态：端口用 socket 探测，frpc/桌宠用一次 PowerShell 进程查询（`CREATE_NO_WINDOW`，不闪窗）
 - 启停命令与 `start-all.bat` 保持一致；`cmd /c start "" /D <dir> cmd /c <inner>` 启动独立窗口
+- **RAG 例外**（2026-12-03）：走 `pythonw + rag/scripts/rag-autostart.pyw`（无控制台窗口、崩溃 10s 自愈）；
+  停止时会**先杀 pythonw 守护再杀 8100 的 PID**——只杀 python 的话守护会在 10 秒后把它拉回来。
 - 线程 → UI 只走 `queue.Queue` + 主线程轮询（Tk 非线程安全，禁止 worker 直接 `after`）
 - 拖拽窗口时只裁剪显示，停手 70ms 后再按最终宽度重排（列表/换行），避免每像素重排
 - 换行宽度按每行文字区实际宽度计算（各行按钮数量不同）

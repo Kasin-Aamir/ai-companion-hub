@@ -221,9 +221,18 @@ def start_service(key: str) -> str:
         return f"{svc['name']} 已在运行（端口 {port}）"
 
     if key == "rag":
+        # 2026-12-03: 线上是 pythonw 无窗口守护（rag/scripts/rag-autostart.pyw），
+        # 面板也走它，避免弹控制台窗口；bat 仅作兜底。
+        pyw = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Python",
+                           "Python312", "pythonw.exe")
+        shim = os.path.join(QQBOT_DIR, "rag", "scripts", "rag-autostart.pyw")
+        if os.path.isfile(pyw) and os.path.isfile(shim):
+            subprocess.Popen([pyw, shim], cwd=QQBOT_DIR,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            return "RAG 正在启动（BGE 加载约 20~40 秒，无窗口）"
         bat = os.path.join(QQBOT_DIR, "rag", "start-home-b.bat")
         if not os.path.isfile(bat):
-            return "找不到 rag\\start-home-b.bat"
+            return "找不到 rag\\scripts\\rag-autostart.pyw 与 start-home-b.bat"
         _spawn(os.path.join(QQBOT_DIR, "rag"), "start-home-b.bat")
         return "RAG 正在启动（BGE 加载约 20~40 秒）"
 
@@ -292,6 +301,13 @@ def stop_service(key: str) -> str:
               "Where-Object { $_.Path -like 'D:\\dev\\python_projects\\Pet\\.venv*' } | "
               "Stop-Process -Force -ErrorAction SilentlyContinue"], timeout=10)
         return "已停止桌宠"
+    if key == "rag":
+        # 先杀 pythonw 守护，否则它会在 10 秒后把 dev_server 又拉起来（2026-12-03 起）
+        _run(["powershell", "-NoProfile", "-Command",
+              "Get-CimInstance Win32_Process | "
+              "Where-Object { $_.CommandLine -like '*rag-autostart.pyw*' } | "
+              "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"],
+             timeout=10)
     port = svc.get("port")
     pids = pids_on_port(port) if port else []
     if not pids:

@@ -58,6 +58,12 @@ class Settings:
     rerank_max_length: int = 256
     rerank_threads: int = 0
 
+    rerank_api_url: str = ""
+    rerank_api_model: str = ""
+    rerank_api_key: str = field(default="", repr=False)
+    rerank_api_style: str = "siliconflow"
+    rerank_api_timeout: int = 20
+
     @property
     def embed_provider_effective(self) -> str:
         from pathlib import Path as _Path
@@ -108,6 +114,11 @@ def load_settings() -> Settings:
         ),
         rerank_max_length=int(os.getenv("RAG_RERANK_MAX_LENGTH", "256")),
         rerank_threads=int(os.getenv("RAG_RERANK_THREADS", "0")),
+        rerank_api_url=os.getenv("RAG_RERANK_API_URL", "").strip(),
+        rerank_api_model=os.getenv("RAG_RERANK_API_MODEL", "").strip(),
+        rerank_api_key=os.getenv("RAG_RERANK_API_KEY", "").strip(),
+        rerank_api_style=os.getenv("RAG_RERANK_API_STYLE", "siliconflow").strip().lower(),
+        rerank_api_timeout=int(os.getenv("RAG_RERANK_API_TIMEOUT", "20")),
     )
 
 settings = load_settings()

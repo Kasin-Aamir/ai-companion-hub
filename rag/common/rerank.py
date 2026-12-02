@@ -72,8 +72,78 @@ class OnnxReranker:
         return out
 
 
-def build_reranker(settings) -> OnnxReranker | None:
+class ApiReranker:
 
+    name = "api-reranker"
+
+    def __init__(self, url: str, model: str, api_key: str, style: str = "siliconflow", timeout: int = 20) -> None:
+        if not url or not model or not api_key:
+            raise ValueError("api rerank needs url/model/key")
+        self.url = url
+        self.model = model
+        self.api_key = api_key
+        self.style = (style or "siliconflow").lower()
+        self.timeout = timeout
+
+    def _payload(self, query: str, texts: list[str]) -> dict:
+        if self.style == "bailian":
+            return {
+                "model": self.model,
+                "input": {"query": query, "documents": texts},
+                "parameters": {"top_n": len(texts), "return_documents": False},
+            }
+        return {"model": self.model, "query": query, "documents": texts}
+
+    @staticmethod
+    def _extract(data: dict) -> list[dict]:
+        if isinstance(data.get("results"), list):
+            return data["results"]
+        out = (data.get("output") or {}).get("results")
+        return out if isinstance(out, list) else []
+
+    def score(self, query: str, texts: list[str]) -> list[float]:
+        if not texts:
+            return []
+        import httpx
+
+        resp = httpx.post(
+            self.url,
+            json=self._payload(query, texts),
+            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
+            timeout=self.timeout,
+        )
+        resp.raise_for_status()
+        rows = self._extract(resp.json())
+        scores = [0.0] * len(texts)
+        for row in rows:
+            try:
+                idx = int(row.get("index"))
+                score = float(row.get("relevance_score", 0.0))
+            except (TypeError, ValueError):
+                continue
+            if 0 <= idx < len(scores):
+                scores[idx] = score
+        return scores
+
+
+def build_reranker(settings) -> "OnnxReranker | ApiReranker | None":
+    """按配置选择重排实现；初始化失败一律返回 None，让检索退回原排序而不中断。"""
+
+    if settings.rerank_provider == "api":
+        try:
+            rk = ApiReranker(
+                settings.rerank_api_url,
+                settings.rerank_api_model,
+                settings.rerank_api_key,
+                style=settings.rerank_api_style,
+                timeout=settings.rerank_api_timeout,
+            )
+            log.info("reranker=%s url=%s model=%s style=%s",
+                     rk.name, rk.url, rk.model, rk.style)
+            return rk
+        except Exception as exc:
+            log.error("api reranker unavailable (%s) — continuing without rerank", exc)
+            return None
     if settings.rerank_provider != "local":
         return None
     try:

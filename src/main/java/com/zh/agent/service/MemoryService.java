@@ -65,15 +65,6 @@ public class MemoryService {
         }
         String tags = normalizeTags(item.getTags());
 
-        Long dup = memoryMapper.selectCount(new LambdaQueryWrapper<BotMemory>()
-                .eq(BotMemory::getUserId, userId)
-                .eq(BotMemory::getContent, content)
-                .eq(BotMemory::getArchived, BotMemory.NOT_ARCHIVED));
-        if (dup != null && dup > 0) {
-            log.info("重复记忆，跳过: {}", content);
-            return false;
-        }
-
         BotMemory m = new BotMemory();
         m.setUserId(userId);
         m.setMemType(type);
@@ -86,7 +77,11 @@ public class MemoryService {
         if (weightColumnReady()) {
             m.setWeight(Math.max(0, bot.getMemoryWeightInit()));
         }
-        memoryMapper.insert(m);
+        int inserted = memoryMapper.insertIfAbsent(m);
+        if (inserted == 0) {
+            log.info("重复记忆，跳过: {}", content);
+            return false;
+        }
 
         enforceCapacity(userId);
 

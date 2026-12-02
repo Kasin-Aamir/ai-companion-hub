@@ -27,6 +27,7 @@ public class EventController {
     private final AIService aiService;
     private final MessageHandler messageHandler;
     private final com.zh.task.ProactiveGate proactiveGate;
+    private final com.zh.service.DedupGuard dedupGuard;
 
     @PostMapping("/api/event")
     public ResponseEntity<String> receiveEvent(
@@ -40,6 +41,15 @@ public class EventController {
 
         String type = payload != null ? payload.getOrDefault("type", "unknown") : "unknown";
         String extraInfo = payload != null ? payload.getOrDefault("info", "") : "";
+
+        String eventId = payload != null ? payload.get("id") : null;
+        String dedupKey = (eventId != null && !eventId.isBlank())
+                ? "id:" + eventId
+                : "fp:" + type + ":" + sha256Hex(extraInfo);
+        if (!dedupGuard.tryAcquire("event", dedupKey, java.time.Duration.ofMinutes(10))) {
+            log.info("重复外部事件已拦截: type={}", type);
+            return ResponseEntity.ok("event duplicated, skipped");
+        }
 
         log.info("收到外部事件: type={}, info={}", type, extraInfo);
 
@@ -93,5 +103,17 @@ public class EventController {
         proactiveGate.recordSent(bot.getMasterQq());
 
         return ResponseEntity.ok("event processed");
+    }
+
+    private static String sha256Hex(String s) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest((s == null ? "" : s).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(d.length * 2);
+            for (byte b : d) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            return String.valueOf((s == null ? "" : s).hashCode());
+        }
     }
 }

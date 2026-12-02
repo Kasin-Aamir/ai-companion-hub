@@ -19,8 +19,8 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -70,9 +70,7 @@ public class MessageHandler {
             .build();
 
     private final ConcurrentHashMap<Long, Long> userVersions = new ConcurrentHashMap<>();
-    private final ConcurrentLinkedQueue<String> seenMessageOrder = new ConcurrentLinkedQueue<>();
-    private final ConcurrentHashMap<String, Boolean> seenMessageIds = new ConcurrentHashMap<>();
-    private static final int MAX_TRACKED_MESSAGES = 5000;
+    private final com.zh.service.DedupGuard dedupGuard;
 
     private static final int MSG_WORKER_THREADS = 4;
 
@@ -100,6 +98,7 @@ public class MessageHandler {
                           com.zh.state.HistoryStore historyStore,
                           com.zh.task.ProactiveGate proactiveGate,
                           com.zh.state.StateManager stateManager,
+                          com.zh.service.DedupGuard dedupGuard,
                           com.zh.pet.PetPushService petPushService,
                           com.zh.qzone.QzonePoster qzonePoster,
                           com.zh.qzone.QzoneGate qzoneGate,
@@ -122,6 +121,7 @@ public class MessageHandler {
         this.historyStore = historyStore;
         this.proactiveGate = proactiveGate;
         this.stateManager = stateManager;
+        this.dedupGuard = dedupGuard;
         this.petPushService = petPushService;
         this.qzonePoster = qzonePoster;
         this.qzoneGate = qzoneGate;
@@ -641,8 +641,11 @@ public class MessageHandler {
 
             if (userId == bot.getBlockedQq()) return;
 
+            long selfId = data.path("self_id").asLong(0L);
+            if (selfId != 0 && userId == selfId) return;
+
             String msgId = data.path("message_id").asText("");
-            if (!msgId.isEmpty() && !trackMessageId(msgId)) return;
+            if (!msgId.isEmpty() && !dedupGuard.tryAcquire("qq-msg", msgId, Duration.ofMinutes(5))) return;
 
             if (session.isGroup() && !groupChatGate.shouldReply(session, userText)) return;
 
@@ -694,16 +697,6 @@ public class MessageHandler {
         } catch (Exception e) {
             log.error("消息处理失败", e);
         }
-    }
-
-    private boolean trackMessageId(String msgId) {
-        if (seenMessageIds.putIfAbsent(msgId, Boolean.TRUE) != null) return false;
-        seenMessageOrder.add(msgId);
-        while (seenMessageOrder.size() > MAX_TRACKED_MESSAGES) {
-            String oldest = seenMessageOrder.poll();
-            if (oldest != null) seenMessageIds.remove(oldest);
-        }
-        return true;
     }
 
     public void sendReply(ChatSession session, com.zh.agent.component.ReplyResult result, boolean wantsPhoto) {

@@ -2,6 +2,7 @@ package com.zh.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.zh.entity.BotMemory;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -29,6 +30,17 @@ public interface BotMemoryMapper extends BaseMapper<BotMemory> {
 
     @Update("UPDATE bot_memory SET archived = 1 WHERE archived = 0 AND weight <= 0")
     int archiveDepleted();
+
+    @Insert("<script>"
+            + "INSERT INTO bot_memory(user_id, mem_type, content, tags, importance, created_at, archived"
+            + "<if test='m.weight != null'>, weight</if>)"
+            + " SELECT #{m.userId}, #{m.memType}, #{m.content}, #{m.tags}, #{m.importance}, #{m.createdAt}, #{m.archived}"
+            + "<if test='m.weight != null'>, #{m.weight}</if>"
+            + " FROM DUAL"
+            + " WHERE NOT EXISTS (SELECT 1 FROM bot_memory"
+            + " WHERE user_id = #{m.userId} AND content = #{m.content} AND archived = 0)"
+            + "</script>")
+    int insertIfAbsent(@Param("m") BotMemory m);
 
     @Update("<script>"
             + "UPDATE bot_memory SET archived = 1 WHERE id IN "

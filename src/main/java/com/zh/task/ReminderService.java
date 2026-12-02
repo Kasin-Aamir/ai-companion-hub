@@ -118,13 +118,26 @@ public class ReminderService {
         List<BotReminder> due = reminderMapper.selectList(new LambdaQueryWrapper<BotReminder>()
                 .eq(BotReminder::getStatus, BotReminder.STATUS_PENDING)
                 .le(BotReminder::getRemindAt, now));
+
+        reminderMapper.update(null, new LambdaUpdateWrapper<BotReminder>()
+                .eq(BotReminder::getStatus, BotReminder.STATUS_SENDING)
+                .le(BotReminder::getRemindAt, now.minusMinutes(10))
+                .set(BotReminder::getStatus, BotReminder.STATUS_PENDING));
+
         for (BotReminder r : due) {
+
+            int claimed = reminderMapper.update(null, new LambdaUpdateWrapper<BotReminder>()
+                    .eq(BotReminder::getId, r.getId())
+                    .eq(BotReminder::getStatus, BotReminder.STATUS_PENDING)
+                    .set(BotReminder::getStatus, BotReminder.STATUS_SENDING));
+            if (claimed != 1) continue;
+
             boolean ok = sender.sendPrivate(r.getUserId(),
                     "⏰ 叮叮——到点了！你让我提醒你：" + r.getContent() + "，别忘了哦！");
             if (ok) {
                 reminderMapper.update(null, new LambdaUpdateWrapper<BotReminder>()
                         .eq(BotReminder::getId, r.getId())
-                        .eq(BotReminder::getStatus, BotReminder.STATUS_PENDING)
+                        .eq(BotReminder::getStatus, BotReminder.STATUS_SENDING)
                         .set(BotReminder::getStatus, BotReminder.STATUS_DONE)
                         .set(BotReminder::getSentAt, LocalDateTime.now()));
                 log.info("⏰ 提醒已送达: id={} user={} content={}", r.getId(), r.getUserId(), r.getContent());
@@ -136,6 +149,7 @@ public class ReminderService {
                 String next = fails >= BotReminder.MAX_FAIL ? BotReminder.STATUS_DONE : BotReminder.STATUS_PENDING;
                 reminderMapper.update(null, new LambdaUpdateWrapper<BotReminder>()
                         .eq(BotReminder::getId, r.getId())
+                        .eq(BotReminder::getStatus, BotReminder.STATUS_SENDING)
                         .set(BotReminder::getFailCount, fails)
                         .set(BotReminder::getStatus, next));
                 log.warn("⏰ 提醒发送失败({}/{}): id={} user={}", fails, BotReminder.MAX_FAIL, r.getId(), r.getUserId());

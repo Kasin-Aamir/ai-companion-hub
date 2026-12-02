@@ -20,6 +20,8 @@ public class BotReminder implements Serializable {
     private static final long serialVersionUID = 1L;
 
     public static final String STATUS_PENDING = "PENDING";
+
+    public static final String STATUS_SENDING = "SENDING";
     public static final String STATUS_DONE = "DONE";
     public static final String STATUS_CANCELLED = "CANCELLED";
 

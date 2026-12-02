@@ -1,15 +1,30 @@
-# RAG 部署手册（线上 = 方案 A：服务器单机 ONNX/INT8；方案 B 保留作回滚）
+# RAG 部署手册（线上 = 方案 B 全本地：知识库/向量/检索全在本机，服务器只留 bot）
 
-> **当前线上形态（2026-12-02 起）= 方案 A**：服务器单机跑 Qdrant + rag-retrieval（onnxruntime INT8，无 torch），
-> bot `RAG_BASE_URL=http://127.0.0.1:8100`，本机是否开机不影响 bot。**第 9 节是 A 的部署实录**。
-> 第 1~7 节是**方案 B**（服务器只存 Qdrant、模型在本机、走 Tailscale）：2026-12-01 首次切流用过，
-> 现为回滚/离线开发形态，适用阿里云 1.6G ECS + 家用 Windows 主机同一 tailnet。
+> **当前线上形态（2026-12-03 起）= 方案 B'（全本地）**：知识库元数据（本机 MySQL `qqbot_rag_b`）、
+> 向量（本机 Qdrant 嵌入式 `data/rag/qdrant-bge`）、embedding（本机 ONNX INT8）、检索服务（本机 8100）
+> **全部在本机**；服务器只跑 bot，经 Tailscale `RAG_BASE_URL=http://<TAILSCALE_IP>:8100` 取上下文。
+> 原因：阿里云 1.6G ECS 扛不住 RAG（2026-12-02 夜在服务器上跑模型量化直接把内存打爆、SSH 失联）。
+> **服务器侧已彻底清空**：`/opt/youyou/rag` 目录、`qqbot_rag_b` 库、RAG/Qdrant 容器与镜像全部删除，
+> 备份留在 `DEPLOY_DIR/backup-20261202-qqbot_rag_b.sql` 与 `DEPLOY_DIR/backup-20261202-rag.tgz`。
+>
+> ⚠️ **前提**：本机必须常开（别休眠）。本机关机/休眠/Tailscale 断 → bot 拿不到知识库
+> （bot 侧有熔断器：3 次失败熔断 60s，降级成"不注入知识库继续聊天"，不会崩）。
 
-## 1. 拓扑
+## 1. 拓扑（当前线上 = 全本地）
 
 ```
-QQbot（阿里云，host 网络）
-   │  RAG_BASE_URL=http://<本机TailscaleIP>:8100
+QQbot（阿里云 1.6G，host 网络，只有 bot/frps 三个容器）
+   │  RAG_BASE_URL=http://<TAILSCALE_IP>:8100   （Tailscale）
+   ▼
+本机 Windows（红米 redmin，常开）
+   ├─ retrieval 8100（uvicorn，0.0.0.0）：query 向量化 + 向量召回 + 词面召回 + RRF → top_k
+   ├─ MySQL 127.0.0.1:3306/qqbot_rag_b（rag_document/rag_chunk/...，含 ngram FTS 索引）
+   ├─ Qdrant 嵌入式 data/rag/qdrant-bge（rag_chunks_bge_v1）
+   └─ embedding：data/models/bge-small-zh-v1.5-onnx（INT8，无需 torch）
+```
+
+**服务器上零 RAG**：无检索容器、无 Qdrant、无 RAG 库、无 embedding 模型，只有一个 URL。
+
    ▼
 本机 retrieval（8100，绑 Tailscale IP）
    │  RAG_QDRANT_URL=http://<服务器TailscaleIP>:6333
@@ -126,11 +141,15 @@ python -m runner.run --target local --judge rule --out reports\e2-b
 - 不要把 `.env.b`、token、数据库密码提交进 git。
 - 若以后 tailnet 里设备变多，给 Qdrant 加 API key 或收紧 ACL。
 
-## 8. 方案 A / B 的关系（A = 线上，B = 回滚）
+## 8. 方案 A / B 的关系（A = 已下线，B = 当前线上）
 
-- **方案 A（2026-12-02 切流，当前线上）**：服务器单机跑 Qdrant + ONNX/INT8 retrieval，见第 9 节实录；compose 是 `rag/docker-compose.a.yml`。
-- **方案 B（2026-12-01 首次切流，现为回滚/离线开发）**：服务器只跑 Qdrant、本机跑双服务，见第 1~7 节；本机资产（`start-home-b.bat` + `.env.b`）完整保留，服务器只需要 `rag/docker-compose.qdrant.yml`。
-- `rag/docker-compose.yml` 是早期“服务器跑 torch 双服务”的草稿（torch 太重，已弃用）。
+- **方案 B'（2026-12-03 起，当前线上）**：全本地——本机跑 MySQL + Qdrant 嵌入式 + ONNX embedding + retrieval，
+  服务器只留 bot 走 Tailscale 取上下文。启动：`rag\start-home-b.bat`（已注册开机自启），
+  配置 `rag/.env.b`（Qdrant 用本地 path 模式、embedding 用 ONNX）。
+- **方案 A（2026-12-02 短暂上线，2026-12-03 已下线）**：服务器单机跑 Qdrant + ONNX/INT8 retrieval，
+  bot 走 `127.0.0.1:8100`。**已彻底移除**（目录/库/容器/镜像全删，备份留在 `DEPLOY_DIR/backup-20261202-*`）。
+  第 9 节保留其部署实录，仅作历史参考。
+- **方案 B 原始形态（服务器只存 Qdrant、本机跑双服务）**：2026-12-01 首次切流用过，现已演进为 B'（Qdrant 也搬回本机）。
 
 ## 9. 方案 A 部署实录（服务器 ONNX/INT8，已上线）
 
@@ -193,6 +212,32 @@ RAG_RERANK_MODEL_PATH=/opt/youyou/rag/data/models/bge-reranker-base-onnx
   会被 OOMKill，改回 `RAG_RERANK_PROVIDER=none` 重启即可（rerank 是增益项，缺失自动降级）。
 - 验证：`/api/v1/retrieval/search` 返回里看 `retrieval_path`（应出现 `hybrid-rrf`），
   `/api/v1/index/status` 的 `reranker` 字段应为 `onnx-reranker`。
+
+## 10. 本机全本地形态的运维（2026-12-03 起线上）
+
+**启动 / 自启**
+- 手动：`rag\start-home-b.bat`（ASCII-only bat；崩了 10 秒后自动重启，日志 `rag\start-home-b.log`）。
+- 开机自启：注册表 `HKCU\...\Run → QQbotRagLocal`（登录时静默拉起）。
+- ⚠️ **bat 与 .env.b 必须是纯 ASCII**：cmd 按 GBK 解码，UTF-8 中文注释/中文路径会让 `for /f` 解析错位
+  （表现为变量读不到、每行被截成 `""` 报错）。路径用 `%LOCALAPPDATA%` 展开，避开发「辉」字。
+- ⚠️ 从 IDE/工具会话里起的进程会随会话结束被杀；常驻必须由 explorer / 任务计划程序拉起。
+
+**Qdrant 嵌入式模式**
+- `RAG_QDRANT_URL` 留空 → 走 `QdrantClient(path=...)`，本机无需 Docker。
+- 嵌入式模式**不支持多进程并发访问同一目录**：ingestion 与 retrieval 必须在同一进程
+  （`rag.dev_server` 就是这个用途），拆成两个服务会抢文件锁。
+
+**MySQL**
+- 本机 MySQL 8.0.34（`<LOCAL_DIR>\MySQL8\...`），RAG 用库 `qqbot_rag_b`。
+- 本机另有 `qqbot` 库（bot_memory / chat_log 等）是**本机开发测试用**的，不是线上数据，别混。
+
+**每日备份**（Windows 计划任务 `QQbotRagBackup`，每日 03:30）
+- 脚本：`rag/scripts/backup-rag-db.ps1`；口令从 `rag/.env.b` 读（不入库）。
+- 产物：`data/rag/backups/qqbot_rag_b-<时间戳>.sql` + `qdrant-<时间戳>/`，保留 14 天。
+- 日志：`rag/backup-rag-db.log`。
+- 验证过的坑：① `Start-Process` 在环境变量大小写重复（HTTPS_PROXY/https_proxy）时会抛字典冲突 →
+  改用 `cmd /c` 字节直通重定向；② PowerShell 自己的 `>` 会写 UTF-16LE，dump 必须走 cmd 重定向；
+  ③ 验证恢复要用 cmd/bash 的 `<` 字节直通，PowerShell 管道会把 SQL 喂坏（恢复后 0 行）。
 
 ### 2026-12-03 增补：本地重排在 1.6G 机器上不现实，改走 API
 

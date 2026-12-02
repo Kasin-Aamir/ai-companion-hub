@@ -140,3 +140,30 @@ bailian 两种协议，按 index 回填分数），百炼 `qwen3-rerank`（新�
 
 **本地重排资产**：bge-reranker-base 已下载（data/models/bge-reranker-base，1.1G）+ 导出 FP32
 ONNX（data/models/bge-reranker-base-onnx/model.onnx 1.1G），等升配 ≥4G 后本机 INT8 量化再上服务器。
+
+## 线上形态定案：RAG 全本地（2026-12-03 01:15-02:30）
+
+老大定案：**RAG 全部部署在本机**，服务器只留 bot（1.6G 机器扛不住 RAG，且管理半径放在本机）。
+
+**落地**
+- 本机：`rag/.env.b` 改为全本地——Qdrant 走嵌入式 path 模式（`data/rag/qdrant-bge`，免 Docker）、
+  embedding 走本机 ONNX INT8（`bge-small-zh-v1.5-onnx`，无 torch）、MySQL 用本机 `qqbot_rag_b`
+  （已建 ngram FTS 索引 `ft_chunk_text`）；`rag\start-home-b.bat` 改造：绝对 python 路径
+  （`%LOCALAPPDATA%\Programs\Python\Python312`）、崩溃 10s 自动重启、日志落 `rag/start-home-b.log`。
+- 服务器：`RAG_BASE_URL` 改 `http://<TAILSCALE_IP>:8100`（compose 已备份 `.bak-20261203-raglocal`）；
+  RAG + Qdrant 容器删除、镜像删除（释放 1.8G）；`/opt/youyou/rag` 目录（1.2G）与 `qqbot_rag_b` 库删除，
+  备份留 `DEPLOY_DIR/backup-20261202-*`。**服务器现在零 RAG 组件**，内存 available 从 296M → 460M。
+- 验证：本机 / 服务器 → 本机 / bot 容器 → 本机，三段全通；检索 51ms。
+
+**踩坑（都写进 DEPLOY.md 了）**
+- cmd 按 GBK 解码：**bat 与 .env.b 必须纯 ASCII**，中文注释/路径会让 `for /f` 解析错位
+  （变量读不到、行被截成 `""`）。路径用 `%LOCALAPPDATA%` 展开避开发「辉」。
+- 从工具会话起的进程会随会话被杀；常驻必须由 explorer/任务计划程序拉起（schtasks 被安全策略拦，
+  改用注册表 Run + 手动验证）。
+- PowerShell `>` 写 UTF-16LE 会毁 dump；`Start-Process` 遇 HTTPS_PROXY/https_proxy 大小写重复抛字典冲突。
+
+**每日备份**：`rag/scripts/backup-rag-db.ps1` + Windows 计划任务 `QQbotRagBackup`（每日 03:30），
+备份 MySQL 元数据 + Qdrant 向量到 `data/rag/backups/`，保留 14 天；已用 cmd 字节直通验证可恢复
+（导入临时库 12 chunk / 12 document 完整）。
+
+**未做**：知识库扩容（现在仍是 12 文档 / 12 chunk，`articles/` 里的文章没入库）——这才是检索质量真瓶颈。

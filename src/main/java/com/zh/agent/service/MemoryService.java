@@ -83,16 +83,8 @@ public class MemoryService {
         }
         String tags = normalizeTags(item.getTags());
 
-        // 去重：同用户未归档记忆中已有相同内容 -> 跳过（防模型复读同一件事刷库）
-        Long dup = memoryMapper.selectCount(new LambdaQueryWrapper<BotMemory>()
-                .eq(BotMemory::getUserId, userId)
-                .eq(BotMemory::getContent, content)
-                .eq(BotMemory::getArchived, BotMemory.NOT_ARCHIVED));
-        if (dup != null && dup > 0) {
-            log.info("🔁 重复记忆，跳过: {}", content);
-            return false;
-        }
-
+        // 去重（2026-12-02 幂等改造）：原子 INSERT...WHERE NOT EXISTS，见 BotMemoryMapper.insertIfAbsent。
+        // 旧实现 selectCount + insert 两步非原子，重复消息并发进 4 线程池时会双双入库。
         BotMemory m = new BotMemory();
         m.setUserId(userId);
         m.setMemType(type);
@@ -106,7 +98,11 @@ public class MemoryService {
         if (weightColumnReady()) {
             m.setWeight(Math.max(0, bot.getMemoryWeightInit()));
         }
-        memoryMapper.insert(m);
+        int inserted = memoryMapper.insertIfAbsent(m);
+        if (inserted == 0) {
+            log.info("🔁 重复记忆，跳过: {}", content);
+            return false;
+        }
 
         enforceCapacity(userId);
         // 新记忆写入后立即失效检索缓存，否则下一轮 Prompt 还是旧的那 5 条

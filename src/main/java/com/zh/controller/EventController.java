@@ -21,6 +21,7 @@ public class EventController {
     private final AIService aiService;
     private final MessageHandler messageHandler; // 👈 注入 MessageHandler
     private final com.zh.task.ProactiveGate proactiveGate;
+    private final com.zh.service.DedupGuard dedupGuard;
 
     @PostMapping("/api/event")
     public ResponseEntity<String> receiveEvent(
@@ -34,6 +35,18 @@ public class EventController {
 
         String type = payload != null ? payload.getOrDefault("type", "unknown") : "unknown";
         String extraInfo = payload != null ? payload.getOrDefault("info", "") : "";
+
+        // 事件幂等（2026-12-02）：鉴权≠幂等，上位机网络重试会原样重发同一事件。
+        // 请求带 id 字段 → 用 id 做幂等键（首选，传输层唯一标识）；
+        // 没带 → type+内容指纹兜底（10 分钟窗口内的同内容重发视为重复，过期自动放行）。
+        String eventId = payload != null ? payload.get("id") : null;
+        String dedupKey = (eventId != null && !eventId.isBlank())
+                ? "id:" + eventId
+                : "fp:" + type + ":" + sha256Hex(extraInfo);
+        if (!dedupGuard.tryAcquire("event", dedupKey, java.time.Duration.ofMinutes(10))) {
+            log.info("📡 重复外部事件已拦截: type={}", type);
+            return ResponseEntity.ok("event duplicated, skipped");
+        }
 
         log.info("📡 收到外部事件: type={}, info={}", type, extraInfo);
 
@@ -94,5 +107,18 @@ public class EventController {
         proactiveGate.recordSent(bot.getMasterQq());
 
         return ResponseEntity.ok("event processed");
+    }
+
+    /** 内容指纹（无 id 时兜底）；SHA-256 不可用这种极端情况退回 hashCode，凑合能用 */
+    private static String sha256Hex(String s) {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest((s == null ? "" : s).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(d.length * 2);
+            for (byte b : d) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            return String.valueOf((s == null ? "" : s).hashCode());
+        }
     }
 }

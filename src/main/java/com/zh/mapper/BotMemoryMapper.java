@@ -2,6 +2,7 @@ package com.zh.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.zh.entity.BotMemory;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -40,6 +41,25 @@ public interface BotMemoryMapper extends BaseMapper<BotMemory> {
     /** 权重归零 → 归档（不物理删除，与 enforceCapacity 归档语义一致） */
     @Update("UPDATE bot_memory SET archived = 1 WHERE archived = 0 AND weight <= 0")
     int archiveDepleted();
+
+    /**
+     * 原子写入（2026-12-02 幂等改造）：INSERT ... WHERE NOT EXISTS 把"查重 + 插入"合成一步。
+     * 原实现先 selectCount 再 insert，两步之间有竞态——重复消息进 4 线程消息池后可能并发
+     * 走到此处，两边都查到 0 然后都插。单条 SQL 内的判断与写入对同行数据是原子的。
+     * weight 列可选（P2 DDL 未执行时 weight 为 null，不进 SQL，行为与旧 insert 一致）。
+     *
+     * @return 1=已写入；0=同用户已有相同内容的未归档记忆，被幂等跳过
+     */
+    @Insert("<script>"
+            + "INSERT INTO bot_memory(user_id, mem_type, content, tags, importance, created_at, archived"
+            + "<if test='m.weight != null'>, weight</if>)"
+            + " SELECT #{m.userId}, #{m.memType}, #{m.content}, #{m.tags}, #{m.importance}, #{m.createdAt}, #{m.archived}"
+            + "<if test='m.weight != null'>, #{m.weight}</if>"
+            + " FROM DUAL"
+            + " WHERE NOT EXISTS (SELECT 1 FROM bot_memory"
+            + " WHERE user_id = #{m.userId} AND content = #{m.content} AND archived = 0)"
+            + "</script>")
+    int insertIfAbsent(@Param("m") BotMemory m);
 
     /**
      * 批量归档指定记忆（2026-12-02）：软容量保护用。

@@ -17,6 +17,8 @@ public class BotReminder implements Serializable {
 
     /* status 合法值 */
     public static final String STATUS_PENDING = "PENDING";
+    /** 抢占中（2026-12-02 幂等改造）：CAS 抢到 PENDING→SENDING 才允许发送，防多扫描/多实例双发 */
+    public static final String STATUS_SENDING = "SENDING";
     public static final String STATUS_DONE = "DONE";
     public static final String STATUS_CANCELLED = "CANCELLED";
     /** 连续发送失败放弃阈值（防止离线时每 30s 无限重试刷爆 NapCat） */

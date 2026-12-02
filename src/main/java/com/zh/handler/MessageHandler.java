@@ -19,8 +19,8 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -71,9 +71,7 @@ public class MessageHandler {
             .build();
 
     private final ConcurrentHashMap<Long, Long> userVersions = new ConcurrentHashMap<>();
-    private final ConcurrentLinkedQueue<String> seenMessageOrder = new ConcurrentLinkedQueue<>();
-    private final ConcurrentHashMap<String, Boolean> seenMessageIds = new ConcurrentHashMap<>();
-    private static final int MAX_TRACKED_MESSAGES = 5000;
+    private final com.zh.service.DedupGuard dedupGuard;
     /** 消息处理线程数（LLM 调用是阻塞的，4 条并发已能压满单实例的 API 配额） */
     private static final int MSG_WORKER_THREADS = 4;
     /**
@@ -105,6 +103,7 @@ public class MessageHandler {
                           com.zh.state.HistoryStore historyStore,
                           com.zh.task.ProactiveGate proactiveGate,
                           com.zh.state.StateManager stateManager,
+                          com.zh.service.DedupGuard dedupGuard,
                           com.zh.pet.PetPushService petPushService,
                           com.zh.qzone.QzonePoster qzonePoster,
                           com.zh.qzone.QzoneGate qzoneGate,
@@ -127,6 +126,7 @@ public class MessageHandler {
         this.historyStore = historyStore;
         this.proactiveGate = proactiveGate;
         this.stateManager = stateManager;
+        this.dedupGuard = dedupGuard;
         this.petPushService = petPushService;
         this.qzonePoster = qzonePoster;
         this.qzoneGate = qzoneGate;
@@ -756,8 +756,16 @@ public class MessageHandler {
 
             if (userId == bot.getBlockedQq()) return;
 
+            // 自回环防御（2026-12-02）：NapCat 若开了 reportSelfMessage，自己发的消息会重新进链路；
+            // post_type=message_sent 已被上方 "message" 分支挡掉，这里再按 user_id==self_id 显式兜底
+            long selfId = data.path("self_id").asLong(0L);
+            if (selfId != 0 && userId == selfId) return;
+
+            // 幂等闸（2026-12-02）：Redis SETNX（TTL 5min，跨重启/多实例有效）+ 内存窗口兜底，
+            // 替换原 JVM 5000 条 FIFO（重启即丢、无时间语义）。拦截点保持在所有业务副作用之前，
+            // 命中重复直接丢弃——重复回复/好感度/记忆/提醒整条链路都不会触发。
             String msgId = data.path("message_id").asText("");
-            if (!msgId.isEmpty() && !trackMessageId(msgId)) return;
+            if (!msgId.isEmpty() && !dedupGuard.tryAcquire("qq-msg", msgId, Duration.ofMinutes(5))) return;
 
             if (session.isGroup() && !groupChatGate.shouldReply(session, userText)) return;
 
@@ -822,16 +830,6 @@ public class MessageHandler {
         } catch (Exception e) {
             log.error("消息处理失败", e);
         }
-    }
-
-    private boolean trackMessageId(String msgId) {
-        if (seenMessageIds.putIfAbsent(msgId, Boolean.TRUE) != null) return false;
-        seenMessageOrder.add(msgId);
-        while (seenMessageOrder.size() > MAX_TRACKED_MESSAGES) {
-            String oldest = seenMessageOrder.poll();
-            if (oldest != null) seenMessageIds.remove(oldest);
-        }
-        return true;
     }
 
     public void sendReply(ChatSession session, com.zh.agent.component.ReplyResult result, boolean wantsPhoto) {

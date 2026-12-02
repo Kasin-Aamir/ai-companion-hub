@@ -15,6 +15,7 @@ $corpus = Join-Path $repo "data\rag\corpus"
 $map = @(
     @{ src = "PROJECT_STRUCTURE.md";            dst = "project/PROJECT_STRUCTURE.md" },
     @{ src = "AGENTS.md";                       dst = "project/AGENTS.md" },
+    @{ src = "DOCS.md";                         dst = "project/DOCS.md" },
 
     @{ src = "rules/overview.md";               dst = "rules/overview.md" },
     @{ src = "rules/common_rule.md";            dst = "rules/common-rule.md" },

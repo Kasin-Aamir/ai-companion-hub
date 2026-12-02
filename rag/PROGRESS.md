@@ -97,3 +97,20 @@
    Qdrant + MySQL；后续可把 ingestion 也做成 ONNX 版上服务器，或走一次性脚本。
 4. 方案 A 若不稳，回滚：bot compose `RAG_BASE_URL` 改回 `http://<TAILSCALE_IP>:8100` +
    本机 `start-home-b.bat`（方案 B 资产完整保留）。
+
+## 混合检索 + 本地重排（2026-12-02，代码就绪未部署）
+
+面试题「检索质量」落地：双召回 + RRF + rerank 三段式。
+
+- **双召回**：`retrieval/fts.py` 新增 MySQL ngram FULLTEXT 第二路（`sql/002_hybrid_fts.sql`），
+  BOOLEAN MODE（剔操作符与 OR/AND/NOT），与向量路同口径的租户/删除/状态过滤；
+  sqlite 无 MATCH → 捕获退化空结果，本机开发/单测自动回退 vector-only。
+- **RRF 融合**：`service.fuse_rrf` 纯函数（常数 k=60），语义由 `test_hybrid` 锁定；
+  原有 lexical gate 只作用于向量路，FTS 路词面已命中不过语义闸。
+- **重排**：`common/rerank.py` OnnxReranker（bge-reranker ONNX INT8，sigmoid 归一），
+  `scripts/export_reranker.py` 导出脚本；懒加载单例，缺模型/推理失败降级 RRF 顺序不炸。
+  召回走宽（`RAG_RECALL_VECTOR_K=20`）、精排走严（候选 20 → top_k）。
+- 测试：`rag/tests/test_hybrid.py` 12 项（RRF 融合/布尔清洗/sqlite 降级/重排接管与失败保持/
+  召回宽度），`unittest discover` 全量 25 项全绿（Python 3.12 本机环境）。
+- **未部署**：需要服务器跑 `002_hybrid_fts.sql` + 上传 reranker 模型 + `.env` 加 7 个新变量，
+  内存红线与步骤见 DEPLOY.md 第 9 节末的增量段。

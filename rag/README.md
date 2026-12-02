@@ -98,8 +98,23 @@ curl -X POST http://127.0.0.1:8101/api/v1/documents \
 | POST | `/api/v1/retrieval/context` | 返回可直接注入 Prompt 的 `context` 与 `sources[]` |
 | GET | `/api/v1/index/status` | 与入库侧同口径 |
 
-搜索结果字段：`chunk_id / doc_id / doc_version / score / lexical_overlap / title / text / tenant`。
+搜索结果字段：`chunk_id / doc_id / doc_version / score / vector_score / lexical_overlap / retrieval_path / rerank_score? / title / text / tenant`。
 `lexical_overlap` 是词面覆盖率，用于挡住“向量相似但没说到”的结果。
+
+### 混合检索 + 重排（2026-12-02，默认 vector-only，加配置即生效）
+
+1. **双召回**：向量（Qdrant）之外多一路 MySQL ngram FULLTEXT（`sql/002_hybrid_fts.sql` 建
+   `ft_chunk_text` 索引），专补专名/代码名/标题这类"词面就是语义"的漏召回；
+2. **RRF 融合**（倒数排名，`RAG_RRF_K=60`）：只融合排名不比分数，对余弦/BM25 量纲差异免疫；
+3. **重排**（可选，`RAG_RERANK_PROVIDER=local` 开）：bge-reranker ONNX INT8 交叉编码
+   精排候选（默认候选 20 条），再截取 top_k——召回走宽、精排走严。
+   模型缺失/推理失败自动降级回 RRF 顺序，检索不炸。
+
+相关环境变量：`RAG_RECALL_VECTOR_K`(20) / `RAG_RECALL_FTS_K`(10) / `RAG_RRF_K`(60) /
+`RAG_RERANK_PROVIDER`(none) / `RAG_RERANK_MODEL_PATH` / `RAG_RERANK_MAX_LENGTH`(256) / `RAG_RERANK_THREADS`。
+`retrieval_path` 取值：`vector` → `hybrid-rrf`（双路命中）→ `fts`（仅词面命中）→ 尾缀 `+rerank`。
+sqlite（本机开发/单测）没有 MATCH...AGAINST，FTS 路自动退化为空，等同 vector-only。
+重排模型导出：`rag/scripts/export_reranker.py`（用法见 DEPLOY.md 第 9 节末）。
 
 ### 可视化浏览（只读，2026-12-01 新增）
 

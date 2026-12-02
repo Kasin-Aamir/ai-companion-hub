@@ -169,3 +169,27 @@ curl -H 'X-RAG-Token: ***' http://127.0.0.1:8100/api/v1/knowledge/stats
 - 坑：① qdrant 旧数据卷在 `/opt/youyou/rag/qdrant`，compose 挂的是 `./data/qdrant`，要挪；
   ② 服务器 `docker.io` 直连不通，镜像全走 `docker.1ms.run` 前缀；③ INT8 最小余弦 0.9787，
   50 题指标与 torch 版完全一致（Recall@5 0.933 / MRR 0.967 / nDCG@10 0.941）。
+
+### 混合检索 + 重排增量（2026-12-02，部署新步骤）
+
+```bash
+# 1) FTS 索引（服务器 MySQL，一次性；重复执行报 Duplicate key name 忽略即可）
+mysql -uroot -p*** qqbot_rag_b < rag/sql/002_hybrid_fts.sql
+
+# 2) 重排模型导出（本机 torch 环境，bge-reranker-base 是 XLM-R 系，无需 token_type_ids）
+python rag/scripts/export_reranker.py --model data/models/bge-reranker-base \
+    --out data/models/bge-reranker-base-onnx        # INT8 ≈ 100MB 量级
+scp -r data/models/bge-reranker-base-onnx root@<服务器>:/opt/youyou/rag/data/models/
+
+# 3) /opt/youyou/rag/.env 追加（先只开混合检索，重排观察内存后再开）
+RAG_RECALL_VECTOR_K=20
+RAG_RECALL_FTS_K=10
+RAG_RRF_K=60
+RAG_RERANK_PROVIDER=local            # 先 none，重排观察 RSS 后再改 local
+RAG_RERANK_MODEL_PATH=/opt/youyou/rag/data/models/bge-reranker-base-onnx
+```
+- 内存红线：服务器只有 1.6G，retrieval 容器限额 420MB，embedding INT8 已占 ~200MB。
+  重排 INT8 预计再加 100~300MB——开 `local` 前先 `docker stats` 盯 RSS，超 420MB 限额
+  会被 OOMKill，改回 `RAG_RERANK_PROVIDER=none` 重启即可（rerank 是增益项，缺失自动降级）。
+- 验证：`/api/v1/retrieval/search` 返回里看 `retrieval_path`（应出现 `hybrid-rrf`），
+  `/api/v1/index/status` 的 `reranker` 字段应为 `onnx-reranker`。

@@ -1,4 +1,11 @@
-"""Retrieval pipeline: embed query -> vector search with tenant filter -> rank/context."""
+"""Retrieval pipeline: dual recall (vector + MySQL FTS) -> RRF fusion -> rerank -> context.
+
+混合检索 + 重排（2026-12-02，对应面试题"检索质量"）：
+1. 双召回：向量（Qdrant，语义）+ MySQL ngram FULLTEXT（词面精确命中，补专名/标题短板）；
+2. RRF（倒数排名融合，常数 k=60）：不比较异构分数，只融合排名，对余弦/BM25 量纲差异免疫；
+3. 重排（可选）：bge-reranker ONNX INT8 交叉编码精排候选集，再截取 top_k——
+   召回走宽（recall_vector_k=20），精排走严，保证召回率的同时控制噪音。
+"""
 from __future__ import annotations
 
 import logging
@@ -7,14 +14,31 @@ import time
 import uuid
 
 from ..common import db, vector
+from ..common import rerank as rerank_mod
 from ..common.config import settings
 from ..ingestion.service import embedder
+from . import fts
 
 log = logging.getLogger("rag.retrieval")
 
 _WORD = re.compile(r"[a-z0-9]{2,}")
 _ZH = re.compile(r"[\u4e00-\u9fff]")
 _STOP = {"什么", "怎么", "多少", "哪个", "哪些", "如何", "为什么", "可以", "是否", "一个", "这个", "那个"}
+
+# 重排是慢操作且模型常驻内存，懒加载单例：第一次 search 才 build，失败永久降级为 None
+_RERANKER = None
+_RERANKER_READY = False
+
+# 重排候选上限：融合后的前 N 条送精排（再宽就吃 CPU 了；top_k 最大 50，够用）
+_RERANK_CANDIDATES = 20
+
+
+def _get_reranker():
+    global _RERANKER, _RERANKER_READY
+    if not _RERANKER_READY:
+        _RERANKER = rerank_mod.build_reranker(settings)
+        _RERANKER_READY = True
+    return _RERANKER
 
 
 def _tokens(text: str) -> set[str]:
@@ -40,6 +64,41 @@ def _tenant_of(user_id: str | None, tenant: str | None) -> str:
     return "public"
 
 
+def fuse_rrf(vector_items: list[dict], fts_rows: list[dict], rrf_k: int = 60) -> list[dict]:
+    """RRF 融合两路召回：score = Σ 1/(k + rank)，纯函数（test_hybrid 锁定语义）。
+
+    向量路结果已带 gate 后的余弦分（vector_score）；FTS 路只贡献排名——
+    它能进来就说明词面精确命中了，不需要再过语义闸。
+    """
+    fused: dict[str, dict] = {}
+    for rank, item in enumerate(vector_items, 1):
+        item["vector_score"] = item.get("score")
+        item["rrf"] = 1.0 / (rrf_k + rank)
+        item["retrieval_path"] = "vector"
+        fused[item["chunk_id"]] = item
+    for rank, row in enumerate(fts_rows, 1):
+        cid = row.get("chunk_id", "")
+        contrib = 1.0 / (rrf_k + rank)
+        if cid in fused:
+            fused[cid]["rrf"] += contrib
+            fused[cid]["retrieval_path"] = "hybrid-rrf"
+        else:
+            fused[cid] = {
+                "chunk_id": cid,
+                "doc_id": row.get("doc_id", ""),
+                "doc_version": int(row.get("version") or 0),
+                "score": 0.0,
+                "vector_score": None,
+                "lexical_overlap": None,
+                "retrieval_path": "fts",
+                "title": row.get("title", ""),
+                "text": row.get("text", ""),
+                "tenant": row.get("tenant", ""),
+                "rrf": contrib,
+            }
+    return sorted(fused.values(), key=lambda it: it["rrf"], reverse=True)
+
+
 def search(
     query: str,
     top_k: int | None = None,
@@ -59,9 +118,12 @@ def search(
     if not query_vector:
         raise RuntimeError("query embedding failed")
     vector.ensure_collection(settings, len(query_vector))
-    raw = vector.search(settings, query_vector, top_k, requester)
+    # 召回走宽：向量路取 recall_vector_k（至少覆盖 top_k），FTS 路取 recall_fts_k
+    recall_k = max(settings.recall_vector_k, top_k)
+    raw = vector.search(settings, query_vector, recall_k, requester)
+    fts_rows = fts.search(settings, query, requester, settings.recall_fts_k)
 
-    results = []
+    vector_items: list[dict] = []
     for hit in raw:
         payload = hit.payload or {}
         score = float(hit.score)
@@ -70,7 +132,7 @@ def search(
         overlap = _lexical_overlap(query, payload.get("text", ""))
         if overlap < settings.lexical_min and score < 0.62:
             continue
-        results.append({
+        vector_items.append({
             "chunk_id": payload.get("chunk_id", ""),
             "doc_id": payload.get("doc_id", ""),
             "doc_version": payload.get("doc_version", 0),
@@ -81,11 +143,39 @@ def search(
             "text": payload.get("text", ""),
             "tenant": payload.get("tenant", ""),
         })
+
+    fused = fuse_rrf(vector_items, fts_rows, settings.rrf_k)
+    candidates = fused[:max(top_k, _RERANK_CANDIDATES)]
+
+    # 精排：重排模型可用且候选 > 1 才跑；失败只记 warn，保 RRF 顺序
+    rk = _get_reranker()
+    if rk is not None and len(candidates) > 1:
+        try:
+            scores = rk.score(query, [c["text"] for c in candidates])
+            for c, s in zip(candidates, scores):
+                c["rerank_score"] = round(float(s), 6)
+                c["retrieval_path"] += "+rerank"
+            candidates.sort(key=lambda c: c["rerank_score"], reverse=True)
+        except Exception as exc:  # noqa: BLE001 - rerank 是增益项，不是硬依赖
+            log.warning("rerank failed (%s) — keeping RRF order", exc)
+
+    results = candidates[:top_k]
+    for item in results:
+        # score 对外口径：有向量分用向量分；FTS-only 用重排分（无重排时退 RRF 分）
+        if item.get("vector_score") is not None:
+            item["score"] = item["vector_score"]
+        elif "rerank_score" in item:
+            item["score"] = item["rerank_score"]
+        else:
+            item["score"] = round(item.get("rrf", 0.0), 6)
+
     with db.session_scope() as s:
         index_version = db.get_index_version(s)
     took_ms = int((time.perf_counter() - started) * 1000)
-    log.info("search trace=%s tenant=%s top_k=%d hits=%d took=%dms",
-             trace_id, requester, top_k, len(results), took_ms)
+    dual = sum(1 for it in results if it["retrieval_path"].startswith("hybrid"))
+    log.info("search trace=%s tenant=%s top_k=%d vector=%d fts=%d dual=%d rerank=%s hits=%d took=%dms",
+             trace_id, requester, top_k, len(vector_items), len(fts_rows), dual,
+             "on" if rk else "off", len(results), took_ms)
     return {
         "query": query,
         "results": results,
@@ -149,4 +239,5 @@ def status() -> dict:
             "pending_tasks": db.pending_task_count(s),
             "vector_points": vector.count(settings),
             "embedder": embedder().name,
+            "reranker": (_get_reranker().name if _get_reranker() else None),
         }

@@ -1,0 +1,209 @@
+"""Hybrid retrieval + rerank unit tests (sqlite-backed, no real models needed)."""
+from __future__ import annotations
+
+import sys
+import unittest
+from contextlib import contextmanager
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy.orm import sessionmaker  # noqa: E402
+
+from rag.common import models  # noqa: E402
+from rag.common.config import Settings  # noqa: E402
+from rag.common.rerank import build_reranker  # noqa: E402
+from rag.retrieval import fts, service  # noqa: E402
+
+
+def _vec_hit(chunk_id: str, score: float, text: str) -> SimpleNamespace:
+    return SimpleNamespace(payload={
+        "chunk_id": chunk_id, "doc_id": "doc-001", "doc_version": 1,
+        "title": "文档", "text": text, "tenant": "public",
+    }, score=score)
+
+
+def _fts_row(chunk_id: str, text: str = "片段") -> dict:
+    return {"chunk_id": chunk_id, "doc_id": "doc-001", "version": 1,
+            "title": "文档", "tenant": "public", "text": text}
+
+
+class FuseRrfTest(unittest.TestCase):
+    def test_dual_hit_floats_to_top(self):
+        vector_items = [{"chunk_id": "a", "score": 0.9}, {"chunk_id": "b", "score": 0.8}]
+        fused = service.fuse_rrf(vector_items, [_fts_row("b"), _fts_row("c")], rrf_k=60)
+        self.assertEqual([it["chunk_id"] for it in fused], ["b", "a", "c"])
+        paths = {it["chunk_id"]: it["retrieval_path"] for it in fused}
+        self.assertEqual(paths["a"], "vector")
+        self.assertEqual(paths["b"], "hybrid-rrf")
+        self.assertEqual(paths["c"], "fts")
+        # 双命中 b = 向量第2名 1/62 + FTS 第1名 1/61，压过向量第一名 a = 1/61
+        self.assertAlmostEqual(fused[0]["rrf"], 1 / 61 + 1 / 62, places=6)
+        self.assertAlmostEqual(fused[1]["rrf"], 1 / 61, places=6)
+        self.assertAlmostEqual(fused[2]["rrf"], 1 / 62, places=6)
+
+    def test_vector_rank_beats_fts_rank_on_tie(self):
+        fused = service.fuse_rrf([{"chunk_id": "a", "score": 0.9}], [_fts_row("x")])
+        self.assertEqual([it["chunk_id"] for it in fused], ["a", "x"])
+
+    def test_fts_only_item_carries_row_fields(self):
+        fused = service.fuse_rrf([], [_fts_row("c3", "正文内容")])
+        self.assertEqual(fused[0]["text"], "正文内容")
+        self.assertEqual(fused[0]["doc_version"], 1)
+        self.assertIsNone(fused[0]["vector_score"])
+
+
+class CleanBooleanQueryTest(unittest.TestCase):
+    def test_strips_operators(self):
+        self.assertEqual(fts.clean_boolean_query('c++ OR "大模型" -排除'), "c 大模型 排除")
+        self.assertEqual(fts.clean_boolean_query("   "), "")
+        self.assertEqual(fts.clean_boolean_query("+-*"), "")
+
+    def test_plain_query_untouched(self):
+        self.assertEqual(fts.clean_boolean_query("许愿墙 字数限制"), "许愿墙 字数限制")
+
+
+class HybridSearchTest(unittest.TestCase):
+    """端到端（除模型外）：mock 向量路 + FTS 路 + 重排，锁 fusion/rerank/gate 语义。"""
+
+    def setUp(self) -> None:
+        self.engine = create_engine(
+            "sqlite:///:memory:", future=True, connect_args={"check_same_thread": False}
+        )
+        models.Base.metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine, expire_on_commit=False, future=True)
+
+        @contextmanager
+        def scope():
+            s = self.Session()
+            try:
+                yield s
+                s.commit()
+            except Exception:
+                s.rollback()
+                raise
+            finally:
+                s.close()
+
+        self.settings = Settings(
+            db_url="sqlite://", min_score=0.1, lexical_min=0.0, default_top_k=10,
+            recall_vector_k=5, recall_fts_k=3, rrf_k=60, rerank_provider="none",
+        )
+        embedder_stub = SimpleNamespace(embed_query=lambda text: [0.1, 0.2, 0.3])
+        vector_hits = [_vec_hit("a", 0.9, "许愿内容"), _vec_hit("b", 0.8, "另一段"),
+                       _vec_hit("weak", 0.05, "太弱")]  # score < min_score → gate 掉
+        fts_rows = [_fts_row("b", "另一段"), _fts_row("c", "词面命中的片段")]
+
+        p_settings = mock.patch.object(service, "settings", self.settings)
+        p_embedder = mock.patch.object(service, "embedder", lambda: embedder_stub)
+        p_ensure = mock.patch.object(service.vector, "ensure_collection", lambda *a: None)
+        p_vsearch = mock.patch.object(
+            service.vector, "search",
+            lambda settings, vec, top_k, tenant: vector_hits if top_k >= 3 else vector_hits[:top_k])
+        p_fts = mock.patch.object(fts, "search", lambda settings, q, tenant, limit: fts_rows[:limit])
+        p_scope = mock.patch("rag.common.db.session_scope", scope)
+        for p in (p_settings, p_embedder, p_ensure, p_vsearch, p_fts, p_scope):
+            p.start()
+        self._patches = (p_settings, p_embedder, p_ensure, p_vsearch, p_fts, p_scope)
+
+    def tearDown(self) -> None:
+        for p in self._patches:
+            p.stop()
+        service._RERANKER = None
+        service._RERANKER_READY = False
+        self.engine.dispose()
+
+    def test_hybrid_order_and_paths_without_rerank(self):
+        data = service.search("许愿")
+        self.assertEqual([it["chunk_id"] for it in data["results"]], ["b", "a", "c"])
+        self.assertEqual(data["results"][0]["retrieval_path"], "hybrid-rrf")
+        # gate 生效：weak（score 0.05 < min_score 0.1）不进任何一路
+        self.assertNotIn("weak", [it["chunk_id"] for it in data["results"]])
+        # FTS-only 的对外 score 退化为 RRF 分
+        self.assertEqual(data["results"][2]["score"], round(1 / 62, 6))
+
+    def test_rerank_reorders_and_annotates(self):
+        class FakeReranker:
+            name = "fake"
+            # 按内容给分（与位置无关）：把 RRF 的第三名 c 顶到第一
+            WANT = {"词面命中的片段": 0.99, "另一段": 0.5, "许愿内容": 0.1}
+
+            @classmethod
+            def score(cls, query, texts):
+                return [cls.WANT.get(t, 0.0) for t in texts]
+
+        with mock.patch.object(service, "_RERANKER", FakeReranker()), \
+             mock.patch.object(service, "_RERANKER_READY", True):
+            data = service.search("许愿")
+        self.assertEqual([it["chunk_id"] for it in data["results"]], ["c", "b", "a"])
+        for it in data["results"]:
+            self.assertIn("rerank_score", it)
+            self.assertTrue(it["retrieval_path"].endswith("+rerank"))
+
+    def test_rerank_failure_keeps_rrf_order(self):
+        class BoomReranker:
+            name = "boom"
+
+            @staticmethod
+            def score(query, texts):
+                raise RuntimeError("model exploded")
+
+        with mock.patch.object(service, "_RERANKER", BoomReranker()), \
+             mock.patch.object(service, "_RERANKER_READY", True):
+            data = service.search("许愿")
+        self.assertEqual([it["chunk_id"] for it in data["results"]], ["b", "a", "c"])
+        self.assertNotIn("rerank_score", data["results"][0])
+
+    def test_recall_is_wider_than_top_k(self):
+        seen: list[int] = []
+
+        def spy_search(settings, vec, top_k, tenant):
+            seen.append(top_k)
+            return [_vec_hit("a", 0.9, "许愿内容")]
+
+        with mock.patch.object(service.vector, "search", spy_search):
+            service.search("许愿", top_k=2)
+        # recall 至少 recall_vector_k(5)，不是 top_k(2)——候选集加大的意义所在
+        self.assertEqual(seen, [5])
+
+
+class FtsSqliteDegradeTest(unittest.TestCase):
+    """sqlite 没有 MATCH...AGAINST → 捕获后按空结果处理，混合检索退化回向量单路。"""
+
+    def test_degrades_to_empty_on_sqlite(self):
+        engine = create_engine("sqlite:///:memory:", future=True)
+        models.Base.metadata.create_all(engine)
+        Session = sessionmaker(bind=engine, expire_on_commit=False, future=True)
+
+        @contextmanager
+        def scope():
+            s = Session()
+            try:
+                yield s
+                s.commit()
+            finally:
+                s.close()
+
+        with mock.patch("rag.common.db.session_scope", scope):
+            rows = fts.search(Settings(db_url="sqlite://"), "许愿墙", "public", 5)
+        self.assertEqual(rows, [])
+        engine.dispose()
+
+
+class BuildRerankerTest(unittest.TestCase):
+    def test_none_provider_returns_none(self):
+        self.assertIsNone(build_reranker(Settings(rerank_provider="none")))
+
+    def test_local_provider_missing_model_degrades(self):
+        # 模型目录不存在 → 降级 None + error 日志，绝不 raise
+        self.assertIsNone(build_reranker(Settings(
+            rerank_provider="local", rerank_model_path="data/models/__no_such_model__")))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -229,6 +229,33 @@ public class BlogCommentService {
         return 0;
     }
 
+    /**
+     * 内容墓碑化（管理端"抹除内容"）：昵称与时间保留，正文换成抽象搞怪文案表达已删除。
+     * 管理员回复一并抹除，避免留下一句悬空回复。返回是否存在过。
+     */
+    private static final String[] TOMBSTONE_TEXTS = {
+            "这条留言被幽幽吃掉了，只剩下一地二进制面包屑。",
+            "内容已随熵增湮灭，昵称侥幸存活。",
+            "信号在传输途中蒸发，此处只剩一个 null。",
+            "该留言已 selfDestruct()，幽幽表示什么都不知道。",
+            "此处原有文字，后被猫踩了键盘覆盖。",
+            "留言已折叠进黑洞，事件视界外看不到内容。",
+            "内容已被赛博清洁工扫走，只留下昵称作为纪念碑。",
+            "这条消息进入待编译状态，编译日志：内容丢失。"
+    };
+    public static final String TOMBSTONE_PREFIX = "[信号已抹除] ";
+
+    public boolean tombstone(long id) {
+        String text = TOMBSTONE_PREFIX
+                + TOMBSTONE_TEXTS[(int) (Math.random() * TOMBSTONE_TEXTS.length)];
+        int updated = mapper.update(null, new LambdaUpdateWrapper<BlogComment>()
+                .eq(BlogComment::getId, id)
+                .set(BlogComment::getContent, text)
+                .set(BlogComment::getReplyContent, "")
+                .set(BlogComment::getReplyAt, null));
+        return updated > 0;
+    }
+
     /** 点赞 +1（原子自增）；返回更新后的点赞数，留言不存在返回 -1 */
     public long like(long id) {
         int updated = mapper.update(null, new LambdaUpdateWrapper<BlogComment>()

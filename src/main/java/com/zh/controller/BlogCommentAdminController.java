@@ -86,6 +86,16 @@ public class BlogCommentAdminController {
         return result;
     }
 
+    /** 抹除内容（昵称保留，正文换成抽象已删除文案）：POST /api/admin/blog/comments/tombstone?id= */
+    @PostMapping("/tombstone")
+    public Map<String, Object> tombstone(@RequestParam(name = "id") long id) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        boolean existed = commentService.tombstone(id);
+        result.put("success", true);
+        result.put("msg", existed ? "内容已抹除，昵称保留" : "留言不存在（可能已删）");
+        return result;
+    }
+
     /** 删除（物理删除）：POST /api/admin/blog/comments/delete?id= */
     @PostMapping("/delete")
     public Map<String, Object> delete(@RequestParam(name = "id") long id) {

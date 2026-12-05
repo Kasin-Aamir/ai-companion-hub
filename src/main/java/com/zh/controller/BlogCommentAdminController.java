@@ -61,6 +61,31 @@ public class BlogCommentAdminController {
         return result;
     }
 
+    /** 管理员回复（每条留言仅一次）：POST /api/admin/blog/comments/reply?id=&content= */
+    @PostMapping("/reply")
+    public Map<String, Object> reply(@RequestParam(name = "id") long id,
+                                     @RequestParam(name = "content") String content) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        int r = commentService.reply(id, content);
+        if (r == 0) {
+            result.put("success", true);
+            result.put("msg", "已回复 ▸ 一次性来回，不能改");
+            return result;
+        }
+        String msg;
+        switch (r) {
+            case -1:  msg = "留言不存在"; break;
+            case -2:  msg = "回复内容不能为空且不超过 300 字"; break;
+            case -3:  msg = "这条已经回复过了，一个来回到此为止"; break;
+            case -4:  msg = "回复里不用贴链接哦"; break;
+            case -5:  msg = "回复含不合适的内容，换个说法试试"; break;
+            default:  msg = "回复失败";
+        }
+        result.put("success", false);
+        result.put("msg", msg);
+        return result;
+    }
+
     /** 删除（物理删除）：POST /api/admin/blog/comments/delete?id= */
     @PostMapping("/delete")
     public Map<String, Object> delete(@RequestParam(name = "id") long id) {

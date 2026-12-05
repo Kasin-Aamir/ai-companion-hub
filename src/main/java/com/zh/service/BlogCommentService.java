@@ -201,6 +201,34 @@ public class BlogCommentService {
         return c;
     }
 
+    /**
+     * 管理员回复（每条留言仅一次，一次性来回）。
+     * 返回 0=成功，-1=留言不存在，-2=内容非法，-3=已回复，-4=含外链，-5=敏感词。
+     * reply_content='' 且 reply_at IS NULL 双条件作并发守卫，两次同时提交只有一次生效。
+     */
+    public int reply(long id, String content) {
+        String text = sanitizeContent(content);
+        if (text == null) {
+            return -2;
+        }
+        if (containsLink(text)) {
+            return -4;
+        }
+        if (SensitiveWordFilter.check(text) != null) {
+            return -5;
+        }
+        int updated = mapper.update(null, new LambdaUpdateWrapper<BlogComment>()
+                .eq(BlogComment::getId, id)
+                .eq(BlogComment::getReplyContent, "")
+                .isNull(BlogComment::getReplyAt)
+                .set(BlogComment::getReplyContent, text)
+                .set(BlogComment::getReplyAt, LocalDateTime.now()));
+        if (updated == 0) {
+            return mapper.selectById(id) == null ? -1 : -3;
+        }
+        return 0;
+    }
+
     /** 点赞 +1（原子自增）；返回更新后的点赞数，留言不存在返回 -1 */
     public long like(long id) {
         int updated = mapper.update(null, new LambdaUpdateWrapper<BlogComment>()
@@ -269,6 +297,8 @@ public class BlogCommentService {
         m.put("id", c.getId());
         m.put("nickname", c.getNickname());
         m.put("content", c.getContent());
+        m.put("replyContent", c.getReplyContent() == null ? "" : c.getReplyContent());
+        m.put("replyAt", c.getReplyAt() == null ? "" : c.getReplyAt().toLocalDate().toString());
         m.put("likeCount", c.getLikeCount());
         m.put("createdAt", c.getCreatedAt() == null ? ""
                 : c.getCreatedAt().toLocalDate().toString());

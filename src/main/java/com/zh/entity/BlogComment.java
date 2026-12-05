@@ -21,6 +21,10 @@ public class BlogComment implements Serializable {
     private String target;
     private String nickname;
     private String content;
+    /** 管理员回复内容（空串=未回复）；每条留言仅一次，一次性来回 */
+    private String replyContent;
+    /** 管理员回复时间（非空即不可再回复） */
+    private LocalDateTime replyAt;
     private Integer likeCount;
     /** 留言者 IP（仅限频/排查用，API 不下发前端） */
     private String ip;

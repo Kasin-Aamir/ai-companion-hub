@@ -25,6 +25,7 @@ def _tokens(text: str) -> set[str]:
 class HttpTarget:
     def __init__(self, cfg: dict) -> None:
         self.cfg = cfg
+        self.recall_mode = cfg.get("recall_mode", "both")
         headers = {}
         if cfg.get("token"):
             headers["X-RAG-Token"] = cfg["token"]
@@ -39,6 +40,9 @@ class HttpTarget:
         user_id = self._user(tenant)
         if user_id:
             body["user_id"] = user_id
+        mode = getattr(self, "recall_mode", "both")
+        if mode and mode != "both":
+            body["recall_mode"] = mode
         return body
 
     def search(self, question: str, top_k: int, tenant: str) -> dict:

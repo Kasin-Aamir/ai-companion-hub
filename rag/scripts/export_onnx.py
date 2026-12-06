@@ -8,8 +8,8 @@ Produces a directory layout the OnnxBgeEmbedder can load without torch:
 
 Usage (run once on a dev machine that has torch installed):
     python rag/scripts/export_onnx.py \
-        --model data/models/bge-small-zh-v1.5 \
-        --out data/models/bge-small-zh-v1.5-onnx
+        --model <LOCAL_PATH>/models/bge-small-zh-v1.5 \
+        --out <LOCAL_PATH>/models/bge-small-zh-v1.5-onnx
     python rag/scripts/export_onnx.py --model ... --out ... --batch 8
 """
 from __future__ import annotations
@@ -100,8 +100,8 @@ def export(src: Path, out: Path, opset: int, batch: int, no_quantize: bool) -> N
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="data/models/bge-small-zh-v1.5")
-    ap.add_argument("--out", default="data/models/bge-small-zh-v1.5-onnx")
+    ap.add_argument("--model", default="<LOCAL_PATH>/models/bge-small-zh-v1.5")
+    ap.add_argument("--out", default="<LOCAL_PATH>/models/bge-small-zh-v1.5-onnx")
     ap.add_argument("--opset", type=int, default=17)
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--no-quantize", action="store_true")

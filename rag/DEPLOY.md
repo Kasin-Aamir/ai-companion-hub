@@ -122,7 +122,7 @@ python rag\scripts\ingest_dir.py --dir data\rag\corpus --tenant public `
 ```
 # rag/.env.b
 RAG_RERANK_PROVIDER=local
-RAG_RERANK_MODEL_PATH=<LOCAL_DIR>\Word\QQbot\data\models\bge-reranker-base-onnx
+RAG_RERANK_MODEL_PATH=LOCAL_DIR\models\bge-reranker-base-onnx
 RAG_RERANK_MAX_LENGTH=192     # 256 会把 p95 顶到 3s+，超过 bot 的 2500ms 超时
 RAG_RERANK_THREADS=8
 RAG_RERANK_CANDIDATES=12      # 20 候选实测 1.5~3.3s 会熔断

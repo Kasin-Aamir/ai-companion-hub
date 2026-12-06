@@ -2,8 +2,8 @@
 
 Not a unit test — run manually on a machine that has torch + onnxruntime:
 
-    python rag/scripts/compare_onnx.py --torch data/models/bge-small-zh-v1.5 \
-        --onnx data/models/bge-small-zh-v1.5-onnx
+    python rag/scripts/compare_onnx.py --torch <LOCAL_PATH>/models/bge-small-zh-v1.5 \
+        --onnx <LOCAL_PATH>/models/bge-small-zh-v1.5-onnx
 
 Exit code 1 when similarity drops below tolerance (INT8 default 0.985 cosine).
 """
@@ -46,8 +46,8 @@ def cos(a, b) -> float:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--torch", default="data/models/bge-small-zh-v1.5")
-    ap.add_argument("--onnx", default="data/models/bge-small-zh-v1.5-onnx")
+    ap.add_argument("--torch", default="<LOCAL_PATH>/models/bge-small-zh-v1.5")
+    ap.add_argument("--onnx", default="<LOCAL_PATH>/models/bge-small-zh-v1.5-onnx")
     ap.add_argument("--min-cos", type=float, default=0.97)
     ap.add_argument("--max-rank-flips", type=int, default=2)
     args = ap.parse_args()

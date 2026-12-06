@@ -8,8 +8,8 @@ Produces a directory layout OnnxReranker can load without torch:
 
 Usage (run once on a dev machine that has torch installed):
     python rag/scripts/export_reranker.py \
-        --model data/models/bge-reranker-base \
-        --out data/models/bge-reranker-base-onnx
+        --model <LOCAL_PATH>/models/bge-reranker-base \
+        --out <LOCAL_PATH>/models/bge-reranker-base-onnx
 """
 from __future__ import annotations
 
@@ -101,8 +101,8 @@ def export(src: Path, out: Path, opset: int, no_quantize: bool) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="data/models/bge-reranker-base")
-    ap.add_argument("--out", default="data/models/bge-reranker-base-onnx")
+    ap.add_argument("--model", default="<LOCAL_PATH>/models/bge-reranker-base")
+    ap.add_argument("--out", default="<LOCAL_PATH>/models/bge-reranker-base-onnx")
     ap.add_argument("--opset", type=int, default=17)
     ap.add_argument("--no-quantize", action="store_true")
     args = ap.parse_args()

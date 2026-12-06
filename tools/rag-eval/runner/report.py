@@ -54,6 +54,18 @@ def write_report(out_dir: Path, result: dict, baseline: dict | None) -> None:
         lines.append(
             f"| {cat} | {item['count']} | {_fmt(item['recall@5'])} | {_fmt(item['mrr'])} | {_fmt(item['empty_rate'])} |"
         )
+    paths = result.get("paths", {})
+    if paths:
+        counts = paths.get("counts", {})
+        lines += [
+            "",
+            "## 召回路径",
+            "",
+            f"- 消融模式：`{paths.get('recall_mode', 'both')}`",
+            f"- 命中路径分布：vector {counts.get('vector', 0)} / fts {counts.get('fts', 0)} / hybrid {counts.get('hybrid', 0)} / other {counts.get('other', 0)}",
+            f"- 双路命中问题数：{paths.get('dual_hit_queries', 0)}",
+        ]
+
     l2 = result.get("l2", {})
     lines += [
         "",

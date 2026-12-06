@@ -13,6 +13,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.getenv("RAG_DATA_DIR", str(REPO_ROOT / "data" / "rag")))
 
+MODELS_DIR = Path(os.getenv("RAG_MODELS_DIR", "<LOCAL_PATH>/models"))
+
 
 def _read_zhipu_key() -> str:
     key = os.getenv("RAG_ZHIPU_KEY", "").strip()
@@ -64,6 +66,13 @@ class Settings:
     rerank_api_style: str = "siliconflow"
     rerank_api_timeout: int = 20
 
+    rerank_candidates: int = 12
+
+    rerank_timeout_ms: int = 1200
+
+    classifier_enabled: bool = True
+    classifier_chat_threshold: float = 0.55
+
     @property
     def embed_provider_effective(self) -> str:
         from pathlib import Path as _Path
@@ -88,11 +97,11 @@ def load_settings() -> Settings:
         embed_provider=os.getenv("RAG_EMBED_PROVIDER", "auto").strip().lower(),
         embed_model=os.getenv("RAG_EMBED_MODEL", "embedding-3"),
         embed_model_path=os.getenv(
-            "RAG_EMBED_MODEL_PATH", str(REPO_ROOT / "data" / "models" / "bge-small-zh-v1.5")
+            "RAG_EMBED_MODEL_PATH", str(MODELS_DIR / "bge-small-zh-v1.5")
         ),
         embed_device=os.getenv("RAG_EMBED_DEVICE", "cpu"),
         embed_onnx_path=os.getenv(
-            "RAG_EMBED_ONNX_PATH", str(REPO_ROOT / "data" / "models" / "bge-small-zh-v1.5-onnx")
+            "RAG_EMBED_ONNX_PATH", str(MODELS_DIR / "bge-small-zh-v1.5-onnx")
         ),
         embed_max_length=int(os.getenv("RAG_EMBED_MAX_LENGTH", "512")),
         embed_threads=int(os.getenv("RAG_EMBED_THREADS", "0")),
@@ -110,7 +119,7 @@ def load_settings() -> Settings:
         rrf_k=int(os.getenv("RAG_RRF_K", "60")),
         rerank_provider=os.getenv("RAG_RERANK_PROVIDER", "none").strip().lower(),
         rerank_model_path=os.getenv(
-            "RAG_RERANK_MODEL_PATH", str(REPO_ROOT / "data" / "models" / "bge-reranker-base-onnx")
+            "RAG_RERANK_MODEL_PATH", str(MODELS_DIR / "bge-reranker-base-onnx")
         ),
         rerank_max_length=int(os.getenv("RAG_RERANK_MAX_LENGTH", "256")),
         rerank_threads=int(os.getenv("RAG_RERANK_THREADS", "0")),
@@ -119,6 +128,10 @@ def load_settings() -> Settings:
         rerank_api_key=os.getenv("RAG_RERANK_API_KEY", "").strip(),
         rerank_api_style=os.getenv("RAG_RERANK_API_STYLE", "siliconflow").strip().lower(),
         rerank_api_timeout=int(os.getenv("RAG_RERANK_API_TIMEOUT", "20")),
+        rerank_candidates=int(os.getenv("RAG_RERANK_CANDIDATES", "12")),
+        rerank_timeout_ms=int(os.getenv("RAG_RERANK_TIMEOUT_MS", "1200")),
+        classifier_enabled=os.getenv("RAG_CLASSIFIER_ENABLED", "1").strip() not in ("0", "false", "no"),
+        classifier_chat_threshold=float(os.getenv("RAG_CLASSIFIER_CHAT_THRESHOLD", "0.55")),
     )
 
 settings = load_settings()

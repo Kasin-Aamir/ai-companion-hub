@@ -55,11 +55,11 @@ window.ensureAdminKey = function () {
 /* ===== 字段描述符小工厂 ===== */
 function F(k, l, ph, h) { return { k, l, ph, h }; }                          // 文本
 function P(k, l, ph, h) { return { k, l, ph, h, t: 'password' }; }           // 密码
-function S(k, l, o, h) { return { k, l, o, t: 'select' }; }                  // 下拉
-function SW(k, l, h) { return { k, l, t: 'switch', h }; }                    // 开关（true/false 字符串）
+function S(k, l, o, h, d) { return { k, l, o, t: 'select', h, d }; }                  // 下拉
+function SW(k, l, d, h) { return { k, l, t: 'switch', d, h }; }                    // 开关（true/false 字符串）
 function TA(k, l, ph, h) { return { k, l, ph, h, t: 'textarea' }; }          // 多行
-function SL(k, l, min, max, h, step) { return { k, l, min, max, h, step: step || 1, t: 'slider' }; }   // 滑块
-function ST(k, l, min, max, h, step) { return { k, l, min, max, h, step: step || 1, t: 'stepper' }; }  // 步进器
+function SL(k, l, min, max, h, step, d) { return { k, l, min, max, h, step: step || 1, t: 'slider', d }; }   // 滑块
+function ST(k, l, min, max, h, step, d) { return { k, l, min, max, h, step: step || 1, t: 'stepper', d }; }  // 步进器
 function R() { return { row: Array.prototype.slice.call(arguments) }; }      // 行组（渲染时拍平为相邻网格单元）
 
 /* 收集键名清单（app.js 用它初始化 cfg 并全量提交） */
@@ -91,13 +91,26 @@ window.YYUi = {
         props: { f: { type: Object, required: true } },
         computed: {
             cfg() { return YYState.cfg; },
-            /* 滑块/步进器：配置里存的是字符串，这里做 Number<->String 桥接 */
+            /* 滑块/步进器：配置里存的是字符串，这里做 Number<->String 桥接；
+             * 空串（配置文件里没这个键）显示描述符声明的默认值 d，而不是 min——
+             * hint 里写的"默认 N"必须和显示值一致，否则用户看到的不是默认值 */
             numVal: {
                 get() {
                     const v = parseFloat(this.cfg[this.f.k]);
-                    return isNaN(v) ? (this.f.min || 0) : v;
+                    if (!isNaN(v)) return v;
+                    return this.f.d !== undefined ? this.f.d : (this.f.min || 0);
                 },
                 set(v) { this.cfg[this.f.k] = String(v); }
+            },
+            /* 下拉：空串时预填默认项 d（default/both…），避免显示空白 */
+            selVal: {
+                get() { return this.cfg[this.f.k] || this.f.d || ''; },
+                set(v) { this.cfg[this.f.k] = v; }
+            },
+            /* 开关：空串时按默认 d（缺省 false）显示 */
+            swVal: {
+                get() { return this.cfg[this.f.k] === '' ? (this.f.d || 'false') : this.cfg[this.f.k]; },
+                set(v) { this.cfg[this.f.k] = v; }
             }
         },
         template: `
@@ -107,10 +120,10 @@ window.YYUi = {
             <div v-if="f.h" class="set-hint">{{ f.h }}</div>
           </div>
           <div class="set-ctrl">
-            <el-switch v-if="f.t === 'switch'" v-model="cfg[f.k]" active-value="true" inactive-value="false"/>
+            <el-switch v-if="f.t === 'switch'" v-model="swVal" active-value="true" inactive-value="false"/>
             <el-slider v-else-if="f.t === 'slider'" v-model="numVal" :min="f.min" :max="f.max" :step="f.step"/>
             <el-input-number v-else-if="f.t === 'stepper'" v-model="numVal" :min="f.min" :max="f.max" :step="f.step" controls-position="right"/>
-            <el-select v-else-if="f.t === 'select'" v-model="cfg[f.k]">
+            <el-select v-else-if="f.t === 'select'" v-model="selVal">
               <el-option v-for="o in f.o" :key="o.v" :value="o.v" :label="o.l"/>
             </el-select>
             <el-input v-else-if="f.t === 'textarea'" type="textarea" :rows="3" v-model="cfg[f.k]" :placeholder="f.ph"/>
@@ -144,23 +157,23 @@ const ACC_BASE = collect([
     F('selfQq', '机器人 QQ 号 *', '你的机器人小号'),
     F('masterQq', '主人 QQ 号 *', '你的大号'),
     F('blockedQq', '屏蔽 QQ 号', '不响应的小号，留空不屏蔽'),
-    SW('groupChatEnabled', '群聊功能', '关闭后只响应私聊'),
+    SW('groupChatEnabled', '群聊功能', 'true', '关闭后只响应私聊'),
     F('groupTriggerKeywords', '群聊唤醒词', '逗号分隔，如：幽幽,小幽,大肥鱼；被 @ 无条件回应'),
-    ST('groupProactiveChance', '群聊随机接茬概率 (%)', 0, 100, '未命中 @/唤醒词时的开口概率，默认 20'),
+    ST('groupProactiveChance', '群聊随机接茬概率 (%)', 0, 100, '未命中 @/唤醒词时的开口概率，默认 20', 1, 20),
     SW('napcatFileProtocol', 'NapCat 共享文件系统', '本机/同容器开（发图语音走 file:// 省内存）；bot 与 NapCat 异容器且未共享目录必须关'),
     F('selfieRequestKeywords', '自拍触发关键词', '逗号分隔，默认：自拍,照片,看看你,你的样子...'),
     S('persona', '当前人设', [
         { v: 'tsundere', l: '傲娇女仆（系统预设）' },
         { v: 'cold', l: '高冷管家（系统预设）' },
         { v: 'custom', l: '自定义人设（需在服务器编写 custom.md）' }
-    ])
+    ], 'PromptAssembler 兜底读 tsundere', 'tsundere')
 ]);
 const ACC_PACE = collect([
-    SL('quietStart', '免打扰开始（时）', 0, 23, '该时段不主动搭话，默认 23'),
-    SL('quietEnd', '免打扰结束（时）', 0, 23, '默认 8'),
-    ST('proactiveDailyLimit', '每日主动消息上限（条）', 0, 99, '默认 6'),
-    ST('activeChatTtlSeconds', '活跃锁时长（秒）', 0, 3600, '用户发言后此时间内不插嘴，默认 300', 30),
-    ST('randomDelayMaxMinutes', '主动延迟上限（分钟）', 0, 120, '默认 20，0 表示立即发送')
+    SL('quietStart', '免打扰开始（时）', 0, 23, '该时段不主动搭话，默认 23', 1, 23),
+    SL('quietEnd', '免打扰结束（时）', 0, 23, '默认 8', 1, 8),
+    ST('proactiveDailyLimit', '每日主动消息上限（条）', 0, 99, '默认 6', 1, 6),
+    ST('activeChatTtlSeconds', '活跃锁时长（秒）', 0, 3600, '用户发言后此时间内不插嘴，默认 300', 30, 300),
+    ST('randomDelayMaxMinutes', '主动延迟上限（分钟）', 0, 120, '默认 20，0 表示立即发送', 1, 20)
 ]);
 const ACC_AFF = collect([
     R(
@@ -179,11 +192,11 @@ const ACC_AFF = collect([
     F('affectionLevelJumpLimit', '每日越级锁（等级线数）', '默认 1，一天最多升降 1 级')
 ]);
 const ACC_MEMW = collect([
-    ST('memoryWeightInit', '记忆初始权重', 0, 100, '默认 50'),
-    ST('memoryBoost', '召回强化步长', 0, 100, '默认 10'),
-    ST('memoryWeightMax', '权重上限', 0, 100, '默认 100'),
-    ST('memoryDecay', '记忆衰减步长', 0, 100, '默认 5，每日 4 点执行'),
-    ST('memoryDecayDays', '衰减阈值天数', 1, 90, '默认 7 天未访问')
+    ST('memoryWeightInit', '记忆初始权重', 0, 100, '默认 50', 1, 50),
+    ST('memoryBoost', '召回强化步长', 0, 100, '默认 10', 1, 10),
+    ST('memoryWeightMax', '权重上限', 0, 100, '默认 100', 1, 100),
+    ST('memoryDecay', '记忆衰减步长', 0, 100, '默认 5，每日 4 点执行', 1, 5),
+    ST('memoryDecayDays', '衰减阈值天数', 1, 90, '默认 7 天未访问', 1, 7)
 ]);
 
 window.YYPages.account = {
@@ -423,52 +436,52 @@ window.YYPages.voice = {
 };
 
 window.YYPages.pet = simplePage([
-    SW('petEnabled', '桌宠推送开关', '关闭时桌宠无法连接 /ws/pet，聊天功能不受影响'),
-    SW('petScreenWatchEnabled', '桌宠自动偷看屏幕', '默认关；开启后每 N 分钟截图给视觉模型吐槽，截图会上传云端'),
-    ST('petScreenWatchIntervalMinutes', '自动偷看间隔(分钟)', 1, 120, '默认 10'),
-    ST('petScreenMinIntervalSeconds', '最小吐槽间隔(秒)', 10, 1200, '默认 120，手动可越过', 10),
-    ST('petScreenDailyLimit', '每日偷看上限(次)', 0, 200, '默认 30')
+    SW('petEnabled', '桌宠推送开关', 'true', '关闭时桌宠无法连接 /ws/pet，聊天功能不受影响'),
+    SW('petScreenWatchEnabled', '桌宠自动偷看屏幕', 'false', '默认关；开启后每 N 分钟截图给视觉模型吐槽，截图会上传云端'),
+    ST('petScreenWatchIntervalMinutes', '自动偷看间隔(分钟)', 1, 120, '默认 10', 1, 10),
+    ST('petScreenMinIntervalSeconds', '最小吐槽间隔(秒)', 10, 1200, '默认 120，手动可越过', 10, 120),
+    ST('petScreenDailyLimit', '每日偷看上限(次)', 0, 200, '默认 30', 1, 30)
 ]);
 
 window.YYPages.zone = simplePage([
-    SW('qzoneEnabled', '说说/朋友圈总开关', '关闭时定时任务、聊天自决、主人指令全部短路'),
-    ST('qzoneDailyLimit', '自决发表日上限(条)', 0, 50, '默认 1；定时任务 + 聊天中自决共用，主人指令不受限'),
+    SW('qzoneEnabled', '说说/朋友圈总开关', 'true', '关闭时定时任务、聊天自决、主人指令全部短路'),
+    ST('qzoneDailyLimit', '自决发表日上限(条)', 0, 50, '默认 1；定时任务 + 聊天中自决共用，主人指令不受限', 1, 1),
     { sep: true, title: '🌅 早晚问候（锚点附近随机，不是固定整点）' },
-    SW('greetingEnabled', '早晚问候开关', '关闭后不再发送定时问候'),
+    SW('greetingEnabled', '早晚问候开关', 'false', '关闭后不再发送定时问候'),
     F('greetingTargets', '问候目标', 'friend:100000000 或 group:12345'),
     TA('greetingSchedule', '问候锚点与兜底文案', '09:00=早安呀|23:00=晚安', '格式 HH:mm=文案；实际发送时间每天在锚点 ±60 分钟内随机，文案优先按人设现生成，这里是模型失败时的兜底'),
 ]);
 
 window.YYPages.imagegen = simplePage([
-    SW('imageGenEnabled', '实时生图总开关', '关闭时 [img:selfie] 用静态库存图、[meme] 不生效；ComfyUI 没启动时即使开着也会自动降级'),
+    SW('imageGenEnabled', '实时生图总开关', 'false', '关闭时 [img:selfie] 用静态库存图、[meme] 不生效；ComfyUI 没启动时即使开着也会自动降级'),
     F('comfyuiUrl', 'ComfyUI API 地址', 'http://127.0.0.1:8188', '默认 8188；重启后端口可能落到 9188，以实际为准'),
     F('comfyuiDir', 'ComfyUI 工作目录 (main.py 所在)', '如 <LOCAL_PATH>\\comfyUI\\ComfyUI-v3.2\\ComfyUI', '崩溃自愈拉起用，留空=不自愈'),
     SW('comfyuiAutostart', 'ComfyUI 崩溃自愈', '生图连不上时自动拉起 ComfyUI（2 分钟冷却）；服务器部署建议关'),
     F('imageWorkflowDir', '工作流模板目录', './data/workflows', '内含 selfie.json / meme.json，改模板无需改代码'),
-    ST('imageGenTimeoutMs', '生图超时(毫秒)', 10000, 600000, '低显存出图约 60s；超时自动回退库存图，默认 150000', 5000)
+    ST('imageGenTimeoutMs', '生图超时(毫秒)', 10000, 600000, '低显存出图约 60s；超时自动回退库存图，默认 150000', 5000, 150000)
 ]);
 
 window.YYPages.media = simplePage([
-    SW('mediaEnabled', '媒体通道总开关', '关闭时 /ws/media 拒绝连接、摘要转述整体短路'),
+    SW('mediaEnabled', '媒体通道总开关', 'false', '关闭时 /ws/media 拒绝连接、摘要转述整体短路'),
     F('mediaAgentToken', 'agent 鉴权 Token', '<MEDIA_AGENT_TOKEN>', '与 media-agent config.json 的 token 一致；留空=不校验仅限同机调试'),
     F('mediaMasterDouyinId', '主人抖音号 sec_uid', 'MS4wLjABAAAA...', '主动分享/@ 的目标；留空=不主动发'),
     F('mediaDmWhitelist', '私信回复白名单', '留空=只回主人号', '逗号分隔 sec_uid；安全红线，绝不回陌生人'),
-    SL('mediaFeedStartHour', '观看时段-起（时）', 0, 23, '起>止=跨零点；起=止=全天放开，默认 10'),
-    SL('mediaFeedEndHour', '观看时段-止（时）', 0, 23, '默认 23'),
-    SL('mediaWatchDailyMinutes', '每日观看分钟配额', 0, 360, '按真实观看秒数计，重启不清零；0=今日不看，默认 60', 10),
-    ST('mediaWatchDailyCount', '每日观看条数配额(条)', 0, 500, '三把闸之三：时段+时长+条数；0=今日不看，默认 30'),
-    ST('mediaShareDailyLimit', '每日分享配额(次)', 0, 50, 'bot 侧闸门，0=禁用分享，默认 5'),
-    ST('mediaShareIntervalMinutes', '分享最小间隔(分钟)', 0, 240, '默认 30', 5),
-    ST('mediaCommentDailyLimit', '每日评论配额(次)', 0, 50, 'P3 评论功能预留闸门，默认 0（禁用）'),
-    ST('mediaReadDelayMinSec', '已读拟人化延迟-最小(秒)', 0, 120, '治"秒已读"，默认 4'),
-    ST('mediaReadDelayMaxSec', '已读拟人化延迟-最大(秒)', 0, 120, '默认 12'),
+    SL('mediaFeedStartHour', '观看时段-起（时）', 0, 23, '起>止=跨零点；起=止=全天放开，默认 10', 1, 10),
+    SL('mediaFeedEndHour', '观看时段-止（时）', 0, 23, '默认 23', 1, 23),
+    SL('mediaWatchDailyMinutes', '每日观看分钟配额', 0, 360, '按真实观看秒数计，重启不清零；0=今日不看，默认 60', 10, 60),
+    ST('mediaWatchDailyCount', '每日观看条数配额(条)', 0, 500, '三把闸之三：时段+时长+条数；0=今日不看，默认 30', 1, 30),
+    ST('mediaShareDailyLimit', '每日分享配额(次)', 0, 50, 'bot 侧闸门，0=禁用分享，默认 5', 1, 5),
+    ST('mediaShareIntervalMinutes', '分享最小间隔(分钟)', 0, 240, '默认 30', 5, 30),
+    ST('mediaCommentDailyLimit', '每日评论配额(次)', 0, 50, 'P3 评论功能预留闸门，默认 0（禁用）', 1, 0),
+    ST('mediaReadDelayMinSec', '已读拟人化延迟-最小(秒)', 0, 120, '治"秒已读"，默认 4', 1, 4),
+    ST('mediaReadDelayMaxSec', '已读拟人化延迟-最大(秒)', 0, 120, '默认 12', 1, 12),
     F('mediaSkipKeywords', '内容闸-跳过关键词', '如：擦边,带货,营销号,卖惨', '逗号分隔；标题/文案命中就快滑——不抽帧不占配额不进记忆'),
-    ST('mediaWatchMinDurationSec', '内容闸-最短时长(秒)', 0, 120, '短于该值视为垃圾快滑；0=不按时长筛，默认 8')
+    ST('mediaWatchMinDurationSec', '内容闸-最短时长(秒)', 0, 120, '短于该值视为垃圾快滑；0=不按时长筛，默认 8', 1, 8)
 ]);
 
 /* 微信页：配置 + 扫码登录流程（字段表同样在定义期 collect） */
 const WX_BASE = collect([
-    SW('wechatEnabled', '微信通道开关', '关闭时轮询/发送/朋友圈全部短路'),
+    SW('wechatEnabled', '微信通道开关', 'false', '关闭时轮询/发送/朋友圈全部短路'),
     F('wechatApiUrl', 'WeChatPadPro 服务地址', 'http://127.0.0.1:38849', 'Docker 默认映射 38849；收消息走轮询，无需回调地址'),
     R(
         F('wechatAdminKey', '管理密钥 (adminKey)', 'WeChatPadPro 管理密钥'),
@@ -546,10 +559,10 @@ window.YYPages.wechat = {
 
 /* 趣味小指令页（§15，2026-11-06）：今日运势 + 今天吃什么 + 骰子/猜拳 */
 window.YYPages.fun = simplePage([
-    SW('fortuneEnabled', '趣味指令总开关', '管今日运势/今天吃什么/掷骰子/石头剪刀布；关闭时这些消息不消费、自然走 AI 聊天回复'),
+    SW('fortuneEnabled', '趣味指令总开关', 'false', '管今日运势/今天吃什么/掷骰子/石头剪刀布；关闭时这些消息不消费、自然走 AI 聊天回复'),
     TA('foodList', '「今天吃什么」候选名单', '麻辣烫,火锅,拉面,饺子', '逗号/顿号/分号分隔；留空=指令不触发自然回落 AI；同人同天答案恒定，"换一个"重摇换一家'),
     { sep: true, title: '📖 回忆杀（时光回忆，§16）' },
-    SW('flashbackEnabled', '回忆杀开关', '开启后"回忆杀/那年今日/时光机"从历史聊天挖 N 天前的旧消息'),
+    SW('flashbackEnabled', '回忆杀开关', 'false', '开启后"回忆杀/那年今日/时光机"从历史聊天挖 N 天前的旧消息'),
     TA('flashbackDays', '回看天数列表', '30,100,365', '逗号分隔的"N 天前"；留空=指令不触发自然回落 AI；同天同人结果恒定'),
     R(
         ST('flashbackMaxPick', '最多挑几条', 1, 10, '每次回忆杀展示的旧消息条数'),
@@ -560,25 +573,25 @@ window.YYPages.fun = simplePage([
 
 /* RAG 知识库页：bot 侧开关 + 检索参数 + 重排/召回模式（per-request 传给 RAG 服务） */
 const RAG_FIELDS = collect([
-    SW('ragEnabled', 'RAG 总开关', '关闭后 bot 完全不调知识库，所有消息走普通对话'),
-    F('ragBaseUrl', 'RAG 服务地址', 'http://<TAILSCALE_IP>:8100', '本机全本地部署走 Tailscale；留空=不启用'),
+    SW('ragEnabled', 'RAG 总开关', 'false', '关闭后 bot 完全不调知识库，所有消息走普通对话'),
+    F('ragBaseUrl', 'RAG 服务地址', 'http://127.0.0.1:8100', '本机全本地部署走 Tailscale；留空=不启用'),
     P('ragToken', 'RAG 鉴权 Token', 'dev-token', '与 RAG 服务 .env.b 的 RAG_TOKEN 一致'),
-    ST('ragTimeoutMs', '检索超时 (ms)', 200, 10000, '超时算失败，计入熔断；默认 2500', 100),
-    ST('ragTopK', '返回条数', 1, 20, '注入 system 的知识库 chunk 数；默认 5'),
-    ST('ragMaxChars', '上下文最大字符', 200, 4000, '注入 system 的总字符上限；默认 1500', 100),
-    ST('ragCircuitFailures', '熔断阈值 (次)', 1, 20, '连续失败 N 次后熔断；默认 3'),
-    ST('ragCircuitCooldownMs', '熔断冷却 (ms)', 1000, 600000, '熔断持续时间；默认 60000', 1000),
+    ST('ragTimeoutMs', '检索超时 (ms)', 200, 10000, '超时算失败，计入熔断；默认 2500', 100, 2500),
+    ST('ragTopK', '返回条数', 1, 20, '注入 system 的知识库 chunk 数；默认 5', 1, 5),
+    ST('ragMaxChars', '上下文最大字符', 200, 4000, '注入 system 的总字符上限；默认 1500', 100, 1500),
+    ST('ragCircuitFailures', '熔断阈值 (次)', 1, 20, '连续失败 N 次后熔断；默认 3', 1, 3),
+    ST('ragCircuitCooldownMs', '熔断冷却 (ms)', 1000, 600000, '熔断持续时间；默认 60000', 1000, 60000),
     { sep: true, title: '🧠 检索模式（per-request 传给 RAG 服务）' },
     S('ragRerank', '重排开关', [
         { v: 'default', l: 'default — 用 RAG 服务端配置' },
         { v: 'on', l: 'on — 强制开重排' },
         { v: 'off', l: 'off — 强制关重排（省 ~1s 延迟）' }
-    ], '重排提升排序质量但加 ~800ms 延迟；生产建议 off'),
+    ], '重排提升排序质量但加 ~800ms 延迟；生产建议 off', 'default'),
     S('ragRecallMode', '召回模式', [
         { v: 'both', l: 'both — 向量 + FTS 双路（默认）' },
         { v: 'vector', l: 'vector — 只向量路' },
         { v: 'fts', l: 'fts — 只词面路' }
-    ], 'FTS 在精确串查询（IP/端口/配置键）上有不可替代价值')
+    ], 'FTS 在精确串查询（IP/端口/配置键）上有不可替代价值', 'both')
 ]);
 
 window.YYPages.rag = simplePage(RAG_FIELDS);

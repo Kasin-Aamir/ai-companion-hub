@@ -38,3 +38,18 @@
 {"qid":"Q038","category":"abstain","question":"去医院挂号要提前几天预约？","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
 {"qid":"Q039","category":"abstain","question":"机票退改签的手续费怎么算？","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
 {"qid":"Q040","category":"abstain","question":"怎么在 Python 里安装 numpy？","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
+{"qid":"Q041","category":"exact","question":"计划任务 QQbotRagBackup 每天几点跑？","gold_doc_ids":["doc-c65ddc20db"],"must_include":["03:30"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q042","category":"exact","question":"PhoneChat-Heartbeat 计划任务管哪些端口的服务？","gold_doc_ids":["doc-21ee7ec527"],"must_include":["8188","9880","11500"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q043","category":"exact","question":"frpc.toml 配置文件在哪里？","gold_doc_ids":["doc-d968b2db4a"],"must_include":["<LOCAL_DIR>\\frp"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q044","category":"exact","question":"bot_achievement 表的唯一键是什么？","gold_doc_ids":["doc-46bb36a220"],"must_include":["uk_user_code"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q045","category":"exact","question":"bot_reminder 表的 fail_count 字段什么意思？","gold_doc_ids":["doc-563be5b7d8"],"must_include":["失败"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q046","category":"exact","question":"bot_state_log 的索引名是什么？","gold_doc_ids":["doc-28fa532075"],"must_include":["idx_user_time"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q047","category":"exact","question":"nginx 版本号是多少？","gold_doc_ids":["doc-47f5cedf59"],"must_include":["1.28.3"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q048","category":"exact","question":"EXTREME_PRAISE 正向暴击每天限几次？","gold_doc_ids":["doc-1c0d632a80","doc-e22625a95c"],"must_include":["1"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q049","category":"exact","question":"记忆综合分公式里 weight 和 importance 怎么算的？","gold_doc_ids":["doc-f567e142f0"],"must_include":["weight","importance"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q050","category":"exact","question":"journalctl -u napcat 看什么日志？","gold_doc_ids":["doc-d968b2db4a"],"must_include":["napcat"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q051","category":"exact","question":"Tailscale 地址 <TAILSCALE_IP>:8100 是干什么的？","gold_doc_ids":["doc-835f4ed4d1"],"must_include":["8100"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q052","category":"exact","question":"napcat.service 用什么方式管理？","gold_doc_ids":["doc-d968b2db4a"],"must_include":["systemd"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q053","category":"exact","question":"bot_memory 表加了 weight 列之后排序怎么变？","gold_doc_ids":["doc-263b01183b"],"must_include":["weight"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q054","category":"exact","question":"SoVITS 端口 9880 被哪个计划任务拉起？","gold_doc_ids":["doc-21ee7ec527"],"must_include":["9880"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q055","category":"exact","question":"ComfyUI 端口 8188 呢？","gold_doc_ids":["doc-21ee7ec527"],"must_include":["8188"],"expect_abstain":false,"tenant":"public"}

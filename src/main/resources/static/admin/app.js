@@ -31,6 +31,7 @@
                 return [
                     { title: '总 览', items: [{ k: 'dashboard', l: '📊 仪表盘' }, { k: 'chatlog', l: '📜 聊天记录' }] },
                     { title: '对 话', items: [{ k: 'ai', l: '🧠 AI 核心' }, { k: 'account', l: '👤 账号人设' }, { k: 'voice', l: '🎙️ 语音选配' }] },
+                    { title: '知 识', items: [{ k: 'rag', l: '📚 RAG 知识库' }] },
                     { title: '社 交', items: [{ k: 'zone', l: '🌤️ 动态' }, { k: 'wechat', l: '💬 微信' }, { k: 'media', l: '📱 抖音' }] },
                     { title: '创 作', items: [{ k: 'pet', l: '🐾 桌宠' }, { k: 'imagegen', l: '🎨 生图' }, { k: 'fun', l: '🎉 趣味' }] },
                     { title: '数 据', items: [{ k: 'memory', l: '🌌 记忆星云' }, { k: 'health', l: '🩺 体检' }] }

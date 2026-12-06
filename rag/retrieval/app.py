@@ -39,6 +39,10 @@ class SearchIn(BaseModel):
     user_id: str | None = None
     tenant: str | None = None
     session_id: str = ""
+    # 消融用：both(默认,线上行为) / vector / fts。生产调用不传。
+    recall_mode: str = Field(default="both", pattern="^(both|vector|fts)$")
+    # 重排覆盖：on(强制开) / off(强制关) / default(用服务端配置)。生产调用不传。
+    rerank: str = Field(default="default", pattern="^(on|off|default)$")
 
 
 class ContextIn(BaseModel):
@@ -48,6 +52,8 @@ class ContextIn(BaseModel):
     tenant: str | None = None
     max_chars: int = Field(default=1800, ge=200, le=8000)
     session_id: str = ""
+    recall_mode: str = Field(default="both", pattern="^(both|vector|fts)$")
+    rerank: str = Field(default="default", pattern="^(on|off|default)$")
 
 
 @app.get("/health")
@@ -58,7 +64,8 @@ def health() -> dict:
 @app.post("/api/v1/retrieval/search", dependencies=[Depends(require_token)])
 def search(body: SearchIn) -> dict:
     try:
-        return service.search(body.query, body.top_k, body.user_id, body.tenant, body.session_id)
+        return service.search(body.query, body.top_k, body.user_id, body.tenant,
+                              body.session_id, body.recall_mode, body.rerank)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -71,7 +78,7 @@ def search(body: SearchIn) -> dict:
 def context(body: ContextIn) -> dict:
     try:
         return service.context(body.query, body.top_k, body.user_id, body.tenant,
-                               body.max_chars, body.session_id)
+                               body.max_chars, body.session_id, body.recall_mode, body.rerank)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:

@@ -557,3 +557,28 @@ window.YYPages.fun = simplePage([
         ST('flashbackMaxLength', '最长长度', 1, 500, '比这长的消息不入选')
     )
 ]);
+
+/* RAG 知识库页：bot 侧开关 + 检索参数 + 重排/召回模式（per-request 传给 RAG 服务） */
+const RAG_FIELDS = collect([
+    SW('ragEnabled', 'RAG 总开关', '关闭后 bot 完全不调知识库，所有消息走普通对话'),
+    F('ragBaseUrl', 'RAG 服务地址', 'http://<TAILSCALE_IP>:8100', '本机全本地部署走 Tailscale；留空=不启用'),
+    P('ragToken', 'RAG 鉴权 Token', 'dev-token', '与 RAG 服务 .env.b 的 RAG_TOKEN 一致'),
+    ST('ragTimeoutMs', '检索超时 (ms)', 200, 10000, '超时算失败，计入熔断；默认 2500', 100),
+    ST('ragTopK', '返回条数', 1, 20, '注入 system 的知识库 chunk 数；默认 5'),
+    ST('ragMaxChars', '上下文最大字符', 200, 4000, '注入 system 的总字符上限；默认 1500', 100),
+    ST('ragCircuitFailures', '熔断阈值 (次)', 1, 20, '连续失败 N 次后熔断；默认 3'),
+    ST('ragCircuitCooldownMs', '熔断冷却 (ms)', 1000, 600000, '熔断持续时间；默认 60000', 1000),
+    { sep: true, title: '🧠 检索模式（per-request 传给 RAG 服务）' },
+    S('ragRerank', '重排开关', [
+        { v: 'default', l: 'default — 用 RAG 服务端配置' },
+        { v: 'on', l: 'on — 强制开重排' },
+        { v: 'off', l: 'off — 强制关重排（省 ~1s 延迟）' }
+    ], '重排提升排序质量但加 ~800ms 延迟；生产建议 off'),
+    S('ragRecallMode', '召回模式', [
+        { v: 'both', l: 'both — 向量 + FTS 双路（默认）' },
+        { v: 'vector', l: 'vector — 只向量路' },
+        { v: 'fts', l: 'fts — 只词面路' }
+    ], 'FTS 在精确串查询（IP/端口/配置键）上有不可替代价值')
+]);
+
+window.YYPages.rag = simplePage(RAG_FIELDS);

@@ -63,6 +63,53 @@ python -m runner.selftest
 ⚠️ 这套题是针对 seed 12 篇出的，对线上扩库后的库只能反映"候选集变大 → 排序精度略降"，
 **测不出新增文档的价值**；换库复跑请用 `--out` 另存，别覆盖基线。
 
+**RRF 融合消融（2026-12-05，index_version=000057）**
+
+服务端 `recall_mode=both|vector|fts` 支持按请求关掉某一路，评测侧 `--recall-mode` 透传，
+同一库只变召回路即可对比。三组结果见 `reports/e4-ablation-summary.md`：
+
+| 指标 | both | vector | fts |
+|---|---|---|---|
+| Recall@5 | 0.933 | 0.933 | 0.167 |
+| MRR | 0.933 | 0.933 | 0.167 |
+| nDCG@10 | 0.916 | 0.916 | 0.167 |
+| P95 | 819ms | 624ms | 745ms |
+
+结论：both 与 vector 指标完全一致，FTS 独有 gold 命中为 0——现有 50 题测不出 RRF 融合的增益，
+但题集对专名/精确 token 覆盖不足，**不能据此关掉 FTS**。逐题明细见三组报告。
+
+**精确串消融（2026-12-05，55 题 = 40 原题 + 15 精确串题，index_version=000057）**
+
+补了 15 道精确串题（Q041-Q055，category=exact）：query 含专有名词/配置键/表名/IP:port，
+FTS ngram 能精确命中，向量可能语义漂移。同一库、同一重排配置，只变 recall_mode：
+
+| 指标 | both | vector | fts |
+|---|---|---|---|
+| Recall@5 | **0.956** | 0.933 | 0.444 |
+| MRR | **0.885** | 0.844 | 0.374 |
+| nDCG@10 | 0.892 | 0.856 | 0.392 |
+| HitRate@5 | 0.978 | 0.956 | 0.444 |
+| P95 | 24ms | 18ms | 8ms |
+
+结论：精确串题上 FTS 带来真实增益。Q051（Tailscale `<TAILSCALE_IP>:8100`）向量路完全漏掉、
+FTS 独有命中 gold；8/16 道精确串题 top5 有变化。both > vector（+2.3pp recall@5）。
+保留 FTS——自然语言题零代价，精确串查询不可替代。详见 `reports/e5-exact-ablation-summary.md`。
+
+**重排消融（2026-12-05，55 题，index_version=000057）**
+
+E5（无重排）vs E6（本地 ONNX INT8 重排，12 候选 / 192 token）：
+
+| 指标 | both (无→有) | vector (无→有) | fts (无→有) |
+|---|---|---|---|
+| Recall@5 | 0.956 → 0.956 | 0.933 → 0.933 | 0.444 → 0.444 |
+| MRR | 0.885 → **0.930** | 0.844 → **0.911** | 0.374 → **0.400** |
+| nDCG@10 | 0.892 → **0.925** | 0.856 → **0.906** | 0.392 → **0.412** |
+| P95 | 24ms → 1193ms | 18ms → 815ms | 8ms → 966ms |
+
+重排提升排序质量（MRR +4.5~6.7pp，nDCG +3.3~5.0pp）但不提升召回（Recall@5 不变）。
+代价 ~800-1200ms，bot 2500ms 超时内能兜住。vector-only 模式增益最大（重排替代 RRF 的排序工作）。
+详见 `reports/e6-rerank-ablation-summary.md`。
+
 ## 目录
 
 ```
@@ -94,6 +141,9 @@ tools/rag-eval/
 | L1 检索 | `POST /api/v1/retrieval/search` | Recall@1/5/10、MRR、nDCG@10、HitRate@5、P50/P95 |
 | L2 上下文 | `POST /api/v1/retrieval/context` | 注入字符、来源可追溯率、重复 chunk 率 |
 | L3 生成 | 规则抽取 / GLM | must_include 覆盖率、拒答正确率、忠实度、相关性 |
+
+消融开关：`--recall-mode both|vector|fts`（默认 both），需服务端支持 `recall_mode` 参数；
+报告额外输出命中路径分布（vector/fts/hybrid）与双路命中问题数。
 
 权限负样本单独统计，**泄漏率必须为 0**，否则退出码 2。
 

@@ -136,13 +136,18 @@ def search(
     tenant: str | None = None,
     session_id: str = "",
     recall_mode: str = "both",
+    rerank: str = "default",
 ) -> dict:
     """recall_mode（2026-12-05，评测消融用）：both=双路（默认，线上行为不变）/
     vector=只向量路 / fts=只 FTS 路。仅影响召回路，gate/RRF/重排口径不变，
-    保证三组消融除召回外完全一致。生产调用不传该参数。"""
+    保证三组消融除召回外完全一致。生产调用不传该参数。
+    rerank（2026-12-06）：on=强制开重排 / off=强制关 / default=用服务端配置。"""
     recall_mode = (recall_mode or "both").strip().lower()
     if recall_mode not in ("both", "vector", "fts"):
         raise ValueError("recall_mode must be both/vector/fts")
+    rerank = (rerank or "default").strip().lower()
+    if rerank not in ("on", "off", "default"):
+        raise ValueError("rerank must be on/off/default")
     query = (query or "").strip()
     if not query:
         raise ValueError("empty query")
@@ -186,10 +191,10 @@ def search(
     fused = fuse_rrf(vector_items, fts_rows, settings.rrf_k)
     candidates = fused[:max(top_k, settings.rerank_candidates)]
 
-    # 精排：重排模型可用且候选 > 1 才跑；超时/失败只记 warn，保 RRF 顺序立即返回
-    # （懒加载放在这里：没有候选时不必把 267M 的重排模型拉进内存，首次请求也不用等它）
+    # 精排：rerank 参数覆盖服务端配置。on=强制开（模型不可用仍降级）/ off=强制关 / default=用配置
     reranked = False
-    if len(candidates) > 1:
+    rerank_enabled = rerank != "off" and (rerank == "on" or settings.rerank_provider != "none")
+    if len(candidates) > 1 and rerank_enabled:
         rk = _get_reranker()
         if rk is not None:
             scores = _rerank_with_budget(rk, query, [c["text"] for c in candidates],
@@ -226,6 +231,7 @@ def search(
         "took_ms": took_ms,
         "session_id": session_id,
         "recall_mode": recall_mode,
+        "rerank": rerank,
     }
 
 
@@ -247,6 +253,7 @@ def context(
     max_chars: int | None = None,
     session_id: str = "",
     recall_mode: str = "both",
+    rerank: str = "default",
 ) -> dict:
     max_chars = int(max_chars or settings.max_context_chars)
     # 决策门（2026-12-05）：高置信闲聊直接跳过检索（省整段召回+重排）；
@@ -264,10 +271,11 @@ def context(
             "trace_id": "",
             "took_ms": 0,
             "recall_mode": recall_mode,
+            "rerank": rerank,
             "decision": _decision_payload(decision),
         }
     found = search(query, top_k=top_k, user_id=user_id, tenant=tenant,
-                   session_id=session_id, recall_mode=recall_mode)
+                   session_id=session_id, recall_mode=recall_mode, rerank=rerank)
     blocks: list[str] = []
     sources: list[dict] = []
     used = 0
@@ -302,6 +310,7 @@ def context(
         "trace_id": found["trace_id"],
         "took_ms": found["took_ms"],
         "recall_mode": found["recall_mode"],
+        "rerank": found.get("rerank", "default"),
         "decision": _decision_payload(decision),
     }
 

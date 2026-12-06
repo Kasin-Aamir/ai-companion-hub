@@ -224,3 +224,84 @@ ONNX（data/models/bge-reranker-base-onnx/model.onnx 1.1G），等升配 ≥4G �
 复跑评测（`reports/e3-docs-refresh`）：recall@5 0.933 / mrr 0.917 / ndcg@10 0.904 / 泄漏 0 / p95 784ms。
 mrr 比刷新前低 0.016 全部来自 **Q018 单题**（"服务器上的 NapCat 以什么方式运行" gold 从 rank1 → rank2，
 因为 overview 的重启约定段落改写后重排排前），召回未变，属内容改写后的排序噪声。
+
+## 重排超时预算（2026-12-04）
+
+老大问「RAG 超时 3 次熔断是整个 RAG 还是只停重排」→ 确认熔断在 bot 侧 `RagContextClient`，
+计数对象是整个 `/api/v1/retrieval/context` 请求，熔断期 60s **整条知识库注入全停**（不是只停重排）；
+重排自身失败只 warn 保 RRF 顺序，够不着熔断。真正的坑是**重排慢**：本地 ONNX 同步推理
+实测 1.5~3.3s 超过 bot 的 `RAG_TIMEOUT_MS=2500`，把整个 HTTP 请求拖超时，让 bot 误判成 RAG 挂了。
+
+改法（服务端侧，不动 bot）：`rag/retrieval/service.py` 加单线程池 + `_rerank_with_budget()`，
+`RAG_RERANK_TIMEOUT_MS=1200`（默认）预算内跑重排，超时就丢结果、保 RRF 顺序立即返回；
+在途任务未完成时新请求直接跳过重排，不排队堆积。`config.py` 加默认值，
+`README.md` / `DEPLOY.md` / `.env.b.example` 同步；`test_hybrid.py` 加"超时保序"与"在途跳过"
+两个用例，`py -3.12 -m unittest rag.tests.test_hybrid` 19/19 通过。
+
+⚠️ README/DEPLOY 改了，`data/rag/corpus/` 里的知识库副本还是旧的——需要时重跑
+`prepare-corpus.ps1` + `ingest_dir.py` 刷新（会 bump index_version）。
+
+## RRF 融合消融评测（2026-12-05）
+
+老大追问「RRF 融合之后有没有做效果评估」→ 之前只有端到端黑盒评测，没单独测过融合增益。
+补法：`retrieval/service.py` + `app.py` 加 `recall_mode=both|vector|fts`（生产默认 both，行为不变），
+评测侧 `--recall-mode` 透传并统计 `retrieval_path` 分布（新 `paths` 字段 + 报告段落）。
+
+同 index_version=000057、同 50 题、同重排配置跑三组：
+
+| 指标 | both | vector | fts |
+|---|---|---|---|
+| Recall@5 | 0.933 | 0.933 | 0.167 |
+| MRR | 0.933 | 0.933 | 0.167 |
+| nDCG@10 | 0.916 | 0.916 | 0.167 |
+| P95 | 819ms | 624ms | 745ms |
+
+**结论：both 与 vector 指标完全一致，FTS 独有 gold 命中 0**——现有题集测不出 RRF 融合增益，
+6 道题 top5 顺序变了但 gold 集合相同。代价是 both 比 vector 慢 195ms。纯 FTS 不可用（空结果率 0.84）。
+但不能据此关 FTS：50 题是按 seed 12 篇出的，对专名/精确 token 覆盖不足，要决策得先补题。
+逐题明细 `tools/rag-eval/reports/e4-ablation-{both,vector,fts}/`，汇总 `e4-ablation-summary.md`。
+
+`test_hybrid.py` 加 4 个 recall_mode 用例（含跳过对路断言 + 非法值），23/23 通过。
+
+### 2026-12-05 补：精确串消融（E5）
+
+补 15 道精确串题（Q041-Q055，category=exact）进 `qa_v1.jsonl`：
+query 含专有名词/配置键/表名/IP:port，FTS ngram 能精确命中、向量可能语义漂移。
+同 index_version=000057、同 55 题跑三组：
+
+| 指标 | both | vector | fts |
+|---|---|---|---|
+| Recall@5 | **0.956** | 0.933 | 0.444 |
+| MRR | **0.885** | 0.844 | 0.374 |
+| nDCG@10 | 0.892 | 0.856 | 0.392 |
+
+**FTS 在精确串题上带来真实增益**：Q051（Tailscale `<TAILSCALE_IP>:8100`）向量路完全漏掉、
+FTS 独有命中 gold；8/16 道精确串题 top5 有变化。both > vector（+2.3pp recall@5）。
+保留 FTS——自然语言题零代价，精确串查询不可替代。
+汇总 `tools/rag-eval/reports/e5-exact-ablation-summary.md`。
+
+### 2026-12-05 补：重排消融（E6）
+
+E5（无重排）vs E6（本地 ONNX INT8 重排，12 候选 / 192 token），同 55 题：
+
+| 指标 | both (无→有) | vector (无→有) | fts (无→有) |
+|---|---|---|---|
+| Recall@5 | 0.956 → 0.956 | 0.933 → 0.933 | 0.444 → 0.444 |
+| MRR | 0.885 → **0.930** | 0.844 → **0.911** | 0.374 → **0.400** |
+| nDCG@10 | 0.892 → **0.925** | 0.856 → **0.906** | 0.392 → **0.412** |
+| P95 | 24ms → 1193ms | 18ms → 815ms | 8ms → 966ms |
+
+重排提升排序质量（MRR +4.5~6.7pp）但不提升召回（Recall@5 不变）。
+代价 ~800-1200ms，bot 2500ms 超时内能兜住。vector-only 增益最大。
+汇总 `tools/rag-eval/reports/e6-rerank-ablation-summary.md`。
+
+### 2026-12-06 RAG 配置进后台（admin UI 热更）
+
+- RAG 服务端 `app.py` + `service.py` 加 `rerank` per-request 参数（on/off/default），
+  bot 侧可按需覆盖服务端配置。
+- bot 侧 `RagContextClient` 重写：从 `@Value` 构造注入改为每次调用读 `bot-config.json`
+  （热更，admin 后台保存即生效），传 `rerank` + `recall_mode` 给 RAG 服务。
+- admin 后台 `app.js` 加「📚 RAG 知识库」菜单项，`pages-config.js` 加 RAG 页面
+  （总开关/地址/token/超时/topK/maxChars/熔断/重排开关/召回模式）。
+- `test_hybrid.py` 3 个重排用例修 `rerank_provider="local"`（原 "none" 导致新逻辑跳过重排），23/23 通过。
+- `mvn compile` 通过。

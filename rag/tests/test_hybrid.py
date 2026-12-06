@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import sys
+import time
 import unittest
+from concurrent.futures import wait
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -117,6 +120,10 @@ class HybridSearchTest(unittest.TestCase):
             p.stop()
         service._RERANKER = None
         service._RERANKER_READY = False
+        # 超时用例会在后台留下未取结果的 future，等它跑完再清掉，避免污染后续用例
+        if service._RERANK_INFLIGHT is not None:
+            wait([service._RERANK_INFLIGHT], timeout=3)  # 不用 result()，失败的 future 会把异常再抛一次
+            service._RERANK_INFLIGHT = None
         self.engine.dispose()
 
     def test_hybrid_order_and_paths_without_rerank(self):
@@ -138,8 +145,10 @@ class HybridSearchTest(unittest.TestCase):
             def score(cls, query, texts):
                 return [cls.WANT.get(t, 0.0) for t in texts]
 
+        local_settings = replace(self.settings, rerank_provider="local")
         with mock.patch.object(service, "_RERANKER", FakeReranker()), \
-             mock.patch.object(service, "_RERANKER_READY", True):
+             mock.patch.object(service, "_RERANKER_READY", True), \
+             mock.patch.object(service, "settings", local_settings):
             data = service.search("许愿")
         self.assertEqual([it["chunk_id"] for it in data["results"]], ["c", "b", "a"])
         for it in data["results"]:
@@ -154,11 +163,81 @@ class HybridSearchTest(unittest.TestCase):
             def score(query, texts):
                 raise RuntimeError("model exploded")
 
+        local_settings = replace(self.settings, rerank_provider="local")
         with mock.patch.object(service, "_RERANKER", BoomReranker()), \
-             mock.patch.object(service, "_RERANKER_READY", True):
+             mock.patch.object(service, "_RERANKER_READY", True), \
+             mock.patch.object(service, "settings", local_settings):
             data = service.search("许愿")
         self.assertEqual([it["chunk_id"] for it in data["results"]], ["b", "a", "c"])
         self.assertNotIn("rerank_score", data["results"][0])
+
+    def test_rerank_timeout_keeps_rrf_order_and_returns_fast(self):
+        """重排超时只能拖到预算，不能拖过 bot 的 2500ms 硬超时。"""
+        class SlowReranker:
+            name = "slow"
+
+            @staticmethod
+            def score(query, texts):
+                time.sleep(0.5)
+                return [0.99] * len(texts)
+
+        budget = replace(self.settings, rerank_provider="local", rerank_timeout_ms=20)
+        with mock.patch.object(service, "_RERANKER", SlowReranker()), \
+             mock.patch.object(service, "_RERANKER_READY", True), \
+             mock.patch.object(service, "settings", budget):
+            started = time.perf_counter()
+            data = service.search("许愿")
+            elapsed = time.perf_counter() - started
+        self.assertLess(elapsed, 0.3)          # 预算 20ms，远小于重排实际的 500ms
+        self.assertEqual([it["chunk_id"] for it in data["results"]], ["b", "a", "c"])
+        self.assertNotIn("rerank_score", data["results"][0])
+
+    def test_rerank_inflight_is_skipped_not_queued(self):
+        """超时的重排还在后台跑时，后续请求直接跳过重排，不排队堆积。"""
+        calls: list[int] = []
+
+        class SlowReranker:
+            name = "slow"
+
+            @staticmethod
+            def score(query, texts):
+                calls.append(1)
+                time.sleep(0.4)
+                return [0.5] * len(texts)
+
+        budget = replace(self.settings, rerank_provider="local", rerank_timeout_ms=20)
+        with mock.patch.object(service, "_RERANKER", SlowReranker()), \
+             mock.patch.object(service, "_RERANKER_READY", True), \
+             mock.patch.object(service, "settings", budget):
+            service.search("许愿")
+            service.search("再问一次")
+        self.assertEqual(len(calls), 1)
+
+    def test_recall_mode_vector_skips_fts(self):
+        with mock.patch.object(fts, "search") as spy_fts:
+            data = service.search("许愿", recall_mode="vector")
+        spy_fts.assert_not_called()
+        self.assertEqual(data["recall_mode"], "vector")
+        self.assertTrue(all(it["retrieval_path"].startswith("vector")
+                            for it in data["results"]))
+
+    def test_recall_mode_fts_skips_vector(self):
+        with mock.patch.object(service.vector, "search") as spy_vec:
+            data = service.search("许愿", recall_mode="fts")
+        spy_vec.assert_not_called()
+        self.assertEqual(data["recall_mode"], "fts")
+        self.assertTrue(all(it["retrieval_path"].startswith("fts")
+                            for it in data["results"]))
+
+    def test_recall_mode_both_keeps_hybrid(self):
+        data = service.search("许愿")
+        self.assertEqual(data["recall_mode"], "both")
+        self.assertTrue(any(it["retrieval_path"].startswith("hybrid")
+                            for it in data["results"]))
+
+    def test_recall_mode_rejects_bad_value(self):
+        with self.assertRaises(ValueError):
+            service.search("许愿", recall_mode="bogus")
 
     def test_recall_is_wider_than_top_k(self):
         seen: list[int] = []

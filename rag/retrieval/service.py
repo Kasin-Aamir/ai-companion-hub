@@ -127,11 +127,15 @@ def search(
     tenant: str | None = None,
     session_id: str = "",
     recall_mode: str = "both",
+    rerank: str = "default",
 ) -> dict:
 
     recall_mode = (recall_mode or "both").strip().lower()
     if recall_mode not in ("both", "vector", "fts"):
         raise ValueError("recall_mode must be both/vector/fts")
+    rerank = (rerank or "default").strip().lower()
+    if rerank not in ("on", "off", "default"):
+        raise ValueError("rerank must be on/off/default")
     query = (query or "").strip()
     if not query:
         raise ValueError("empty query")
@@ -176,7 +180,8 @@ def search(
     candidates = fused[:max(top_k, settings.rerank_candidates)]
 
     reranked = False
-    if len(candidates) > 1:
+    rerank_enabled = rerank != "off" and (rerank == "on" or settings.rerank_provider != "none")
+    if len(candidates) > 1 and rerank_enabled:
         rk = _get_reranker()
         if rk is not None:
             scores = _rerank_with_budget(rk, query, [c["text"] for c in candidates],
@@ -213,6 +218,7 @@ def search(
         "took_ms": took_ms,
         "session_id": session_id,
         "recall_mode": recall_mode,
+        "rerank": rerank,
     }
 
 
@@ -234,6 +240,7 @@ def context(
     max_chars: int | None = None,
     session_id: str = "",
     recall_mode: str = "both",
+    rerank: str = "default",
 ) -> dict:
     max_chars = int(max_chars or settings.max_context_chars)
 
@@ -250,10 +257,11 @@ def context(
             "trace_id": "",
             "took_ms": 0,
             "recall_mode": recall_mode,
+            "rerank": rerank,
             "decision": _decision_payload(decision),
         }
     found = search(query, top_k=top_k, user_id=user_id, tenant=tenant,
-                   session_id=session_id, recall_mode=recall_mode)
+                   session_id=session_id, recall_mode=recall_mode, rerank=rerank)
     blocks: list[str] = []
     sources: list[dict] = []
     used = 0
@@ -288,6 +296,7 @@ def context(
         "trace_id": found["trace_id"],
         "took_ms": found["took_ms"],
         "recall_mode": found["recall_mode"],
+        "rerank": found.get("rerank", "default"),
         "decision": _decision_payload(decision),
     }
 

@@ -10,9 +10,10 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.io.File;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -27,60 +28,107 @@ public class RagContextClient {
 
     private static final Logger log = LoggerFactory.getLogger(RagContextClient.class);
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
+    private static final String CONFIG_FILE = "bot-config.json";
 
-    private final boolean enabled;
-    private final String baseUrl;
-    private final String token;
-    private final int topK;
-    private final int maxChars;
-    private final int circuitFailures;
-    private final long circuitCooldownMs;
     private final AtomicInteger failureStreak = new AtomicInteger();
     private volatile long skipUntilMs = 0L;
+    private volatile long timeoutMs = 2500;
     private final OkHttpClient http;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public RagContextClient(@Value("${rag.enabled:false}") boolean enabled,
-                            @Value("${rag.base-url:http://127.0.0.1:8100}") String baseUrl,
-                            @Value("${rag.token:}") String token,
-                            @Value("${rag.timeout-ms:1500}") long timeoutMs,
-                            @Value("${rag.top-k:5}") int topK,
-                            @Value("${rag.max-chars:1500}") int maxChars,
-                            @Value("${rag.circuit-failures:3}") int circuitFailures,
-                            @Value("${rag.circuit-cooldown-ms:60000}") long circuitCooldownMs) {
-        this.enabled = enabled;
-        this.baseUrl = baseUrl == null ? "" : baseUrl.replaceAll("/+$", "");
-        this.token = token == null ? "" : token;
-        this.topK = Math.max(1, Math.min(topK, 20));
-        this.maxChars = Math.max(200, Math.min(maxChars, 4000));
-        this.circuitFailures = Math.max(1, circuitFailures);
-        this.circuitCooldownMs = Math.max(1000, circuitCooldownMs);
-        long safeTimeout = Math.max(200, Math.min(timeoutMs, 10000));
+    public RagContextClient() {
         this.http = new OkHttpClient.Builder()
-                .connectTimeout(safeTimeout, TimeUnit.MILLISECONDS)
-                .readTimeout(safeTimeout, TimeUnit.MILLISECONDS)
-                .writeTimeout(safeTimeout, TimeUnit.MILLISECONDS)
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
+                .writeTimeout(10, TimeUnit.SECONDS)
                 .build();
     }
 
+    private Map<String, String> loadRagConfig() {
+        Map<String, String> cfg = new java.util.HashMap<>();
+        try {
+            File file = new File(CONFIG_FILE);
+            if (file.exists()) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> raw = mapper.readValue(file, Map.class);
+                for (Map.Entry<String, Object> e : raw.entrySet()) {
+                    if (e.getKey() != null && e.getValue() != null) {
+                        cfg.put(e.getKey().toLowerCase(), String.valueOf(e.getValue()));
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("读取 bot-config.json 失败，用默认 RAG 配置: {}", e.getMessage());
+        }
+        return cfg;
+    }
+
+    private static String ragKey(Map<String, String> cfg, String key, String def) {
+        String v = cfg.get(key);
+        if (v == null || v.isBlank()) return def;
+        return v.trim();
+    }
+
     public boolean isEnabled() {
-        return enabled;
+        Map<String, String> cfg = loadRagConfig();
+        return "true".equalsIgnoreCase(ragKey(cfg, "ragenabled", "false"));
     }
 
     public String contextBlock(long userId, String query) {
-        if (!enabled || baseUrl.isEmpty() || query == null || query.isBlank()) {
+        Map<String, String> cfg = loadRagConfig();
+        String enabled = ragKey(cfg, "ragenabled", "false");
+        if (!"true".equalsIgnoreCase(enabled)) {
             return null;
         }
+        String baseUrl = ragKey(cfg, "ragbaseurl", "http://127.0.0.1:8100");
+        if (baseUrl.isEmpty()) {
+            return null;
+        }
+        baseUrl = baseUrl.replaceAll("/+$", "");
+        String token = ragKey(cfg, "ragtoken", "");
+        String query_ = (query == null) ? "" : query;
+        if (query_.isBlank()) {
+            return null;
+        }
+
+        long timeout = parseLong(ragKey(cfg, "ragtimeoutms", "2500"), 2500);
+        timeout = Math.max(200, Math.min(timeout, 10000));
+        OkHttpClient client = http;
+        if (timeout != timeoutMs) {
+            timeoutMs = timeout;
+            client = new OkHttpClient.Builder()
+                    .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                    .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                    .writeTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                    .build();
+            log.info("RAG 超时热更: {}ms", timeoutMs);
+        }
+
+        int topK = (int) parseLong(ragKey(cfg, "ragtopk", "5"), 5);
+        topK = Math.max(1, Math.min(topK, 20));
+        int maxChars = (int) parseLong(ragKey(cfg, "ragmaxchars", "1500"), 1500);
+        maxChars = Math.max(200, Math.min(maxChars, 4000));
+        int circuitFailures = (int) parseLong(ragKey(cfg, "ragcircuitfailures", "3"), 3);
+        circuitFailures = Math.max(1, circuitFailures);
+        long circuitCooldownMs = parseLong(ragKey(cfg, "ragcircuitcooldownms", "60000"), 60000);
+        circuitCooldownMs = Math.max(1000, circuitCooldownMs);
+
+        String rerank = ragKey(cfg, "ragrerank", "default");
+        if (!rerank.matches("(?i)(on|off|default)")) rerank = "default";
+        String recallMode = ragKey(cfg, "ragrecallmode", "both");
+        if (!recallMode.matches("(?i)(both|vector|fts)")) recallMode = "both";
+
         if (System.currentTimeMillis() < skipUntilMs) {
             return null;
         }
         try {
             ObjectNode body = mapper.createObjectNode();
-            body.put("query", query);
+            body.put("query", query_);
             body.put("top_k", topK);
             body.put("max_chars", maxChars);
             body.put("session_id", "qqbot");
-
+            body.put("rerank", rerank);
+            body.put("recall_mode", recallMode);
             if (userId > 0) {
                 body.put("user_id", String.valueOf(userId));
             }
@@ -90,9 +138,9 @@ public class RagContextClient {
             if (!token.isEmpty()) {
                 builder.header("X-RAG-Token", token);
             }
-            try (Response response = http.newCall(builder.build()).execute()) {
+            try (Response response = client.newCall(builder.build()).execute()) {
                 if (!response.isSuccessful() || response.body() == null) {
-                    recordFailure("http=" + response.code());
+                    recordFailure(circuitFailures, circuitCooldownMs, "http=" + response.code());
                     return null;
                 }
                 JsonNode node = mapper.readTree(response.body().bytes());
@@ -101,7 +149,7 @@ public class RagContextClient {
                 return context.isBlank() ? null : context;
             }
         } catch (Exception e) {
-            recordFailure(e.getMessage());
+            recordFailure(circuitFailures, circuitCooldownMs, e.getMessage());
             return null;
         }
     }
@@ -111,7 +159,7 @@ public class RagContextClient {
         skipUntilMs = 0L;
     }
 
-    private void recordFailure(String reason) {
+    private void recordFailure(int circuitFailures, long circuitCooldownMs, String reason) {
         int streak = failureStreak.incrementAndGet();
         if (streak >= circuitFailures) {
             skipUntilMs = System.currentTimeMillis() + circuitCooldownMs;
@@ -120,6 +168,14 @@ public class RagContextClient {
                     streak, circuitCooldownMs / 1000, reason);
         } else {
             log.warn("RAG 检索失败，回落普通对话 ({}/{}): {}", streak, circuitFailures, reason);
+        }
+    }
+
+    private static long parseLong(String s, long def) {
+        try {
+            return Long.parseLong(s);
+        } catch (NumberFormatException e) {
+            return def;
         }
     }
 }

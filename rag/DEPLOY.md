@@ -20,12 +20,13 @@ QQbot 容器（阿里云 1.6G，host 网络；只有 bot / frps）
    │    └─ ingestion  :8101（只绑 127.0.0.1）
    ├─ MySQL 8.0.34  127.0.0.1:3306 / qqbot_rag_b（ngram FTS 索引 ft_chunk_text）
    ├─ Qdrant 嵌入式  data/rag/qdrant-bge（collection rag_chunks_bge_v1）
-   ├─ embedding     data/models/bge-small-zh-v1.5-onnx（INT8）
-   └─ reranker      data/models/bge-reranker-base-onnx（INT8 267M，本地推理）
+   ├─ embedding     <LOCAL_PATH>/models/bge-small-zh-v1.5-onnx（INT8）
+   └─ reranker      <LOCAL_PATH>/models/bge-reranker-base-onnx（INT8 267M，本地推理）
 ```
 
 - **Qdrant 嵌入式不支持多进程并发** → ingestion 与 retrieval 必须同一进程（`rag.dev_server` 就是这个用途）。
-- 检索链路：向量召回 + MySQL FTS 词面召回 → RRF 融合 → 本地重排 → top_k。
+- 检索链路：**决策分类**（复用 BGE embedder 质心，高置信闲聊跳过检索）→ 向量召回 + MySQL FTS 词面召回 → RRF 融合 → 本地重排（超时则跳过、保 RRF 顺序）→ top_k。
+- 决策分类器（2026-12-05）：零成本路线，不新增模型——`rag/common/classifier.py` 把三类例句（chat / knowledge / command）embed 成质心常驻，查询比余弦（CPU 5~15ms）。`need_rag=False` 仅在 chat 质心余弦 ≥ `RAG_CLASSIFIER_CHAT_THRESHOLD`（默认 0.55）时给出；分类器异常/超时/关闭一律降级为「默认检索」，绝不阻断。`/context` 响应带 `decision` 字段（need_rag / topic / confidence / source），bot 侧可按需接线。
 
 ## 2. 本机启动（**手动，无自启**）
 
@@ -109,13 +110,13 @@ python rag\scripts\ingest_dir.py --dir data\rag\corpus --tenant public `
     --base-url http://127.0.0.1:8101 --token dev-token
 ```
 
-- 语料 21 个源文件：项目结构 / AGENTS / 6 篇 rules / 部署+加固 / 5 篇文章 / 6 份 DDL。
-- 暂不入库（过时内容引噪音）：`PLAN.md`、`rules/archive_*`、`handover_agent*`、`sql/blog_*`。
+- 语料源文件：项目结构 / AGENTS / rules/ 现行各篇 / 部署+加固 / 文章 / DDL（篇数以 prepare-corpus.ps1 实际产出为准）。
+- 暂不入库（过时内容引噪音）：`PLAN.md`、`rules/archive_*`、`rules/迁移清单_*`、`rules/handover.md`、`sql/blog_*`。
 - `prepare-corpus.ps1` 必须 **UTF-8 with BOM**；同名中文全角标点文件已改名 ASCII。
 
 ## 6. 本地重排
 
-模型 `data/models/bge-reranker-base-onnx/`：`model.int8.onnx` 267M + tokenizer 同目录
+模型 `<LOCAL_PATH>/models/bge-reranker-base-onnx/`：`model.int8.onnx` 267M + tokenizer 同目录
 （XLM-R 系，依赖 `sentencepiece`，已进 requirements）。
 
 ```
@@ -125,12 +126,14 @@ RAG_RERANK_MODEL_PATH=<LOCAL_DIR>\Word\QQbot\data\models\bge-reranker-base-onnx
 RAG_RERANK_MAX_LENGTH=192     # 256 会把 p95 顶到 3s+，超过 bot 的 2500ms 超时
 RAG_RERANK_THREADS=8
 RAG_RERANK_CANDIDATES=12      # 20 候选实测 1.5~3.3s 会熔断
+RAG_RERANK_TIMEOUT_MS=1200    # 超时跳过重排保 RRF 顺序，不拖过 bot 的 2500ms
 ```
 
 - 耗时与候选数、序列长度都近似线性；先压这两个再动线程数。
 - 懒加载：只在有候选时才加载模型（空请求 16ms）。
 - 对外 `score` 字段 = **最终排序依据**（重排分优先，其次向量分，最后 RRF 分）。
-- 重排失败自动退回 RRF 顺序，检索不中断（warn 日志）。
+- 重排失败或超过 `RAG_RERANK_TIMEOUT_MS`（1200ms）自动退回 RRF 顺序，检索不中断（warn 日志）。
+- 超时的重排任务在后台跑完即弃；在途期间新请求直接跳过重排，不排队堆积（单线程池，2026-12-04）。
 - 降级开关：`RAG_RERANK_PROVIDER=none`（重启 bat 生效）。
 - 也可走 API rerank（百炼 qwen3-rerank / 硅基流动 bge-reranker-v2-m3，
   `RAG_RERANK_PROVIDER=api` + `RAG_RERANK_API_STYLE`，本机推理挂了再切）。
@@ -147,7 +150,7 @@ RAG_RERANK_CANDIDATES=12      # 20 候选实测 1.5~3.3s 会熔断
 |---|---|
 | bot 拿不到知识库 | 查本机服务活着没（8100 /health）、Tailscale 通不通；bot 侧熔断 60s 自动恢复 |
 | 改了 .env.b 不生效 | **重启整个 bat**，不是只杀 python |
-| 检索超时/熔断 | 看重排参数（候选数/长度），或临时 `RAG_RERANK_PROVIDER=none` |
+| 检索超时/熔断 | 服务端重排超 1200ms 会自动跳过保 RRF 顺序；若仍超时，压候选数/长度或临时 `RAG_RERANK_PROVIDER=none` |
 | 泛问题返回空 | `min_score=0.38` 语义闸门拦截，属正常行为（懒加载下空结果仅 ~16ms） |
 | 向量丢失 | `qqbot_rag_b` 元数据在，重跑 prepare-corpus + ingest_dir 重建 |
 | Tailscale IP 变 | 改 `.env.b` + 重启 bat + 改 bot `RAG_BASE_URL` 重启容器 |

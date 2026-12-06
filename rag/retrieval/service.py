@@ -10,9 +10,13 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 import time
 import uuid
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 
+from ..common import classifier as clf_mod
 from ..common import db, vector
 from ..common import rerank as rerank_mod
 from ..common.config import settings
@@ -29,8 +33,12 @@ _STOP = {"什么", "怎么", "多少", "哪个", "哪些", "如何", "为什么"
 _RERANKER = None
 _RERANKER_READY = False
 
-# 重排候选上限由配置控制（settings.rerank_candidates）：交叉编码逐条推理，候选越多延迟线性上涨
-# 2026-12-03 实测（本机 8 核 / 20 条候选 / 256 token）：1.5~3.3s，bot 侧 RAG_TIMEOUT_MS=2500 会超时
+# 重排时间预算（2026-12-04）：单线程池 + 超时放弃，慢重排不再拖垮整条检索链路。
+# 超时的后台任务自然跑完（结果丢弃）；在途期间新请求直接跳过重排，不排队、不重复推理。
+# 重排候选上限由配置控制（settings.rerank_candidates）：交叉编码逐条推理，候选越多延迟线性上涨。
+_RERANK_POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="rag-rerank")
+_RERANK_GUARD = threading.Lock()
+_RERANK_INFLIGHT: Future | None = None
 
 
 def _get_reranker():
@@ -39,6 +47,28 @@ def _get_reranker():
         _RERANKER = rerank_mod.build_reranker(settings)
         _RERANKER_READY = True
     return _RERANKER
+
+
+def _rerank_with_budget(rk, query: str, texts: list[str], budget_ms: int) -> list[float] | None:
+    """在预算内跑重排；超时/失败返回 None，调用方保留 RRF 顺序立即返回。
+
+    单线程池保证同时只有一个重排在跑：超时任务不会堆积，后续请求看到它还在
+    跑就直接跳过重排，把响应时间让给检索主链路（bot 侧 2500ms 硬超时）。
+    """
+    global _RERANK_INFLIGHT
+    with _RERANK_GUARD:
+        if _RERANK_INFLIGHT is not None and not _RERANK_INFLIGHT.done():
+            return None
+        _RERANK_INFLIGHT = _RERANK_POOL.submit(rk.score, query, texts)
+        future = _RERANK_INFLIGHT
+    try:
+        return future.result(timeout=max(1, budget_ms) / 1000.0)
+    except FutureTimeout:
+        log.warning("rerank exceeded %dms budget — keeping RRF order", budget_ms)
+        return None
+    except Exception as exc:  # noqa: BLE001 - rerank 是增益项，不是硬依赖
+        log.warning("rerank failed (%s) — keeping RRF order", exc)
+        return None
 
 
 def _tokens(text: str) -> set[str]:
@@ -105,7 +135,14 @@ def search(
     user_id: str | None = None,
     tenant: str | None = None,
     session_id: str = "",
+    recall_mode: str = "both",
 ) -> dict:
+    """recall_mode（2026-12-05，评测消融用）：both=双路（默认，线上行为不变）/
+    vector=只向量路 / fts=只 FTS 路。仅影响召回路，gate/RRF/重排口径不变，
+    保证三组消融除召回外完全一致。生产调用不传该参数。"""
+    recall_mode = (recall_mode or "both").strip().lower()
+    if recall_mode not in ("both", "vector", "fts"):
+        raise ValueError("recall_mode must be both/vector/fts")
     query = (query or "").strip()
     if not query:
         raise ValueError("empty query")
@@ -114,53 +151,55 @@ def search(
     started = time.perf_counter()
     trace_id = uuid.uuid4().hex[:16]
 
-    query_vector = embedder().embed_query(query)
-    if not query_vector:
-        raise RuntimeError("query embedding failed")
-    vector.ensure_collection(settings, len(query_vector))
-    # 召回走宽：向量路取 recall_vector_k（至少覆盖 top_k），FTS 路取 recall_fts_k
-    recall_k = max(settings.recall_vector_k, top_k)
-    raw = vector.search(settings, query_vector, recall_k, requester)
-    fts_rows = fts.search(settings, query, requester, settings.recall_fts_k)
-
     vector_items: list[dict] = []
-    for hit in raw:
-        payload = hit.payload or {}
-        score = float(hit.score)
-        if score < settings.min_score:
-            continue
-        overlap = _lexical_overlap(query, payload.get("text", ""))
-        if overlap < settings.lexical_min and score < 0.62:
-            continue
-        vector_items.append({
-            "chunk_id": payload.get("chunk_id", ""),
-            "doc_id": payload.get("doc_id", ""),
-            "doc_version": payload.get("doc_version", 0),
-            "score": round(score, 6),
-            "lexical_overlap": round(overlap, 4),
-            "retrieval_path": "vector+lexical-gate",
-            "title": payload.get("title", ""),
-            "text": payload.get("text", ""),
-            "tenant": payload.get("tenant", ""),
-        })
+    fts_rows: list[dict] = []
+    if recall_mode in ("both", "vector"):
+        query_vector = embedder().embed_query(query)
+        if not query_vector:
+            raise RuntimeError("query embedding failed")
+        vector.ensure_collection(settings, len(query_vector))
+        # 召回走宽：向量路取 recall_vector_k（至少覆盖 top_k）
+        recall_k = max(settings.recall_vector_k, top_k)
+        raw = vector.search(settings, query_vector, recall_k, requester)
+        for hit in raw:
+            payload = hit.payload or {}
+            score = float(hit.score)
+            if score < settings.min_score:
+                continue
+            overlap = _lexical_overlap(query, payload.get("text", ""))
+            if overlap < settings.lexical_min and score < 0.62:
+                continue
+            vector_items.append({
+                "chunk_id": payload.get("chunk_id", ""),
+                "doc_id": payload.get("doc_id", ""),
+                "doc_version": payload.get("doc_version", 0),
+                "score": round(score, 6),
+                "lexical_overlap": round(overlap, 4),
+                "retrieval_path": "vector+lexical-gate",
+                "title": payload.get("title", ""),
+                "text": payload.get("text", ""),
+                "tenant": payload.get("tenant", ""),
+            })
+    if recall_mode in ("both", "fts"):
+        fts_rows = fts.search(settings, query, requester, settings.recall_fts_k)
 
     fused = fuse_rrf(vector_items, fts_rows, settings.rrf_k)
     candidates = fused[:max(top_k, settings.rerank_candidates)]
 
-    # 精排：重排模型可用且候选 > 1 才跑；失败只记 warn，保 RRF 顺序
+    # 精排：重排模型可用且候选 > 1 才跑；超时/失败只记 warn，保 RRF 顺序立即返回
     # （懒加载放在这里：没有候选时不必把 267M 的重排模型拉进内存，首次请求也不用等它）
-    rk = None
+    reranked = False
     if len(candidates) > 1:
         rk = _get_reranker()
         if rk is not None:
-            try:
-                scores = rk.score(query, [c["text"] for c in candidates])
+            scores = _rerank_with_budget(rk, query, [c["text"] for c in candidates],
+                                         settings.rerank_timeout_ms)
+            if scores is not None:
                 for c, s in zip(candidates, scores):
                     c["rerank_score"] = round(float(s), 6)
                     c["retrieval_path"] += "+rerank"
                 candidates.sort(key=lambda c: c["rerank_score"], reverse=True)
-            except Exception as exc:  # noqa: BLE001 - rerank 是增益项，不是硬依赖
-                log.warning("rerank failed (%s) — keeping RRF order", exc)
+                reranked = True
 
     results = candidates[:top_k]
     for item in results:
@@ -176,9 +215,9 @@ def search(
         index_version = db.get_index_version(s)
     took_ms = int((time.perf_counter() - started) * 1000)
     dual = sum(1 for it in results if it["retrieval_path"].startswith("hybrid"))
-    log.info("search trace=%s tenant=%s top_k=%d vector=%d fts=%d dual=%d rerank=%s hits=%d took=%dms",
-             trace_id, requester, top_k, len(vector_items), len(fts_rows), dual,
-             "on" if rk else "off", len(results), took_ms)
+    log.info("search trace=%s tenant=%s recall=%s top_k=%d vector=%d fts=%d dual=%d rerank=%s hits=%d took=%dms",
+             trace_id, requester, recall_mode, top_k, len(vector_items), len(fts_rows), dual,
+             "on" if reranked else "off", len(results), took_ms)
     return {
         "query": query,
         "results": results,
@@ -186,6 +225,17 @@ def search(
         "trace_id": trace_id,
         "took_ms": took_ms,
         "session_id": session_id,
+        "recall_mode": recall_mode,
+    }
+
+
+def _decision_payload(decision) -> dict:
+    """决策结果进 /context 响应：need_rag 门 + topic 标签（供 bot 侧未来接线）。"""
+    return {
+        "need_rag": decision.need_rag,
+        "topic": decision.topic,
+        "confidence": round(float(decision.confidence), 4),
+        "source": decision.source,
     }
 
 
@@ -196,9 +246,28 @@ def context(
     tenant: str | None = None,
     max_chars: int | None = None,
     session_id: str = "",
+    recall_mode: str = "both",
 ) -> dict:
     max_chars = int(max_chars or settings.max_context_chars)
-    found = search(query, top_k=top_k, user_id=user_id, tenant=tenant, session_id=session_id)
+    # 决策门（2026-12-05）：高置信闲聊直接跳过检索（省整段召回+重排）；
+    # 分类器任何故障一律降级为「默认检索」，绝不阻断。
+    decision = clf_mod.classify_query(query)
+    if not decision.need_rag:
+        log.info("classifier gate: skip retrieval topic=%s conf=%.3f source=%s",
+                 decision.topic, decision.confidence, decision.source)
+        return {
+            "query": query,
+            "context": "",
+            "sources": [],
+            "chars": 0,
+            "index_version": 0,
+            "trace_id": "",
+            "took_ms": 0,
+            "recall_mode": recall_mode,
+            "decision": _decision_payload(decision),
+        }
+    found = search(query, top_k=top_k, user_id=user_id, tenant=tenant,
+                   session_id=session_id, recall_mode=recall_mode)
     blocks: list[str] = []
     sources: list[dict] = []
     used = 0
@@ -232,6 +301,8 @@ def context(
         "index_version": found["index_version"],
         "trace_id": found["trace_id"],
         "took_ms": found["took_ms"],
+        "recall_mode": found["recall_mode"],
+        "decision": _decision_payload(decision),
     }
 
 

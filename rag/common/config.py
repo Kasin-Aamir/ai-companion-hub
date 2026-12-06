@@ -8,6 +8,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.getenv("RAG_DATA_DIR", str(REPO_ROOT / "data" / "rag")))
+# 本地模型统一放 E 盘（2026-12-05 用户定案）；可用 RAG_MODELS_DIR 覆盖
+MODELS_DIR = Path(os.getenv("RAG_MODELS_DIR", "<LOCAL_PATH>/models"))
 
 
 def _read_zhipu_key() -> str:
@@ -63,6 +65,14 @@ class Settings:
     # 重排候选数：交叉编码是逐条 pair 推理，候选越多延迟线性上涨（20 条实测 1.5~3.3s）。
     # 取 12 条在"能压掉噪音"和"不拖慢整轮检索"之间折中。
     rerank_candidates: int = 12
+    # 重排时间预算（2026-12-04）：超时就放弃重排、保留 RRF 顺序立即返回。
+    # 避免重排慢把整个 HTTP 请求拖过 bot 的 RAG_TIMEOUT_MS=2500 触发整条 RAG 熔断。
+    rerank_timeout_ms: int = 1200
+    # 决策分类器（2026-12-05）：消息进检索前先分类要不要注入上下文。
+    # 零成本路线：复用 BGE embedder 质心分类；need_rag=False 仅在高置信闲聊时给出，
+    # 分类器异常/超时一律降级为「默认检索」，绝不阻断检索。
+    classifier_enabled: bool = True
+    classifier_chat_threshold: float = 0.55  # chat 质心余弦达到此值才跳过检索
 
     @property
     def embed_provider_effective(self) -> str:
@@ -88,11 +98,11 @@ def load_settings() -> Settings:
         embed_provider=os.getenv("RAG_EMBED_PROVIDER", "auto").strip().lower(),
         embed_model=os.getenv("RAG_EMBED_MODEL", "embedding-3"),
         embed_model_path=os.getenv(
-            "RAG_EMBED_MODEL_PATH", str(REPO_ROOT / "data" / "models" / "bge-small-zh-v1.5")
+            "RAG_EMBED_MODEL_PATH", str(MODELS_DIR / "bge-small-zh-v1.5")
         ),
         embed_device=os.getenv("RAG_EMBED_DEVICE", "cpu"),
         embed_onnx_path=os.getenv(
-            "RAG_EMBED_ONNX_PATH", str(REPO_ROOT / "data" / "models" / "bge-small-zh-v1.5-onnx")
+            "RAG_EMBED_ONNX_PATH", str(MODELS_DIR / "bge-small-zh-v1.5-onnx")
         ),
         embed_max_length=int(os.getenv("RAG_EMBED_MAX_LENGTH", "512")),
         embed_threads=int(os.getenv("RAG_EMBED_THREADS", "0")),
@@ -110,7 +120,7 @@ def load_settings() -> Settings:
         rrf_k=int(os.getenv("RAG_RRF_K", "60")),
         rerank_provider=os.getenv("RAG_RERANK_PROVIDER", "none").strip().lower(),
         rerank_model_path=os.getenv(
-            "RAG_RERANK_MODEL_PATH", str(REPO_ROOT / "data" / "models" / "bge-reranker-base-onnx")
+            "RAG_RERANK_MODEL_PATH", str(MODELS_DIR / "bge-reranker-base-onnx")
         ),
         rerank_max_length=int(os.getenv("RAG_RERANK_MAX_LENGTH", "256")),
         rerank_threads=int(os.getenv("RAG_RERANK_THREADS", "0")),
@@ -120,6 +130,9 @@ def load_settings() -> Settings:
         rerank_api_style=os.getenv("RAG_RERANK_API_STYLE", "siliconflow").strip().lower(),
         rerank_api_timeout=int(os.getenv("RAG_RERANK_API_TIMEOUT", "20")),
         rerank_candidates=int(os.getenv("RAG_RERANK_CANDIDATES", "12")),
+        rerank_timeout_ms=int(os.getenv("RAG_RERANK_TIMEOUT_MS", "1200")),
+        classifier_enabled=os.getenv("RAG_CLASSIFIER_ENABLED", "1").strip() not in ("0", "false", "no"),
+        classifier_chat_threshold=float(os.getenv("RAG_CLASSIFIER_CHAT_THRESHOLD", "0.55")),
     )
 
 

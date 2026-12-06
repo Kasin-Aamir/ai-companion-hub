@@ -85,6 +85,21 @@ curl -X POST http://127.0.0.1:8101/api/v1/documents \
 搜索结果字段：`chunk_id / doc_id / doc_version / score / vector_score / lexical_overlap / retrieval_path / rerank_score? / title / text / tenant`。
 `lexical_overlap` 是词面覆盖率，用于挡住“向量相似但没说到”的结果。
 
+### 决策分类器（零成本，2026-12-05 上线）
+
+消息进检索前先分类（`rag/common/classifier.py`）：复用常驻的 BGE embedder 把
+chat / knowledge / command 三类例句 embed 成质心，查询向量比余弦（CPU 5~15ms），
+输出两个决策：
+
+1. **need_rag**：高置信闲聊（chat 质心余弦 ≥ `RAG_CLASSIFIER_CHAT_THRESHOLD`，
+   默认 0.55）直接跳过整段检索，省召回+重排约 770ms；其余一律检索；
+2. **topic**：粗分类标签，随 `/context` 响应的 `decision` 字段带出（need_rag /
+   topic / confidence / source），供 bot 侧未来接线，当前 bot 路由不变。
+
+降级铁律：分类器异常 / 超时 / 关闭 → `need_rag=True`（默认检索），绝不阻断；
+低置信闲聊也按需要检索处理——宁可多检索，不可漏注入。
+环境变量：`RAG_CLASSIFIER_ENABLED`(1) / `RAG_CLASSIFIER_CHAT_THRESHOLD`(0.55)。
+
 ### 混合检索 + 重排（线上已全开）
 
 1. **双召回**：向量（Qdrant）之外多一路 MySQL ngram FULLTEXT（`sql/002_hybrid_fts.sql` 建
@@ -92,19 +107,22 @@ curl -X POST http://127.0.0.1:8101/api/v1/documents \
 2. **RRF 融合**（倒数排名，`RAG_RRF_K=60`）：只融合排名不比分数，对余弦/BM25 量纲差异免疫；
 3. **重排**（`RAG_RERANK_PROVIDER=local`，线上已开）：bge-reranker ONNX INT8 交叉编码
    精排前 12 条候选，再截取 top_k——召回走宽、精排走严。
-   模型缺失/推理失败自动降级回 RRF 顺序，检索不炸。
+   模型缺失/推理失败/超过时间预算自动降级回 RRF 顺序，检索不炸。
 
 相关环境变量：`RAG_RECALL_VECTOR_K`(20) / `RAG_RECALL_FTS_K`(10) / `RAG_RRF_K`(60) /
 `RAG_RERANK_PROVIDER`(local) / `RAG_RERANK_MODEL_PATH` / `RAG_RERANK_MAX_LENGTH`(192) /
-`RAG_RERANK_THREADS`(8) / `RAG_RERANK_CANDIDATES`(12)。
+`RAG_RERANK_THREADS`(8) / `RAG_RERANK_CANDIDATES`(12) / `RAG_RERANK_TIMEOUT_MS`(1200)。
 `retrieval_path` 取值：`vector` → `hybrid-rrf`（双路命中）→ `fts`（仅词面命中）→ 尾缀 `+rerank`。
 对外 `score` 字段 = **最终排序依据**（重排分优先，其次向量分，最后 RRF 分）。
 sqlite（本机单测）没有 MATCH...AGAINST，FTS 路自动退化为空，等同 vector-only。
 
-> 延迟约束：bot 侧 `RAG_TIMEOUT_MS=2500`。20 候选 / 256 token 实测 1.5~3.3s 会超时，
-> 所以压到 12 候选 / 192 token（p95 774ms）。改大参数前先想清楚这条线。
+> 延迟约束：bot 侧 `RAG_TIMEOUT_MS=2500` 是硬线。重排在服务端另有独立预算
+> `RAG_RERANK_TIMEOUT_MS=1200`（2026-12-04）：跑超时就丢结果、按 RRF 顺序立即返回，
+> 慢重排不会再拖过 bot 超时导致整条 RAG 熔断；后台超时的那次任务跑完即弃，
+> 在途期间新请求直接跳过重排，不排队堆积。20 候选 / 256 token 实测 1.5~3.3s，
+> 故压到 12 候选 / 192 token（p95 774ms）。
 
-**重排三种形态**（`RAG_RERANK_PROVIDER` 切换，失败一律降级回 RRF 顺序）：
+**重排三种形态**（`RAG_RERANK_PROVIDER` 切换，失败或超时一律降级回 RRF 顺序）：
 
 | provider | 说明 | 内存 | 适用 |
 |---|---|---|---|
@@ -169,7 +187,7 @@ sqlite（本机单测）没有 MATCH...AGAINST，FTS 路自动退化为空，等
 | `RAG_QDRANT_PATH` | `data/rag/qdrant` | 本地嵌入式目录（线上用 `data/rag/qdrant-bge`） |
 | `RAG_QDRANT_COLLECTION` | `rag_chunks` | 换 embedding 时换 collection（线上 `rag_chunks_bge_v1`） |
 | `RAG_EMBED_PROVIDER` | `auto` | `auto/local/hash/zhipu` |
-| `RAG_EMBED_MODEL_PATH` | `data/models/bge-small-zh-v1.5` | 本地模型目录 |
+| `RAG_EMBED_MODEL_PATH` | `<LOCAL_PATH>/models/bge-small-zh-v1.5` | 本地模型目录（统一放 E 盘，可用 RAG_MODELS_DIR 覆盖） |
 | `RAG_TOKEN` | 空 | 共享令牌；生产必须设置 |
 | `RAG_MIN_SCORE` | `0.38` | 向量相似度下限 |
 | `RAG_LEXICAL_MIN` | `0.18` | 查询词覆盖率下限（低于此且相似度 <0.62 则丢弃） |
@@ -185,7 +203,7 @@ sqlite（本机单测）没有 MATCH...AGAINST，FTS 路自动退化为空，等
 
 ## 当前限制
 
-1. 重排只精排前 12 条候选、截断 192 token——是 bot 2500ms 超时下的折中，不是最优精度。
+1. 重排只精排前 12 条候选、截断 192 token，且超过 1200ms 预算当次跳过——不是最优精度。
 2. 入库是同步执行；大文件会占住请求线程（任务表已留，后续可切队列）。
 3. 权限依赖内网可信调用，公网暴露前必须加身份鉴权。
 4. 只支持 md/txt/pdf/docx；扫描版 PDF 无 OCR（`.sql` 也不在白名单，DDL 要转 `.txt`）。

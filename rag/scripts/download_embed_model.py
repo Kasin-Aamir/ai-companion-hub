@@ -22,7 +22,7 @@ FILES = [
 ]
 
 ROOT = Path(__file__).resolve().parents[3]
-TARGET = ROOT / "data" / "models" / "bge-small-zh-v1.5"
+TARGET = Path("<LOCAL_PATH>/models/bge-small-zh-v1.5")
 BASE = "https://modelscope.cn/api/v1/models/{repo}/repo?Revision=master&FilePath={path}"
 
 

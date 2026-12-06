@@ -32,9 +32,23 @@ def _top_doc(results: list[dict]) -> str:
     return results[0].get("doc_id", "-") if results else "-"
 
 
+def _path_kind(item: dict) -> str:
+
+    path = str(item.get("retrieval_path") or "")
+    if path.startswith("hybrid"):
+        return "hybrid"
+    if path.startswith("vector"):
+        return "vector"
+    if path.startswith("fts"):
+        return "fts"
+    return "other"
+
+
 def evaluate(target, judge, cases: list[dict], top_k: int, run_judge: bool) -> dict:
     rows = []
     failures = []
+    path_counts = {"vector": 0, "fts": 0, "hybrid": 0, "other": 0}
+    dual_hit_queries = 0
     l2_chars: list[int] = []
     l2_traceable: list[float] = []
     l2_dupes: list[float] = []
@@ -51,6 +65,11 @@ def evaluate(target, judge, cases: list[dict], top_k: int, run_judge: bool) -> d
         results = found.get("results") or []
         doc_ids = [r.get("doc_id", "") for r in results]
         latency = float(found.get("took_ms") or 0)
+        kinds = [_path_kind(r) for r in results]
+        for kind in kinds:
+            path_counts[kind] += 1
+        if "hybrid" in kinds:
+            dual_hit_queries += 1
 
         ctx = target.context(question, 5, tenant)
         sources = ctx.get("sources") or []
@@ -153,6 +172,12 @@ def evaluate(target, judge, cases: list[dict], top_k: int, run_judge: bool) -> d
     result = {
         "summary": summary,
         "by_category": by_category,
+        "paths": {
+            "recall_mode": getattr(target, "recall_mode", "both"),
+            "counts": path_counts,
+            "dual_hit_queries": dual_hit_queries,
+            "total_hits": sum(path_counts.values()),
+        },
         "l2": {
             "avg_chars": round(metrics.mean(l2_chars), 1),
             "traceable_rate": metrics.mean(l2_traceable),
@@ -186,6 +211,8 @@ def main() -> int:
     parser.add_argument("--target", default="local")
     parser.add_argument("--dataset", default="all", choices=["all", "qa", "permissions"])
     parser.add_argument("--judge", default=None, help="rule|openai|none")
+    parser.add_argument("--recall-mode", default="both", choices=["both", "vector", "fts"],
+                        help="消融：both=双路(默认) / vector=只向量 / fts=只词面")
     parser.add_argument("--out", default="")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--baseline", default="")
@@ -194,6 +221,8 @@ def main() -> int:
 
     cfg = target_config(args.target)
     target = build_target(cfg)
+    if hasattr(target, "recall_mode"):
+        target.recall_mode = args.recall_mode
     status = {}
     try:
         status = target.status()
@@ -216,6 +245,7 @@ def main() -> int:
         "base_url": cfg.get("base_url", ""),
         "index_version": status.get("index_version", ""),
         "embedder": status.get("embedder", ""),
+        "recall_mode": args.recall_mode,
         "judge": judge.name if run_judge else "none",
         "started_at": started,
         "finished_at": now_iso(),
@@ -248,6 +278,8 @@ def main() -> int:
         "permission_leaks": s["permission_leaks"],
         "abstain_accuracy": round(s["abstain_accuracy"], 3),
         "p95_ms": s["latency_p95_ms"],
+        "recall_mode": args.recall_mode,
+        "dual_hit_queries": result["paths"]["dual_hit_queries"],
         "judge": result["l3"]["mode"],
     }, ensure_ascii=False, indent=2))
     return 2 if s["permission_leaks"] else 0

@@ -41,8 +41,8 @@ def cos(a, b) -> float:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--torch", default="data/models/bge-small-zh-v1.5")
-    ap.add_argument("--onnx", default="data/models/bge-small-zh-v1.5-onnx")
+    ap.add_argument("--torch", default="<LOCAL_PATH>/models/bge-small-zh-v1.5")
+    ap.add_argument("--onnx", default="<LOCAL_PATH>/models/bge-small-zh-v1.5-onnx")
     ap.add_argument("--min-cos", type=float, default=0.97)
     ap.add_argument("--max-rank-flips", type=int, default=2)
     args = ap.parse_args()

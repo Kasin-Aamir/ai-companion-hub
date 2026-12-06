@@ -74,6 +74,7 @@ public class BlogWishFeedService {
 
     /** 轮询 + 按 id 判新 + 推送；接口失败静默降级，下轮再试 */
     void pollAndAnnounce(List<BlogFeedService.FeedTarget> targets) {
+        if (sender.skipIfOffline("许愿墙播报")) return; // 掉线整轮跳过，恢复后下轮自然补发
         List<WishBrief> fetched = blogApiClient.fetchLatestWishes(FETCH_COUNT);
         if (fetched == null) return; // 许愿墙不可达：不发也不建基线（降级死命令）
         // 注意：空列表也是合法基线（许愿墙刚清空/没人许愿），必须落键，

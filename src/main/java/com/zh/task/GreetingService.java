@@ -124,6 +124,7 @@ public class GreetingService {
 
     /** 推送一档问候；全部目标投递成功才写防重键（有失败 → 同分钟下轮重试） */
     void announce(List<BlogFeedService.FeedTarget> targets, GreetSlot slot, String sentKey) {
+        if (sender.skipIfOffline("早晚问候")) return; // 掉线整轮跳过，防重键不写、恢复后自然补发
         boolean allOk = true;
         for (BlogFeedService.FeedTarget t : targets) {
             // 2026-11-16：私聊问候改成按人设现生成（固定文案与幽幽性格脱节）；群聊/生成失败回落配置文案

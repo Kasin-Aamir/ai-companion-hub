@@ -45,6 +45,9 @@ public class QQMessageSender {
     /** 离线拦截日志限频：离线期间调用方（如提醒 30s 重试）会反复撞闸，防刷屏 */
     private volatile long lastOfflineLogAt = 0L;
 
+    /** 主动通道整轮跳过日志限频（skipIfOffline 用） */
+    private volatile long lastSkipLogAt = 0L;
+
     /**
      * 建连或重连后由 NapCatClient 调用，更新发送出口持有的连接
      */
@@ -76,6 +79,23 @@ public class QQMessageSender {
     public boolean isReady() {
         WebSocketClient c = current;
         return c != null && c.isOpen() && accountOnline;
+    }
+
+    /**
+     * 主动通道统一闸门：WS 断开或账号离线时返回 true，调用方应整轮跳过
+     * （不调 LLM、不发送、不消耗重试次数），恢复后自动继续。
+     * 日志每分钟至多一条，避免掉线期间刷屏。
+     */
+    public boolean skipIfOffline(String task) {
+        if (isReady()) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastSkipLogAt > 60_000L) {
+            lastSkipLogAt = now;
+            log.warn("📡 {} 因账号离线/连接断开整轮跳过（恢复后自动继续）", task);
+        }
+        return true;
     }
 
     /**

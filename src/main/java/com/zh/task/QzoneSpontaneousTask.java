@@ -5,6 +5,7 @@ import com.zh.agent.service.AIService;
 import com.zh.config.QQBotProperties;
 import com.zh.entity.ChatLog;
 import com.zh.mapper.ChatLogMapper;
+import com.zh.client.QQMessageSender;
 import com.zh.qzone.QzoneAwareness;
 import com.zh.qzone.QzoneGate;
 import com.zh.qzone.QzonePoster;
@@ -51,6 +52,7 @@ public class QzoneSpontaneousTask {
     private static final int IMPULSE_JITTER_SECONDS = 360;
 
     private final AIService aiService;
+    private final QQMessageSender sender;
     private final QzonePoster qzonePoster;
     private final QzoneGate qzoneGate;
     private final QzoneAwareness qzoneAwareness;
@@ -65,6 +67,7 @@ public class QzoneSpontaneousTask {
             if (!bot.isQzoneEnabled()) {
                 return;
             }
+            if (sender.skipIfOffline("自发说说")) return; // 掉线整轮跳过：不调 LLM、不发表
             int hour = LocalTime.now().getHour();
             if (hour < WAKE_HOUR || hour >= SLEEP_HOUR) {
                 return;
@@ -80,6 +83,7 @@ public class QzoneSpontaneousTask {
             int jitter = random.nextInt(IMPULSE_JITTER_SECONDS + 1);
             CompletableFuture.delayedExecutor(jitter, TimeUnit.SECONDS).execute(() -> {
                 try {
+                    if (sender.skipIfOffline("自发说说延迟发表")) return;
                     int nowHour = LocalTime.now().getHour();
                     if (nowHour < WAKE_HOUR || nowHour >= SLEEP_HOUR) {
                         return;

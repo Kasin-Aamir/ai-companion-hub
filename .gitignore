@@ -105,3 +105,8 @@ deploy/server/bot-config.server.json
 deploy/server/frps/frps.ini
 deploy/*/docker-compose.yml
 deploy/*/*/docker-compose.yml
+
+# 构建产物与工具缓存
+blog-site.zip
+.playwright-cli/
+blog-site/v2.zip

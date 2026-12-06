@@ -86,6 +86,7 @@ public class BlogFeedService {
 
     /** 轮询 + 判新 + 推送；接口失败静默降级，下轮再试 */
     void pollAndAnnounce(List<FeedTarget> targets) {
+        if (sender.skipIfOffline("博客播报")) return; // 掉线整轮跳过，恢复后下轮自然补发
         List<PostBrief> fetched = blogApiClient.fetchLatest(FETCH_COUNT);
         if (fetched == null) return; // 博客不可达：不发也不动基线（降级死命令）
         // 注意：空列表也是合法基线（博客刚清空），必须落键，否则部署后第一篇真文章会被当冷启动静默吞掉。

@@ -54,6 +54,7 @@ public class ActiveChatTask {
      */
     @Scheduled(cron = "0 15,45 * * * ?")
     public void randomLifeEvent() {
+        if (sender.skipIfOffline("随机事件")) return; // 掉线整轮跳过：不调 LLM、不发送
         if (random.nextInt(100) > 20) return; // 20% 概率触发
 
         long master = bot.getMasterQq();
@@ -84,6 +85,7 @@ public class ActiveChatTask {
         CompletableFuture.delayedExecutor(delaySeconds, TimeUnit.SECONDS)
                 .execute(() -> {
                     // P3：延迟醒来必须重新校验（期间用户可能刚说过话/进入免打扰/额度用完）
+                    if (sender.skipIfOffline("随机事件延迟发送")) return;
                     ProactiveGate.Decision recheck = proactiveGate.canSend(master, "randomLifeEvent");
                     if (!recheck.allow()) {
                         log.info("🎲 随机事件延迟到期但闸门拦下（{}），放弃发送", recheck.reason());
@@ -109,6 +111,7 @@ public class ActiveChatTask {
     @Scheduled(cron = "0 0 15,21 * * ?")
     public void neglectSulkTask() {
         try {
+            if (sender.skipIfOffline("冷落查岗")) return;
             long master = bot.getMasterQq();
 
             // P3：查岗前先过闸（用户刚说过话/免打扰/日上限都不查，宁可不发）
@@ -153,6 +156,7 @@ public class ActiveChatTask {
      */
     @Scheduled(cron = "0 */30 * * * ?")
     public void memoryRecallTask() {
+        if (sender.skipIfOffline("记忆回溯")) return;
         if (random.nextInt(100) >= 15) return; // 15% 概率触发
 
         try {
@@ -269,6 +273,13 @@ public class ActiveChatTask {
             text = tagParser.parse(text).cleanText();
             // 顺便把多出来的竖线 | 也清理一下，防止主动发消息时把竖线也暴露了
             text = text.replace("|", "，");
+        }
+
+        // 掉线时立即放弃（不空等 3×1min 重试），消息留在历史里等连接恢复后的下一轮
+        if (sender.skipIfOffline("主动消息发送")) {
+            historyStore.removeLastAssistantIfMatches(
+                    com.zh.state.HistoryStore.sessionKeyOf(userId, false, 0L), text);
+            return;
         }
 
         for (int i = 0; i < SEND_RETRIES; i++) {

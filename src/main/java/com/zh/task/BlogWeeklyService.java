@@ -76,6 +76,7 @@ public class BlogWeeklyService {
 
     /** 拉数据聚合 → 推送；全部目标投递成功才写防重键+快照（有失败 → 同分钟下轮重试） */
     void collectAndAnnounce(List<BlogFeedService.FeedTarget> targets, String sentKey) {
+        if (sender.skipIfOffline("博客周报")) return; // 掉线整轮跳过，防重键不写、恢复后自然补发
         List<PostBrief> posts = blogApiClient.fetchLatest(FETCH_COUNT);
         List<WishBrief> wishes = blogApiClient.fetchLatestWishes(FETCH_COUNT);
         if (posts == null) posts = List.of(); // 博客接口挂：文章段降级为 0，愿望段照报

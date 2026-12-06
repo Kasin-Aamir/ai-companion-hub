@@ -122,10 +122,13 @@ public class ReminderService {
 
     // ===== 到期扫描 =====
 
-    /** 每 30s 扫一次到期 PENDING 提醒并发送；发送失败保留 PENDING 计数重试，连续 3 次放弃 */
+    /** 每 30s 扫一次到期 PENDING 提醒并发送；发送失败保留 PENDING 计数重试，连续 3 次放弃。
+     *  掉线（WS 断/账号离线）期间整轮跳过：PENDING 原样保留、不消耗 fail_count，
+     *  恢复在线后自然补发——否则掉线 90 秒就把闹钟烧死了（静默丢失）。 */
     @Scheduled(fixedDelay = 30_000, initialDelay = 30_000)
     public void scanAndFire() {
         if (!bot.isReminderEnabled()) return;
+        if (sender.skipIfOffline("到期提醒")) return;
         LocalDateTime now = LocalDateTime.now();
         fireMemoryFallback(now);
         if (!tableReady()) return;

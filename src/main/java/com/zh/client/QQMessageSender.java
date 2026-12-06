@@ -30,6 +30,8 @@ public class QQMessageSender {
 
     private volatile long lastOfflineLogAt = 0L;
 
+    private volatile long lastSkipLogAt = 0L;
+
     public void register(WebSocketClient client) {
         this.current = client;
     }
@@ -49,6 +51,18 @@ public class QQMessageSender {
     public boolean isReady() {
         WebSocketClient c = current;
         return c != null && c.isOpen() && accountOnline;
+    }
+
+    public boolean skipIfOffline(String task) {
+        if (isReady()) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastSkipLogAt > 60_000L) {
+            lastSkipLogAt = now;
+            log.warn("{} 因账号离线/连接断开整轮跳过（恢复后自动继续）", task);
+        }
+        return true;
     }
 
     private boolean offlineBlocked() {

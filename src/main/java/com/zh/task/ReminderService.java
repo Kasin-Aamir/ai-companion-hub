@@ -111,6 +111,7 @@ public class ReminderService {
     @Scheduled(fixedDelay = 30_000, initialDelay = 30_000)
     public void scanAndFire() {
         if (!bot.isReminderEnabled()) return;
+        if (sender.skipIfOffline("到期提醒")) return;
         LocalDateTime now = LocalDateTime.now();
         fireMemoryFallback(now);
         if (!tableReady()) return;

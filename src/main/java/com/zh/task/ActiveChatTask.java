@@ -54,6 +54,7 @@ public class ActiveChatTask {
 
     @Scheduled(cron = "0 15,45 * * * ?")
     public void randomLifeEvent() {
+        if (sender.skipIfOffline("随机事件")) return;
         if (random.nextInt(100) > 20) return;
 
         long master = bot.getMasterQq();
@@ -80,6 +81,7 @@ public class ActiveChatTask {
         CompletableFuture.delayedExecutor(delaySeconds, TimeUnit.SECONDS)
                 .execute(() -> {
 
+                    if (sender.skipIfOffline("随机事件延迟发送")) return;
                     ProactiveGate.Decision recheck = proactiveGate.canSend(master, "randomLifeEvent");
                     if (!recheck.allow()) {
                         log.info("随机事件延迟到期但闸门拦下（{}），放弃发送", recheck.reason());
@@ -101,6 +103,7 @@ public class ActiveChatTask {
     @Scheduled(cron = "0 0 15,21 * * ?")
     public void neglectSulkTask() {
         try {
+            if (sender.skipIfOffline("冷落查岗")) return;
             long master = bot.getMasterQq();
 
             ProactiveGate.Decision gate = proactiveGate.canSend(master, "neglectSulk");
@@ -141,6 +144,7 @@ public class ActiveChatTask {
 
     @Scheduled(cron = "0 */30 * * * ?")
     public void memoryRecallTask() {
+        if (sender.skipIfOffline("记忆回溯")) return;
         if (random.nextInt(100) >= 15) return;
 
         try {
@@ -245,6 +249,12 @@ public class ActiveChatTask {
             text = tagParser.parse(text).cleanText();
 
             text = text.replace("|", "，");
+        }
+
+        if (sender.skipIfOffline("主动消息发送")) {
+            historyStore.removeLastAssistantIfMatches(
+                    com.zh.state.HistoryStore.sessionKeyOf(userId, false, 0L), text);
+            return;
         }
 
         for (int i = 0; i < SEND_RETRIES; i++) {

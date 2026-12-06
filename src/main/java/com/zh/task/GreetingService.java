@@ -111,6 +111,7 @@ public class GreetingService {
     }
 
     void announce(List<BlogFeedService.FeedTarget> targets, GreetSlot slot, String sentKey) {
+        if (sender.skipIfOffline("早晚问候")) return;
         boolean allOk = true;
         for (BlogFeedService.FeedTarget t : targets) {
 

@@ -182,19 +182,7 @@ public class QQBotProperties {
 
     private Integer flashbackMaxPick;
 
-    private boolean blogInfoEnabled = false;
-
-    private String blogApiUrl = "http://127.0.0.1:8080/api/blog";
-
     private String blogSiteUrl = "https://example.com";
-
-    private int blogInfoCount = 5;
-
-    private boolean blogFeedEnabled = false;
-
-    private String blogFeedTargets = "";
-
-    private int blogFeedIntervalMinutes = 15;
 
     private boolean blogWishEnabled = false;
 
@@ -202,21 +190,10 @@ public class QQBotProperties {
 
     private int blogWishDailyLimit = 3;
 
-    private boolean blogWishFeedEnabled = false;
-
-    private String blogWishFeedTargets = "";
-
-    private int blogWishFeedIntervalMinutes = 30;
-
     private boolean greetingEnabled = false;
 
     private String greetingTargets = "";
 
     private String greetingSchedule = "";
 
-    private boolean blogWeeklyEnabled = false;
-
-    private String blogWeeklyTargets = "";
-
-    private String blogWeeklyCron = "";
 }

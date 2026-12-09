@@ -149,7 +149,7 @@ public class WishApiClient {
     }
 
     public String wishWallUrl() {
-        return BlogApiClient.normalizeSite(bot.getBlogSiteUrl()) + "/v2/wish.html";
+        return normalizeSite(bot.getBlogSiteUrl()) + "/v2/wish.html";
     }
 
     public static String renderReply(String wallUrl, String content, int remaining) {
@@ -186,6 +186,12 @@ public class WishApiClient {
 
     private static final java.util.regex.Pattern WISH_INPUT =
             java.util.regex.Pattern.compile("许愿\\s*(?:([^:：]{1,12})[:：])?\\s*(.+)");
+
+    private static String normalizeSite(String base) {
+        if (base == null || base.isBlank()) return "https://example.com";
+        String b = base.trim();
+        return b.endsWith("/") ? b.substring(0, b.length() - 1) : b;
+    }
 
     private static String normalizeBase(String base) {
         String b = base == null ? "" : base.trim();

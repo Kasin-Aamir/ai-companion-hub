@@ -3,6 +3,7 @@ package com.zh.task;
 import com.zh.client.QQMessageSender;
 import com.zh.agent.service.AIService;
 import com.zh.config.QQBotProperties;
+import com.zh.service.FeedTargets;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -57,7 +58,7 @@ public class GreetingService {
     @Scheduled(fixedDelay = 60_000, initialDelay = 90_000)
     public void tick() {
         if (!bot.isGreetingEnabled()) return;
-        List<BlogFeedService.FeedTarget> targets = BlogFeedService.parseTargets(bot.getGreetingTargets());
+        List<FeedTargets.FeedTarget> targets = FeedTargets.parse(bot.getGreetingTargets());
         if (targets.isEmpty()) return;
         List<GreetSlot> slots = parseSchedule(bot.getGreetingSchedule());
         if (slots.isEmpty()) return;
@@ -110,10 +111,10 @@ public class GreetingService {
         return t;
     }
 
-    void announce(List<BlogFeedService.FeedTarget> targets, GreetSlot slot, String sentKey) {
+    void announce(List<FeedTargets.FeedTarget> targets, GreetSlot slot, String sentKey) {
         if (sender.skipIfOffline("早晚问候")) return;
         boolean allOk = true;
-        for (BlogFeedService.FeedTarget t : targets) {
+        for (FeedTargets.FeedTarget t : targets) {
 
             String text = "group".equals(t.type()) ? slot.text() : generateGreeting(slot);
             boolean ok = "group".equals(t.type())

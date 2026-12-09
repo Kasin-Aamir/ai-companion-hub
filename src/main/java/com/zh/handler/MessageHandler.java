@@ -56,7 +56,6 @@ public class MessageHandler {
     private final com.zh.task.GamificationService gamificationService;
     private final com.zh.service.WordCloudService wordCloudService;
     private final com.zh.task.FlashbackService flashbackService;
-    private final com.zh.agent.service.BlogApiClient blogApiClient;
     private final com.zh.agent.service.WishApiClient wishApiClient;
     private final ReplyTagParser tagParser = new ReplyTagParser();
     private final ObjectMapper mapper = new ObjectMapper();
@@ -110,7 +109,6 @@ public class MessageHandler {
                           com.zh.task.GamificationService gamificationService,
                           com.zh.task.FlashbackService flashbackService,
                           com.zh.service.WordCloudService wordCloudService,
-                          com.zh.agent.service.BlogApiClient blogApiClient,
                           com.zh.agent.service.WishApiClient wishApiClient,
                           @org.springframework.beans.factory.annotation.Qualifier("mediaExecutor") ExecutorService mediaExecutor) {
         this.aiService = aiService;
@@ -133,7 +131,6 @@ public class MessageHandler {
         this.gamificationService = gamificationService;
         this.flashbackService = flashbackService;
         this.wordCloudService = wordCloudService;
-        this.blogApiClient = blogApiClient;
         this.wishApiClient = wishApiClient;
         this.mediaExecutor = mediaExecutor;
     }
@@ -506,20 +503,6 @@ public class MessageHandler {
         return true;
     }
 
-    private static final Pattern BLOG_CMD =
-            Pattern.compile("最新文章|最新博客|博客更新|^博客$|看看博客|博客里(有|写)(了|啥|什么)?");
-
-    private boolean handleBlogCommand(ChatSession session, long userId, String rawMessage) {
-        if (!bot.isBlogInfoEnabled()) return false;
-        String trimmed = rawMessage == null ? "" : rawMessage.trim();
-        if (!BLOG_CMD.matcher(trimmed).find()) return false;
-        java.util.List<com.zh.agent.service.BlogApiClient.PostBrief> posts =
-                blogApiClient.fetchLatest(bot.getBlogInfoCount());
-        if (posts == null || posts.isEmpty()) return false;
-        sendBySession(session, userId, com.zh.agent.service.BlogApiClient.render(bot.getBlogSiteUrl(), posts));
-        return true;
-    }
-
     private void sendBySession(ChatSession session, long userId, String text) {
         if (session.isGroup()) sender.sendGroup(session.getGroupId(), text);
         else sender.sendPrivate(userId, text);
@@ -666,8 +649,6 @@ public class MessageHandler {
             if (handleFlashbackCommand(session, userId, userText)) return;
 
             if (handleFriendshipCommand(session, userId, userText)) return;
-
-            if (handleBlogCommand(session, userId, userText)) return;
 
             if (handleWishCommand(session, userId, userText, nickname)) return;
 

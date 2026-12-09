@@ -60,10 +60,6 @@ public class PetPushService {
         broadcast(PetEventCodec.mediaWatch(platform, count, title));
     }
 
-    public void onBlogEvent(String kind, String title) {
-        broadcast(PetEventCodec.blogEvent(kind, title));
-    }
-
     public void callReply(String text) {
         broadcast(PetEventCodec.callReply(text));
     }

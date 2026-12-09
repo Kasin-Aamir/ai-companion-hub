@@ -24,7 +24,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ConfigController {
 
-    private final LlmProperties zhipuProperties;
+    private final LlmProperties llmProperties;
     private final QQBotProperties botProperties;
     private final TtsProperties ttsProperties;
     private final com.zh.media.MediaPushService mediaPushService;
@@ -50,7 +50,6 @@ public class ConfigController {
     public Map<String, Object> saveConfig(@RequestBody Map<String, String> newConfig) {
         Map<String, Object> result = new HashMap<>();
         try {
-
             File file = new File(CONFIG_FILE);
             Map<String, Object> merged = new HashMap<>();
             if (file.exists()) {
@@ -61,6 +60,10 @@ public class ConfigController {
                 }
             }
             merged.putAll(newConfig);
+
+            if (merged.containsKey("apiKey")) {
+                merged.remove("zhipuKey");
+            }
             writeConfigAtomically(file, merged);
 
             Map<String, String> effective = new HashMap<>();
@@ -118,16 +121,21 @@ public class ConfigController {
     private void applyConfig(Map<String, String> config) {
 
         if (config.containsKey("model") && !config.get("model").isBlank()) {
-            zhipuProperties.setModel(config.get("model"));
+            llmProperties.setModel(config.get("model"));
         }
-        if (config.containsKey("zhipuKey") && !config.get("zhipuKey").isBlank()) {
-            zhipuProperties.setApiKey(config.get("zhipuKey"));
+
+        String llmKey = config.get("apiKey");
+        if (llmKey == null || llmKey.isBlank()) {
+            llmKey = config.get("zhipuKey");
+        }
+        if (llmKey != null && !llmKey.isBlank()) {
+            llmProperties.setApiKey(llmKey);
         }
         if (config.containsKey("apiUrl") && !config.get("apiUrl").isBlank()) {
-            zhipuProperties.setApiUrl(config.get("apiUrl"));
+            llmProperties.setApiUrl(config.get("apiUrl"));
         }
         if (config.containsKey("model") && !config.get("model").isBlank()) {
-            zhipuProperties.setModel(config.get("model"));
+            llmProperties.setModel(config.get("model"));
         }
 
         if (config.containsKey("ttsKey") && !config.get("ttsKey").isBlank()) {
@@ -259,20 +267,20 @@ public class ConfigController {
         applyInt(config, "petScreenDailyLimit", botProperties::setPetScreenDailyLimit);
 
         if (config.containsKey("visionModel") && !config.get("visionModel").isBlank()) {
-            zhipuProperties.setVisionModel(config.get("visionModel").trim());
+            llmProperties.setVisionModel(config.get("visionModel").trim());
         }
 
         if (config.containsKey("webSearchEnabled") && !config.get("webSearchEnabled").isBlank()) {
-            zhipuProperties.setWebSearchEnabled(Boolean.parseBoolean(config.get("webSearchEnabled").trim()));
+            llmProperties.setWebSearchEnabled(Boolean.parseBoolean(config.get("webSearchEnabled").trim()));
         }
         if (config.containsKey("tavilyKey")) {
-            zhipuProperties.setTavilyKey(config.get("tavilyKey").trim());
+            llmProperties.setTavilyKey(config.get("tavilyKey").trim());
         }
         if (config.containsKey("tavilyApiUrl") && !config.get("tavilyApiUrl").isBlank()) {
-            zhipuProperties.setTavilyApiUrl(config.get("tavilyApiUrl").trim());
+            llmProperties.setTavilyApiUrl(config.get("tavilyApiUrl").trim());
         }
         if (config.containsKey("webSearchEngine") && !config.get("webSearchEngine").isBlank()) {
-            zhipuProperties.setWebSearchEngine(config.get("webSearchEngine").trim());
+            llmProperties.setWebSearchEngine(config.get("webSearchEngine").trim());
         }
 
         if (config.containsKey("qzoneEnabled") && !config.get("qzoneEnabled").isBlank()) {
@@ -396,25 +404,9 @@ public class ConfigController {
         applyInt(config, "flashbackMaxLength", botProperties::setFlashbackMaxLength);
         applyInt(config, "flashbackMaxPick", botProperties::setFlashbackMaxPick);
 
-        if (config.containsKey("blogInfoEnabled") && !config.get("blogInfoEnabled").isBlank()) {
-            botProperties.setBlogInfoEnabled(Boolean.parseBoolean(config.get("blogInfoEnabled").trim()));
-        }
-        if (config.containsKey("blogApiUrl") && !config.get("blogApiUrl").isBlank()) {
-            botProperties.setBlogApiUrl(config.get("blogApiUrl").trim());
-        }
         if (config.containsKey("blogSiteUrl") && !config.get("blogSiteUrl").isBlank()) {
             botProperties.setBlogSiteUrl(config.get("blogSiteUrl").trim());
         }
-        applyInt(config, "blogInfoCount", botProperties::setBlogInfoCount);
-
-        if (config.containsKey("blogFeedEnabled") && !config.get("blogFeedEnabled").isBlank()) {
-            botProperties.setBlogFeedEnabled(Boolean.parseBoolean(config.get("blogFeedEnabled").trim()));
-        }
-        if (config.containsKey("blogFeedTargets")) {
-            String raw = config.get("blogFeedTargets");
-            botProperties.setBlogFeedTargets(raw == null ? "" : raw.trim());
-        }
-        applyInt(config, "blogFeedIntervalMinutes", botProperties::setBlogFeedIntervalMinutes);
 
         if (config.containsKey("blogWishEnabled") && !config.get("blogWishEnabled").isBlank()) {
             botProperties.setBlogWishEnabled(Boolean.parseBoolean(config.get("blogWishEnabled").trim()));
@@ -423,15 +415,6 @@ public class ConfigController {
             botProperties.setBlogWishApiUrl(config.get("blogWishApiUrl").trim());
         }
         applyInt(config, "blogWishDailyLimit", botProperties::setBlogWishDailyLimit);
-
-        if (config.containsKey("blogWishFeedEnabled") && !config.get("blogWishFeedEnabled").isBlank()) {
-            botProperties.setBlogWishFeedEnabled(Boolean.parseBoolean(config.get("blogWishFeedEnabled").trim()));
-        }
-        if (config.containsKey("blogWishFeedTargets")) {
-            botProperties.setBlogWishFeedTargets(config.get("blogWishFeedTargets") == null
-                    ? "" : config.get("blogWishFeedTargets").trim());
-        }
-        applyInt(config, "blogWishFeedIntervalMinutes", botProperties::setBlogWishFeedIntervalMinutes);
 
         if (config.containsKey("greetingEnabled") && !config.get("greetingEnabled").isBlank()) {
             botProperties.setGreetingEnabled(Boolean.parseBoolean(config.get("greetingEnabled").trim()));
@@ -445,17 +428,6 @@ public class ConfigController {
                     ? "" : config.get("greetingSchedule").trim());
         }
 
-        if (config.containsKey("blogWeeklyEnabled") && !config.get("blogWeeklyEnabled").isBlank()) {
-            botProperties.setBlogWeeklyEnabled(Boolean.parseBoolean(config.get("blogWeeklyEnabled").trim()));
-        }
-        if (config.containsKey("blogWeeklyTargets")) {
-            botProperties.setBlogWeeklyTargets(config.get("blogWeeklyTargets") == null
-                    ? "" : config.get("blogWeeklyTargets").trim());
-        }
-        if (config.containsKey("blogWeeklyCron")) {
-            botProperties.setBlogWeeklyCron(config.get("blogWeeklyCron") == null
-                    ? "" : config.get("blogWeeklyCron").trim());
-        }
     }
 
     private void applyInt(Map<String, String> config, String key, java.util.function.IntConsumer setter) {

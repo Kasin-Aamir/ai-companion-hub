@@ -108,14 +108,6 @@ public class PetEventCodec {
         return node.toString();
     }
 
-    public static String blogEvent(String kind, String title) {
-        ObjectNode node = MAPPER.createObjectNode();
-        node.put("type", "blog_event");
-        node.put("kind", clamp(kind));
-        node.put("title", clamp(title));
-        return node.toString();
-    }
-
     public static PetCommand decode(String payload) {
         if (payload == null || payload.isBlank()) return null;
         try {

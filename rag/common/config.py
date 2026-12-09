@@ -9,7 +9,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.getenv("RAG_DATA_DIR", str(REPO_ROOT / "data" / "rag")))
 # 本地模型统一放 E 盘（2026-12-05 用户定案）；可用 RAG_MODELS_DIR 覆盖
-MODELS_DIR = Path(os.getenv("RAG_MODELS_DIR", str(DATA_DIR / "models")))
+MODELS_DIR = Path(os.getenv("RAG_MODELS_DIR", str(REPO_ROOT / "data" / "models")))
 
 
 def _read_api_key() -> str:

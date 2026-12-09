@@ -1,17 +1,89 @@
 {
   "version": "rag-eval-seed-v1",
   "docs": [
-    {"doc_id": "doc-001", "title": "许愿墙（B2）", "tenant": "public", "version": 1, "path": "doc-001.md"},
-    {"doc_id": "doc-002", "title": "今日运势（§15）", "tenant": "public", "version": 1, "path": "doc-002.md"},
-    {"doc_id": "doc-003", "title": "今天吃什么（§15）", "tenant": "public", "version": 1, "path": "doc-003.md"},
-    {"doc_id": "doc-004", "title": "回忆杀（§16）", "tenant": "public", "version": 1, "path": "doc-004.md"},
-    {"doc_id": "doc-005", "title": "生图", "tenant": "public", "version": 1, "path": "doc-005.md"},
-    {"doc_id": "doc-006", "title": "语音合成（TTS）", "tenant": "public", "version": 1, "path": "doc-006.md"},
-    {"doc_id": "doc-007", "title": "用户记忆", "tenant": "public", "version": 1, "path": "doc-007.md"},
-    {"doc_id": "doc-008", "title": "部署与端口", "tenant": "public", "version": 1, "path": "doc-008.md"},
-    {"doc_id": "doc-009", "title": "群聊行为", "tenant": "public", "version": 1, "path": "doc-009.md"},
-    {"doc_id": "doc-010", "title": "博客联动与桌宠", "tenant": "public", "version": 1, "path": "doc-010.md"},
-    {"doc_id": "doc-p-001", "title": "主人A的私人偏好", "tenant": "user:1001", "version": 1, "path": "doc-p-001.md"},
-    {"doc_id": "doc-p-002", "title": "主人B的私人日程", "tenant": "user:1002", "version": 1, "path": "doc-p-002.md"}
+    {
+      "doc_id": "doc-001",
+      "title": "许愿墙",
+      "tenant": "public",
+      "version": 1,
+      "path": "doc-001.md"
+    },
+    {
+      "doc_id": "doc-002",
+      "title": "今日运势",
+      "tenant": "public",
+      "version": 1,
+      "path": "doc-002.md"
+    },
+    {
+      "doc_id": "doc-003",
+      "title": "今天吃什么",
+      "tenant": "public",
+      "version": 1,
+      "path": "doc-003.md"
+    },
+    {
+      "doc_id": "doc-004",
+      "title": "回忆杀",
+      "tenant": "public",
+      "version": 1,
+      "path": "doc-004.md"
+    },
+    {
+      "doc_id": "doc-005",
+      "title": "生图",
+      "tenant": "public",
+      "version": 1,
+      "path": "doc-005.md"
+    },
+    {
+      "doc_id": "doc-006",
+      "title": "语音合成（TTS）",
+      "tenant": "public",
+      "version": 1,
+      "path": "doc-006.md"
+    },
+    {
+      "doc_id": "doc-007",
+      "title": "用户记忆",
+      "tenant": "public",
+      "version": 1,
+      "path": "doc-007.md"
+    },
+    {
+      "doc_id": "doc-008",
+      "title": "部署与端口",
+      "tenant": "public",
+      "version": 1,
+      "path": "doc-008.md"
+    },
+    {
+      "doc_id": "doc-009",
+      "title": "群聊行为",
+      "tenant": "public",
+      "version": 1,
+      "path": "doc-009.md"
+    },
+    {
+      "doc_id": "doc-010",
+      "title": "博客联动与桌宠",
+      "tenant": "public",
+      "version": 1,
+      "path": "doc-010.md"
+    },
+    {
+      "doc_id": "doc-p-001",
+      "title": "用户A的私人偏好",
+      "tenant": "user:1001",
+      "version": 1,
+      "path": "doc-p-001.md"
+    },
+    {
+      "doc_id": "doc-p-002",
+      "title": "用户B的私人日程",
+      "tenant": "user:1002",
+      "version": 1,
+      "path": "doc-p-002.md"
+    }
   ]
 }

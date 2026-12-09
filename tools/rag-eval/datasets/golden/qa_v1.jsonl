@@ -20,10 +20,10 @@
 {"qid": "Q020", "category": "fact", "question": "桌宠通过哪个路径与主程序联动？", "gold_doc_ids": ["doc-010"], "must_include": ["/ws/pet"], "expect_abstain": false, "tenant": "public"}
 {"qid": "Q021", "category": "multi", "question": "语音合成和生图分别依赖哪个本机服务？", "gold_doc_ids": ["doc-005", "doc-006"], "must_include": ["GPT-SoVITS", "ComfyUI"], "expect_abstain": false, "tenant": "public"}
 {"qid": "Q022", "category": "multi", "question": "运势和今天吃什么的随机种子分别由什么组成？", "gold_doc_ids": ["doc-002", "doc-003"], "must_include": ["日期", "重摇"], "expect_abstain": false, "tenant": "public"}
-{"qid": "Q023", "category": "multi", "question": "许愿直达和幽幽周报分别由什么控制？", "gold_doc_ids": ["doc-001", "doc-010"], "must_include": ["blogWishApiUrl", "blogWeeklyEnabled"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q023", "category": "multi", "question": "许愿直连和桌宠分别由什么配置、什么路由控制？", "gold_doc_ids": ["doc-001", "doc-010"], "must_include": ["blogWishApiUrl", "/ws/pet"], "expect_abstain": false, "tenant": "public"}
 {"qid": "Q024", "category": "multi", "question": "私聊记忆会不会出现在群聊里？涉及哪两条规则？", "gold_doc_ids": ["doc-007", "doc-009"], "must_include": ["不会", "群"], "expect_abstain": false, "tenant": "public"}
 {"qid": "Q025", "category": "multi", "question": "回忆杀取不到记录时和生图失败时，分别要求怎么处理？", "gold_doc_ids": ["doc-004", "doc-005"], "must_include": ["没有找到", "提示"], "expect_abstain": false, "tenant": "public"}
-{"qid": "Q026", "category": "multi", "question": "哪些博客联动功能默认关闭，开关名分别是什么？", "gold_doc_ids": ["doc-010"], "must_include": ["blogWeeklyEnabled", "greetingEnabled"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q026", "category": "multi", "question": "主动消息里哪个开关默认关闭，配置键是什么？", "gold_doc_ids": ["doc-010"], "must_include": ["greetingEnabled"], "expect_abstain": false, "tenant": "public"}
 {"qid": "Q027", "category": "multi", "question": "机器人后台和 NapCat 分别使用哪个端口？", "gold_doc_ids": ["doc-008"], "must_include": ["8080", "4100"], "expect_abstain": false, "tenant": "public"}
 {"qid": "Q028", "category": "multi", "question": "记忆系统的存储、召回和淘汰机制分别是什么？", "gold_doc_ids": ["doc-007"], "must_include": ["MySQL", "关键词", "衰减"], "expect_abstain": false, "tenant": "public"}
 {"qid": "Q029", "category": "multi", "question": "群聊里为什么不能称呼对方为主人，回复还要限制长度？", "gold_doc_ids": ["doc-009"], "must_include": ["群", "30 字"], "expect_abstain": false, "tenant": "public"}

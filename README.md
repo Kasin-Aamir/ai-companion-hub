@@ -25,7 +25,7 @@
 
 ## RAG 知识库
 
-`rag/` 是独立的 Python 服务，拆成两个进程，可同机也可分离部署（例如检索跑在本机显卡/CPU，bot 跑在云服务器，中间走 Tailscale）：
+`rag/` 是独立的 Python 服务，同一套服务可同机跑单进程，也可拆开分离部署（例如检索跑在本机显卡/CPU，bot 跑在云服务器，中间走内网 VPN）：
 
 ```
 文档 (md/txt/pdf/docx)
@@ -112,7 +112,7 @@ mysql -uroot -p qqbot < schema.sql
 cp src/main/resources/application.example.yml src/main/resources/application.yml
 #    用环境变量或直接填写：MYSQL_URL / DB_USERNAME / DB_PASSWORD / REDIS_HOST / REDIS_PORT
 cp bot-config.template.json bot-config.json
-#    至少填：apiKey、selfQq（机器人 QQ）、masterQq（主人 QQ）、napcatUrl、adminKey
+#    至少填：apiKey、selfQq（机器人 QQ）、masterQq（对方 QQ）、napcatUrl、adminKey
 
 # 3. 构建
 mvn clean package -DskipTests
@@ -161,7 +161,7 @@ NapCat 首次登录：`ssh -L 6099:127.0.0.1:6099 root@你的服务器` → 浏�
 - **`adminKey` 留空时后台接口不鉴权**，只适合本机调试。公网部署务必设置一个随机长串（自己设一个随机长串）。
 - 后台密钥同时支持 `X-Admin-Key` 头和 `?adminKey=` 查询参数（后者是给 `<img>` 这类无法带头的场景用的，会进访问日志）。
 - 3306 / 6379 / 4100 / 6099 在 compose 里只绑 `127.0.0.1`，别改。
-- RAG 的 `:8100` 若跨机暴露，必须带 `X-RAG-Token`，并只开在 Tailscale 等私网。
+- RAG 的 `:8100` 若跨机暴露，必须带 `X-RAG-Token`，并只开在内网 VPN 等私网。
 - `bot-config.json`、`application.yml`、`persona/profile.md`、`rag/.env*` 都已在 `.gitignore` 里，别提交。
 - 发现安全问题请按 `SECURITY.md` 的方式反馈，不要开公开 issue。
 

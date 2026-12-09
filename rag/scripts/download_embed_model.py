@@ -1,6 +1,7 @@
-"""Download BGE-small-zh-v1.5 from ModelScope into <LOCAL_PATH>/models (no cloud inference at runtime)."""
+"""Download BGE-small-zh-v1.5 from ModelScope into <repo>/data/models (no cloud inference at runtime)."""
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -21,7 +22,8 @@ FILES = [
 ]
 
 ROOT = Path(__file__).resolve().parents[3]
-TARGET = Path("<LOCAL_PATH>/models/bge-small-zh-v1.5")
+ROOT = Path(__file__).resolve().parents[2]
+TARGET = Path(os.getenv("RAG_MODELS_DIR", str(ROOT / "data" / "models"))) / "bge-small-zh-v1.5"
 BASE = "https://modelscope.cn/api/v1/models/{repo}/repo?Revision=master&FilePath={path}"
 
 

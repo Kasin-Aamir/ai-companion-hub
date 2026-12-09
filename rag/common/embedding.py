@@ -191,14 +191,15 @@ class OnnxBgeEmbedder(Embedder):
 
 
 class ZhipuEmbedder(Embedder):
+    """智谱 embedding 接口（OpenAI 兼容格式）；Key/URL 走通用 api_key / api_url。"""
     name = "zhipu"
 
     def __init__(self, settings: Settings, batch_size: int = 16) -> None:
-        if not settings.zhipu_key:
+        if not settings.embed_api_key:
             raise RuntimeError("zhipu embedding selected but no key available")
-        self.url = settings.zhipu_url
+        self.url = settings.embed_api_url
         self.model = settings.embed_model
-        self.key = settings.zhipu_key
+        self.key = settings.embed_api_key
         self.batch_size = batch_size
         self.dim = None
 

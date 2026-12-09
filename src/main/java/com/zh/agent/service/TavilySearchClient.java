@@ -39,15 +39,15 @@ public class TavilySearchClient {
         return query != null && NEWS_INTENT.matcher(query).find() ? "news" : "general";
     }
 
-    private final LlmProperties zhipu;
+    private final LlmProperties llm;
     private final OkHttpClient client = new OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(8, TimeUnit.SECONDS)
             .build();
     private final ObjectMapper mapper = new ObjectMapper();
 
-    public TavilySearchClient(LlmProperties zhipu) {
-        this.zhipu = zhipu;
+    public TavilySearchClient(LlmProperties llm) {
+        this.llm = llm;
     }
 
     /**
@@ -55,7 +55,7 @@ public class TavilySearchClient {
      * @return 注入文本；key 未配/失败/无结果返回 null（调用方降级）
      */
     public String searchBlock(String query) {
-        String key = zhipu.getTavilyKey();
+        String key = llm.getTavilyKey();
         if (key == null || key.isBlank()) return null;
         try {
             Map<String, Object> body = new HashMap<>();
@@ -69,7 +69,7 @@ public class TavilySearchClient {
             }
 
             Request request = new Request.Builder()
-                    .url(zhipu.getTavilyApiUrl())
+                    .url(llm.getTavilyApiUrl())
                     .addHeader("Authorization", "Bearer " + key.trim())
                     .post(RequestBody.create(mapper.writeValueAsString(body), MediaType.parse("application/json")))
                     .build();

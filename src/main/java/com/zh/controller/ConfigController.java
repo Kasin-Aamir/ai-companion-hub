@@ -19,7 +19,7 @@ import java.util.Map;
 public class ConfigController {
 
     // 注入所有需要的配置类
-    private final LlmProperties zhipuProperties;
+    private final LlmProperties llmProperties;
     private final QQBotProperties botProperties;
     private final TtsProperties ttsProperties;
     private final com.zh.media.MediaPushService mediaPushService;
@@ -57,6 +57,10 @@ public class ConfigController {
                 }
             }
             merged.putAll(newConfig);
+            // 新键统一为 apiKey；旧文件里的 zhipuKey 在保存时清掉，避免两份值并存
+            if (merged.containsKey("apiKey")) {
+                merged.remove("zhipuKey");
+            }
             writeConfigAtomically(file, merged);
 
             // applyConfig 仍按字符串键值处理（与原行为一致），null 值跳过避免 NPE
@@ -125,16 +129,21 @@ public class ConfigController {
     private void applyConfig(Map<String, String> config) {
         // 如果前端传来的 model 不是空的，才覆盖
         if (config.containsKey("model") && !config.get("model").isBlank()) {
-            zhipuProperties.setModel(config.get("model"));
+            llmProperties.setModel(config.get("model"));
         }
-        if (config.containsKey("zhipuKey") && !config.get("zhipuKey").isBlank()) {
-            zhipuProperties.setApiKey(config.get("zhipuKey"));
+        // 新键 apiKey；旧配置里的 zhipuKey 继续兼容读取
+        String llmKey = config.get("apiKey");
+        if (llmKey == null || llmKey.isBlank()) {
+            llmKey = config.get("zhipuKey");
+        }
+        if (llmKey != null && !llmKey.isBlank()) {
+            llmProperties.setApiKey(llmKey);
         }
         if (config.containsKey("apiUrl") && !config.get("apiUrl").isBlank()) {
-            zhipuProperties.setApiUrl(config.get("apiUrl"));
+            llmProperties.setApiUrl(config.get("apiUrl"));
         }
         if (config.containsKey("model") && !config.get("model").isBlank()) {
-            zhipuProperties.setModel(config.get("model"));
+            llmProperties.setModel(config.get("model"));
         }
 
         // 🚨 核心修复：TTS 语音配置的注入！！！
@@ -275,21 +284,21 @@ public class ConfigController {
         applyInt(config, "petScreenDailyLimit", botProperties::setPetScreenDailyLimit);
         // 视觉模型（屏幕吐槽/看图表情包都靠它）：空值会让 getVisionReply 直接失败，必须可配
         if (config.containsKey("visionModel") && !config.get("visionModel").isBlank()) {
-            zhipuProperties.setVisionModel(config.get("visionModel").trim());
+            llmProperties.setVisionModel(config.get("visionModel").trim());
         }
 
         // 联网搜索（RAG，新增）：开关 + Tavily key/端点 + 智谱 web_search 回落引擎
         if (config.containsKey("webSearchEnabled") && !config.get("webSearchEnabled").isBlank()) {
-            zhipuProperties.setWebSearchEnabled(Boolean.parseBoolean(config.get("webSearchEnabled").trim()));
+            llmProperties.setWebSearchEnabled(Boolean.parseBoolean(config.get("webSearchEnabled").trim()));
         }
         if (config.containsKey("tavilyKey")) {
-            zhipuProperties.setTavilyKey(config.get("tavilyKey").trim());
+            llmProperties.setTavilyKey(config.get("tavilyKey").trim());
         }
         if (config.containsKey("tavilyApiUrl") && !config.get("tavilyApiUrl").isBlank()) {
-            zhipuProperties.setTavilyApiUrl(config.get("tavilyApiUrl").trim());
+            llmProperties.setTavilyApiUrl(config.get("tavilyApiUrl").trim());
         }
         if (config.containsKey("webSearchEngine") && !config.get("webSearchEngine").isBlank()) {
-            zhipuProperties.setWebSearchEngine(config.get("webSearchEngine").trim());
+            llmProperties.setWebSearchEngine(config.get("webSearchEngine").trim());
         }
 
         // 说说/朋友圈开关（PLAN §12）：非法值静默忽略；自决日上限共用 applyInt

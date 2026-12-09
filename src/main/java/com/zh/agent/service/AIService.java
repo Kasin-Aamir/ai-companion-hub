@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class AIService {
 
-    private final LlmProperties zhipu;
+    private final LlmProperties llm;
     private final TtsProperties tts;
     private final QQBotProperties bot;
     private final HistoryStore historyStore;
@@ -62,7 +62,7 @@ public class AIService {
             "笨蛋主人，发消息这么慢，本小姐都等得快睡着了。"
     };
 
-    public AIService(LlmProperties zhipu,
+    public AIService(LlmProperties llm,
                      TtsProperties tts,
                      QQBotProperties bot,
                      HistoryStore historyStore,
@@ -76,7 +76,7 @@ public class AIService {
                      RagContextClient ragContext,
                      com.zh.agent.service.TokenUsageRecorder tokenRecorder,
                      @org.springframework.beans.factory.annotation.Qualifier("ioExecutor") java.util.concurrent.ExecutorService ioExecutor) {
-        this.zhipu = zhipu;
+        this.llm = llm;
         this.tts = tts;
         this.bot = bot;
         this.historyStore = historyStore;
@@ -115,7 +115,7 @@ public class AIService {
             List<Map<String, String>> messages = new ArrayList<>();
             messages.add(Map.of("role", "system", "content", basePrompt));
             messages.add(Map.of("role", "user", "content", trigger));
-            String reply = callApi(toObjectMessages(messages), zhipu.getModel());
+            String reply = callApi(toObjectMessages(messages), llm.getModel());
             if (reply == null || reply.isBlank()) {
                 return "";
             }
@@ -194,26 +194,26 @@ public class AIService {
                 injectSystem(messages, "\n【知识库检索结果】\n" + block
                         + "\n回答时优先依据以上资料；资料不足就直说不知道，不要编造。");
                 log.info("📚 RAG 知识库上下文注入: user={}", userId);
-                return callApi(toObjectMessages(messages), zhipu.getModel());
+                return callApi(toObjectMessages(messages), llm.getModel());
             }
         }
-        if (zhipu.isWebSearchEnabled() && com.zh.agent.component.SearchIntentGate.shouldSearch(userMessage)) {
+        if (llm.isWebSearchEnabled() && com.zh.agent.component.SearchIntentGate.shouldSearch(userMessage)) {
             String block = tavilySearch.searchBlock(userMessage);
             if (block != null) {
                 injectSystem(messages, block);
-                String reply = callApi(toObjectMessages(messages), zhipu.getModel());
+                String reply = callApi(toObjectMessages(messages), llm.getModel());
                 log.info("🔍 Tavily 联网检索作答: user={}", userId);
                 return reply;
             }
             try {
-                String reply = callApi(toObjectMessages(messages), zhipu.getModel(), buildWebSearchTools());
+                String reply = callApi(toObjectMessages(messages), llm.getModel(), buildWebSearchTools());
                 log.info("🔍 智谱 web_search 作答: user={}", userId);
                 return reply;
             } catch (Exception searchException) {
                 log.warn("🔍 检索链路失败，降级普通对话: {}", searchException.getMessage());
             }
         }
-        return callApi(toObjectMessages(messages), zhipu.getModel());
+        return callApi(toObjectMessages(messages), llm.getModel());
     }
 
     /** 把额外上下文追加到 messages 首条 system 消息（与 envContext 注入同套路） */
@@ -308,7 +308,7 @@ public class AIService {
             messages.add(Map.of("role", "system", "content", basePrompt));
             messages.add(Map.of("role", "user", "content", "【系统突发事件】：" + triggerEvent + "。请根据此事件，主动给主人发一条消息。"));
 
-            String reply = callApi(toObjectMessages(messages), zhipu.getModel());
+            String reply = callApi(toObjectMessages(messages), llm.getModel());
             if (reply == null || reply.isBlank()) {
                 return com.zh.agent.component.ReplyResult.EMPTY;
             }
@@ -359,7 +359,7 @@ public class AIService {
             contentList.add(imagePart);
 
             visionUserMsg.put("content", contentList);
-            String imageDescription = callApi(List.of(visionUserMsg), zhipu.getVisionModel());
+            String imageDescription = callApi(List.of(visionUserMsg), llm.getVisionModel());
 
             log.info("👁️ 视觉模型读图结果: {}", imageDescription);
 
@@ -478,7 +478,7 @@ public class AIService {
     private List<Map<String, Object>> buildWebSearchTools() {
         Map<String, Object> ws = new HashMap<>();
         ws.put("enable", true);
-        ws.put("search_engine", zhipu.getWebSearchEngine());
+        ws.put("search_engine", llm.getWebSearchEngine());
         ws.put("count", 5);
         Map<String, Object> tool = new HashMap<>();
         tool.put("type", "web_search");
@@ -517,8 +517,8 @@ public class AIService {
             }
 
             Request request = new Request.Builder()
-                    .url(zhipu.getApiUrl())
-                    .addHeader("Authorization", "Bearer " + zhipu.getApiKey())
+                    .url(llm.getApiUrl())
+                    .addHeader("Authorization", "Bearer " + llm.getApiKey())
                     .addHeader("Content-Type", "application/json")
                     .post(RequestBody.create(mapper.writeValueAsString(body), MediaType.parse("application/json")))
                     .build();

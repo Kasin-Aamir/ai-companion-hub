@@ -63,13 +63,14 @@ bot:
   # ↓↓ 群聊开关/唤醒词/屏蔽 QQ 已迁 bot-config.json（铁律②：开关只走后台热更），2026-11-05
   # group-chat-enabled / group-trigger-keywords / blocked-qq
 
-# ===== 智谱 AI =====
-zhipu:
-  # 🚨 彻底清空，用户必须在网页后台填！
-  api-key: ${ZHIPU_API_KEY:}
-  api-url: ${ZHIPU_API_URL:}
-  model: ${ZHIPU_MODEL:}
-  vision-model: ${ZHIPU_VISION_MODEL:}
+# ===== 大模型（任意 OpenAI 兼容接口）=====
+# 前缀必须与 LlmProperties 的 prefix=llm 一致；旧变量名 ZHIPU_* 仍兼容
+llm:
+  # 建议在网页后台填写，这里只做环境变量兜底
+  api-key: ${LLM_API_KEY:${ZHIPU_API_KEY:}}
+  api-url: ${LLM_API_URL:${ZHIPU_API_URL:}}
+  model: ${LLM_MODEL:${ZHIPU_MODEL:}}
+  vision-model: ${LLM_VISION_MODEL:${ZHIPU_VISION_MODEL:}}
 
 # ===== UnifiedTTS =====
 tts:

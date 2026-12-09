@@ -22,7 +22,7 @@
 
 以下凭据一旦怀疑泄露，立即更换并同步到所有部署点：
 
-- 大模型 API Key（`zhipuKey` / 任意 OpenAI 兼容 Key）
+- 大模型 API Key（`apiKey` / 任意 OpenAI 兼容 Key）
 - 后台 `adminKey`
 - TTS 云端 Key
 - frp token（若使用内网穿透）

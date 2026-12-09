@@ -144,7 +144,7 @@ function simplePage(fields) {
 }
 
 window.YYPages.ai = simplePage([
-    P('zhipuKey', 'API Key *', '请输入你的大模型 Key'),
+    P('apiKey', 'API Key *', '请输入你的大模型 Key'),
     F('apiUrl', 'API 接口地址 (URL) *', '如：https://open.bigmodel.cn/api/paas/v4/chat/completions'),
     F('model', '大模型名称 (Model) *', '如：glm-4-flash'),
     F('visionModel', '视觉模型 (Vision Model)', '如：glm-4v-flash', '看图/表情包理解/桌宠屏幕吐槽用'),

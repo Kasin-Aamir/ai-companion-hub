@@ -9,17 +9,19 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.getenv("RAG_DATA_DIR", str(REPO_ROOT / "data" / "rag")))
 # 本地模型统一放 E 盘（2026-12-05 用户定案）；可用 RAG_MODELS_DIR 覆盖
-MODELS_DIR = Path(os.getenv("RAG_MODELS_DIR", "<LOCAL_PATH>/models"))
+MODELS_DIR = Path(os.getenv("RAG_MODELS_DIR", str(DATA_DIR / "models")))
 
 
-def _read_zhipu_key() -> str:
-    key = os.getenv("RAG_ZHIPU_KEY", "").strip()
+def _read_api_key() -> str:
+    """Embedding API Key：优先环境变量，其次从 bot-config.json 读（新键 apiKey，兼容旧键 zhipuKey）。"""
+    key = (os.getenv("RAG_EMBED_API_KEY") or os.getenv("RAG_ZHIPU_KEY", "")).strip()
     if key:
         return key
-    path = Path(os.getenv("RAG_ZHIPU_KEY_FILE", str(REPO_ROOT / "bot-config.json")))
+    path = Path(os.getenv("RAG_EMBED_KEY_FILE") or os.getenv("RAG_ZHIPU_KEY_FILE",
+                                                             str(REPO_ROOT / "bot-config.json")))
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        return str(data.get("zhipuKey") or "").strip()
+        return str(data.get("apiKey") or data.get("zhipuKey") or "").strip()
     except Exception:
         return ""
 
@@ -37,8 +39,8 @@ class Settings:
     embed_max_length: int = 512
     embed_threads: int = 0
     embed_device: str = "cpu"
-    zhipu_url: str = "https://open.bigmodel.cn/api/paas/v4/embeddings"
-    zhipu_key: str = field(default="", repr=False)
+    embed_api_url: str = "https://open.bigmodel.cn/api/paas/v4/embeddings"
+    embed_api_key: str = field(default="", repr=False)
     token: str = field(default="", repr=False)
     default_top_k: int = 10
     min_score: float = 0.2
@@ -106,8 +108,9 @@ def load_settings() -> Settings:
         ),
         embed_max_length=int(os.getenv("RAG_EMBED_MAX_LENGTH", "512")),
         embed_threads=int(os.getenv("RAG_EMBED_THREADS", "0")),
-        zhipu_url=os.getenv("RAG_ZHIPU_URL", "https://open.bigmodel.cn/api/paas/v4/embeddings"),
-        zhipu_key=_read_zhipu_key(),
+        embed_api_url=os.getenv("RAG_EMBED_API_URL") or os.getenv(
+            "RAG_ZHIPU_URL", "https://open.bigmodel.cn/api/paas/v4/embeddings"),
+        embed_api_key=_read_api_key(),
         token=os.getenv("RAG_TOKEN", "").strip(),
         default_top_k=int(os.getenv("RAG_TOP_K", "10")),
         min_score=float(os.getenv("RAG_MIN_SCORE", "0.38")),

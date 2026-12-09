@@ -111,7 +111,7 @@ mysql -uroot -p qqbot < schema.sql
 cp src/main/resources/application.example.yml src/main/resources/application.yml
 #    用环境变量或直接填写：MYSQL_URL / DB_USERNAME / DB_PASSWORD / REDIS_HOST / REDIS_PORT
 cp deploy/用户交付版/bot-config.template.json bot-config.json
-#    至少填：zhipuKey、selfQq（机器人 QQ）、masterQq（主人 QQ）、napcatUrl、adminKey
+#    至少填：apiKey、selfQq（机器人 QQ）、masterQq（主人 QQ）、napcatUrl、adminKey
 
 # 3. 构建
 mvn clean package -DskipTests

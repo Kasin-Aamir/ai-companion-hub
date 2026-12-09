@@ -50,7 +50,7 @@
         },
         methods: {
             async saveAll() {
-                const need = [['zhipuKey', 'ai'], ['apiUrl', 'ai'], ['model', 'ai'], ['selfQq', 'account'], ['masterQq', 'account']];
+                const need = [['apiKey', 'ai'], ['apiUrl', 'ai'], ['model', 'ai'], ['selfQq', 'account'], ['masterQq', 'account']];
                 for (const [k, page] of need) {
                     if (!State.cfg[k]) {
                         EP.ElMessage.error('必填项【' + k + '】还没填，已跳转到对应页面');

@@ -170,9 +170,9 @@ NapCat 首次登录：`ssh -L 6099:127.0.0.1:6099 root@你的服务器` → 浏�
 - 默认 `mvn package` 会执行 ProGuard 混淆 + ClassFinal 字节码加密（`pom.xml` 的 package 阶段），产物需要 `-javaagent` 启动。想构建普通可读 jar，注释掉 `proguard-maven-plugin`、`maven-antrun-plugin`、`classfinal-maven-plugin` 三段即可。
 - 单实例设计，状态放 Redis，未做多副本一致性。
 - 微信与抖音通道依赖第三方协议端（WeChatPadPro、media-agent），它们不在本仓库内，需自行部署；平台风控可能导致掉线。
-- 未附带默认人设：正式人设一律外置——`src/main/resources/persona/profile.example.md` 是模板，
-  复制为 `persona/custom.md`（运行时热生效）或 `src/main/resources/persona/profile.md`（打包内置）后修改；
-  两者都缺失时走内置中性示例人设（`PersonaLibrary`）。
+- 默认人设「幽幽」内置在 `PersonaLibrary`（与 UI 角色名统一）；想换人设时外置覆盖：
+  参考 `src/main/resources/persona/profile.example.md`，复制为 `persona/custom.md`（运行时热生效）
+  或 `src/main/resources/persona/profile.md`（打包内置）后修改。
 
 ## License
 

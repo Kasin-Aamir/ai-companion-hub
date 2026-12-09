@@ -53,17 +53,17 @@ class PersonaContractTest {
     }
 
     @Test
-    void 傲娇底色锚点在人格层且不影响预设选择() {
-        assertTrue(PersonaLibrary.TSUNDERE.contains("嘴硬心软"), "傲娇底色锚点必须随人格编译保护");
+    void 傲娇浓度铁律在人格层且不影响预设选择() {
+        assertTrue(PersonaLibrary.TSUNDERE.contains("傲娇浓度铁律"), "傲娇底色锚点必须随人格编译保护");
         assertTrue(PersonaLibrary.getPersona("whatever") == PersonaLibrary.TSUNDERE, "未知 key 应回落默认傲娇");
         assertTrue(PersonaLibrary.getPersona("cold") == PersonaLibrary.COLD);
     }
 
     @Test
-    void 内置预设为中性示例_不含私人设定() {
-        // 开源版：内置人设只是中性示例，正式人设外置（persona/profile.md 或 custom.md）
-        assertFalse(PersonaLibrary.TSUNDERE.contains("幽幽"), "内置预设不得绑定具体角色名");
-        assertFalse(PersonaLibrary.COLD.contains("幽幽"), "内置预设不得绑定具体角色名");
+    void 内置预设与角色名幽幽统一() {
+        // 开源定案：人设与角色名统一为幽幽（与 UI 文案一致），正式人设仍可外置覆盖
+        assertTrue(PersonaLibrary.TSUNDERE.contains("幽幽"), "内置预设应绑定默认角色名幽幽");
+        assertTrue(PersonaLibrary.COLD.contains("幽幽"), "内置预设应绑定默认角色名幽幽");
         assertFalse(PersonaLibrary.TSUNDERE.isBlank());
         assertFalse(PersonaLibrary.COLD.isBlank());
     }

@@ -1,8 +1,7 @@
-# QQbot RAG 双服务编排（方案 A/C：服务器跑双服务）
-# 当前线上是方案 B（服务器只跑 Qdrant），见 docker-compose.qdrant.yml / DEPLOY.md
+# RAG 服务编排：qdrant + ingestion + retrieval 三服务
 # 用法：cp .env.example .env 填连接串 → docker compose up -d --build
 # 内存预算：qdrant ~300M + ingestion ~700M（含 torch/BGE）+ retrieval ~700M ≈ 1.7G
-# 2G 机器建议只开 retrieval + qdrant，ingestion 按需启动或与 retrieval 合并部署。
+# 小内存机器建议只开 retrieval + qdrant，ingestion 按需启动或与 retrieval 合并部署。
 name: rag
 
 services:

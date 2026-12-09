@@ -33,10 +33,10 @@ class MetricTest(unittest.TestCase):
 class PipelineTest(unittest.TestCase):
     def test_mock_end_to_end(self) -> None:
         cases = load_cases("all")
-        self.assertEqual(len(cases), 50)
+        self.assertGreaterEqual(len(cases), 50)
         target = build_target(target_config("mock"))
         result = evaluate(target, RuleJudge(), cases, 10, True)
-        self.assertEqual(result["summary"]["total"], 50)
+        self.assertEqual(result["summary"]["total"], len(cases))
         self.assertEqual(result["summary"]["permission_leaks"], 0)
         self.assertGreaterEqual(result["summary"]["recall@5"], 0.6)
         self.assertIn("abstain", result["by_category"])

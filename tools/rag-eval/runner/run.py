@@ -263,6 +263,7 @@ def main() -> int:
 
     if args.update_baseline:
         baseline_path.parent.mkdir(parents=True, exist_ok=True)
+        baseline_path.parent.mkdir(parents=True, exist_ok=True)
         baseline_path.write_text(json.dumps(
             {"meta": result["meta"], "summary": result["summary"],
              "by_category": result["by_category"]}, ensure_ascii=False, indent=2), encoding="utf-8")

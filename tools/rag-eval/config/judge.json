@@ -1,9 +1,9 @@
 {
-  "_comment": "judge 走 OpenAI 兼容接口。千帆 v2 默认端点如下；model 必须填千帆控制台的模型 ID，当前用服务器 bot 同款 deepseek-v4.1-flash。key 只读环境变量，禁止写入本文件。",
+  "_comment": "OpenAI 兼容的判分端点。按你用的服务改 base_url / model；key 只从 api_key_env 指定的环境变量读，禁止写进本文件。",
   "mode": "auto",
-  "base_url": "https://qianfan.baidubce.com/v2",
-  "model": "deepseek-v4.1-flash",
-  "api_key_env": "QIANFAN_API_KEY",
+  "base_url": "https://api.example.com/v1",
+  "model": "your-judge-model",
+  "api_key_env": "OPENAI_API_KEY",
   "temperature": 0,
   "max_cases": 50,
   "timeout_s": 60

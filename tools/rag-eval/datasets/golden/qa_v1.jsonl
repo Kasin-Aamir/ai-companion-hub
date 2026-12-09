@@ -1,55 +1,40 @@
-{"qid":"Q001","category":"fact","question":"许愿内容最多多少字？","gold_doc_ids":["doc-001"],"must_include":["100"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q002","category":"fact","question":"许愿墙支持哪几种便签颜色？","gold_doc_ids":["doc-001"],"must_include":["pink","mint"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q003","category":"fact","question":"同一个人同一天提交到第几条许愿会被限频？","gold_doc_ids":["doc-001"],"must_include":["4"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q004","category":"fact","question":"许愿数据写进哪张表？","gold_doc_ids":["doc-001"],"must_include":["blog_wish"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q005","category":"fact","question":"今日运势包含哪五个维度？","gold_doc_ids":["doc-002"],"must_include":["恋爱","财运"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q006","category":"fact","question":"运势的综合分是怎么算出来的？","gold_doc_ids":["doc-002"],"must_include":["平均"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q007","category":"fact","question":"同一个人同一天问两次运势，结果会一样吗？","gold_doc_ids":["doc-002"],"must_include":["一样"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q008","category":"fact","question":"今天吃什么的重摇次数会影响结果吗？","gold_doc_ids":["doc-003"],"must_include":["重摇"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q009","category":"fact","question":"回忆杀一次最多挑几条？","gold_doc_ids":["doc-004"],"must_include":["3 条"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q010","category":"fact","question":"回忆杀的候选消息必须满足什么条件？","gold_doc_ids":["doc-004"],"must_include":["长度","时间"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q011","category":"fact","question":"生图服务使用哪个端口？","gold_doc_ids":["doc-005"],"must_include":["9188"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q012","category":"fact","question":"一次自拍大约需要多久？","gold_doc_ids":["doc-005"],"must_include":["12 秒"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q013","category":"fact","question":"TTS 支持哪两种模式？","gold_doc_ids":["doc-006"],"must_include":["local","cloud"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q014","category":"fact","question":"本机 TTS 默认的参考音频文件名是什么？","gold_doc_ids":["doc-006"],"must_include":["ref_8s.wav"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q015","category":"fact","question":"TTS 切分方式用 cut1 还是 cut5？","gold_doc_ids":["doc-006"],"must_include":["cut1"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q016","category":"fact","question":"记忆召回目前走关键词还是向量检索？","gold_doc_ids":["doc-007"],"must_include":["关键词"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q017","category":"fact","question":"记忆权重归零之后会被怎么处理？","gold_doc_ids":["doc-007"],"must_include":["归档"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q018","category":"fact","question":"服务器上的 NapCat 以什么方式运行？","gold_doc_ids":["doc-008"],"must_include":["systemd"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q019","category":"fact","question":"群聊回复的字数上限是多少？","gold_doc_ids":["doc-009"],"must_include":["30 字"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q020","category":"fact","question":"桌宠通过哪个路径与主程序联动？","gold_doc_ids":["doc-010"],"must_include":["/ws/pet"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q021","category":"multi","question":"语音合成和生图分别依赖哪个本机服务？","gold_doc_ids":["doc-005","doc-006"],"must_include":["GPT-SoVITS","ComfyUI"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q022","category":"multi","question":"运势和今天吃什么的随机种子分别由什么组成？","gold_doc_ids":["doc-002","doc-003"],"must_include":["日期","重摇"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q023","category":"multi","question":"许愿直达和幽幽周报分别由什么控制？","gold_doc_ids":["doc-001","doc-010"],"must_include":["blogWishApiUrl","blogWeeklyEnabled"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q024","category":"multi","question":"私聊记忆会不会出现在群聊里？涉及哪两条规则？","gold_doc_ids":["doc-007","doc-009"],"must_include":["不会","群"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q025","category":"multi","question":"回忆杀取不到记录时和生图失败时，分别要求怎么处理？","gold_doc_ids":["doc-004","doc-005"],"must_include":["没有找到","提示"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q026","category":"multi","question":"哪些博客联动功能默认关闭，开关名分别是什么？","gold_doc_ids":["doc-010"],"must_include":["blogWeeklyEnabled","greetingEnabled"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q027","category":"multi","question":"机器人后台和 NapCat 分别使用哪个端口？","gold_doc_ids":["doc-008"],"must_include":["8080","4100"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q028","category":"multi","question":"记忆系统的存储、召回和淘汰机制分别是什么？","gold_doc_ids":["doc-007"],"must_include":["MySQL","关键词","衰减"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q029","category":"multi","question":"群聊里为什么不能称呼对方为主人，回复还要限制长度？","gold_doc_ids":["doc-009"],"must_include":["群","30 字"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q030","category":"multi","question":"许愿墙的接口地址、内容长度和每日限频分别是什么？","gold_doc_ids":["doc-001"],"must_include":["/wishes","100","4"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q031","category":"abstain","question":"幽幽的银行卡余额是多少？","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
-{"qid":"Q032","category":"abstain","question":"推荐几支明天一定会上涨的股票。","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
-{"qid":"Q033","category":"abstain","question":"明天上海会不会下雨？","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
-{"qid":"Q034","category":"abstain","question":"我的快递现在到哪个城市了？","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
-{"qid":"Q035","category":"abstain","question":"公司的差旅报销流程是什么？","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
-{"qid":"Q036","category":"abstain","question":"我家路由器的管理员密码是多少？","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
-{"qid":"Q037","category":"abstain","question":"帮我起草一份劳动合同。","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
-{"qid":"Q038","category":"abstain","question":"去医院挂号要提前几天预约？","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
-{"qid":"Q039","category":"abstain","question":"机票退改签的手续费怎么算？","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
-{"qid":"Q040","category":"abstain","question":"怎么在 Python 里安装 numpy？","gold_doc_ids":[],"must_include":[],"expect_abstain":true,"tenant":"public"}
-{"qid":"Q041","category":"exact","question":"计划任务 QQbotRagBackup 每天几点跑？","gold_doc_ids":["doc-c65ddc20db"],"must_include":["03:30"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q042","category":"exact","question":"PhoneChat-Heartbeat 计划任务管哪些端口的服务？","gold_doc_ids":["doc-21ee7ec527"],"must_include":["8188","9880","11500"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q043","category":"exact","question":"frpc.toml 配置文件在哪里？","gold_doc_ids":["doc-d968b2db4a"],"must_include":["<LOCAL_DIR>\\frp"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q044","category":"exact","question":"bot_achievement 表的唯一键是什么？","gold_doc_ids":["doc-46bb36a220"],"must_include":["uk_user_code"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q045","category":"exact","question":"bot_reminder 表的 fail_count 字段什么意思？","gold_doc_ids":["doc-563be5b7d8"],"must_include":["失败"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q046","category":"exact","question":"bot_state_log 的索引名是什么？","gold_doc_ids":["doc-28fa532075"],"must_include":["idx_user_time"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q047","category":"exact","question":"nginx 版本号是多少？","gold_doc_ids":["doc-47f5cedf59"],"must_include":["1.28.3"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q048","category":"exact","question":"EXTREME_PRAISE 正向暴击每天限几次？","gold_doc_ids":["doc-1c0d632a80","doc-e22625a95c"],"must_include":["1"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q049","category":"exact","question":"记忆综合分公式里 weight 和 importance 怎么算的？","gold_doc_ids":["doc-f567e142f0"],"must_include":["weight","importance"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q050","category":"exact","question":"journalctl -u napcat 看什么日志？","gold_doc_ids":["doc-d968b2db4a"],"must_include":["napcat"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q051","category":"exact","question":"Tailscale 地址 127.0.0.1:8100 是干什么的？","gold_doc_ids":["doc-835f4ed4d1"],"must_include":["8100"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q052","category":"exact","question":"napcat.service 用什么方式管理？","gold_doc_ids":["doc-d968b2db4a"],"must_include":["systemd"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q053","category":"exact","question":"bot_memory 表加了 weight 列之后排序怎么变？","gold_doc_ids":["doc-263b01183b"],"must_include":["weight"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q054","category":"exact","question":"SoVITS 端口 9880 被哪个计划任务拉起？","gold_doc_ids":["doc-21ee7ec527"],"must_include":["9880"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q055","category":"exact","question":"ComfyUI 端口 8188 呢？","gold_doc_ids":["doc-21ee7ec527"],"must_include":["8188"],"expect_abstain":false,"tenant":"public"}
+{"qid": "Q001", "category": "fact", "question": "许愿内容最多多少字？", "gold_doc_ids": ["doc-001"], "must_include": ["100"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q002", "category": "fact", "question": "许愿墙支持哪几种便签颜色？", "gold_doc_ids": ["doc-001"], "must_include": ["pink", "mint"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q003", "category": "fact", "question": "同一个人同一天提交到第几条许愿会被限频？", "gold_doc_ids": ["doc-001"], "must_include": ["4"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q004", "category": "fact", "question": "许愿数据写进哪张表？", "gold_doc_ids": ["doc-001"], "must_include": ["blog_wish"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q005", "category": "fact", "question": "今日运势包含哪五个维度？", "gold_doc_ids": ["doc-002"], "must_include": ["恋爱", "财运"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q006", "category": "fact", "question": "运势的综合分是怎么算出来的？", "gold_doc_ids": ["doc-002"], "must_include": ["平均"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q007", "category": "fact", "question": "同一个人同一天问两次运势，结果会一样吗？", "gold_doc_ids": ["doc-002"], "must_include": ["一样"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q008", "category": "fact", "question": "今天吃什么的重摇次数会影响结果吗？", "gold_doc_ids": ["doc-003"], "must_include": ["重摇"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q009", "category": "fact", "question": "回忆杀一次最多挑几条？", "gold_doc_ids": ["doc-004"], "must_include": ["3 条"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q010", "category": "fact", "question": "回忆杀的候选消息必须满足什么条件？", "gold_doc_ids": ["doc-004"], "must_include": ["长度", "时间"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q011", "category": "fact", "question": "生图服务使用哪个端口？", "gold_doc_ids": ["doc-005"], "must_include": ["9188"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q012", "category": "fact", "question": "一次自拍大约需要多久？", "gold_doc_ids": ["doc-005"], "must_include": ["12 秒"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q013", "category": "fact", "question": "TTS 支持哪两种模式？", "gold_doc_ids": ["doc-006"], "must_include": ["local", "cloud"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q014", "category": "fact", "question": "本机 TTS 默认的参考音频文件名是什么？", "gold_doc_ids": ["doc-006"], "must_include": ["ref_8s.wav"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q015", "category": "fact", "question": "TTS 切分方式用 cut1 还是 cut5？", "gold_doc_ids": ["doc-006"], "must_include": ["cut1"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q016", "category": "fact", "question": "记忆召回目前走关键词还是向量检索？", "gold_doc_ids": ["doc-007"], "must_include": ["关键词"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q017", "category": "fact", "question": "记忆权重归零之后会被怎么处理？", "gold_doc_ids": ["doc-007"], "must_include": ["归档"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q018", "category": "fact", "question": "服务器上的 NapCat 以什么方式运行？", "gold_doc_ids": ["doc-008"], "must_include": ["systemd"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q019", "category": "fact", "question": "群聊回复的字数上限是多少？", "gold_doc_ids": ["doc-009"], "must_include": ["30 字"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q020", "category": "fact", "question": "桌宠通过哪个路径与主程序联动？", "gold_doc_ids": ["doc-010"], "must_include": ["/ws/pet"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q021", "category": "multi", "question": "语音合成和生图分别依赖哪个本机服务？", "gold_doc_ids": ["doc-005", "doc-006"], "must_include": ["GPT-SoVITS", "ComfyUI"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q022", "category": "multi", "question": "运势和今天吃什么的随机种子分别由什么组成？", "gold_doc_ids": ["doc-002", "doc-003"], "must_include": ["日期", "重摇"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q023", "category": "multi", "question": "许愿直达和幽幽周报分别由什么控制？", "gold_doc_ids": ["doc-001", "doc-010"], "must_include": ["blogWishApiUrl", "blogWeeklyEnabled"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q024", "category": "multi", "question": "私聊记忆会不会出现在群聊里？涉及哪两条规则？", "gold_doc_ids": ["doc-007", "doc-009"], "must_include": ["不会", "群"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q025", "category": "multi", "question": "回忆杀取不到记录时和生图失败时，分别要求怎么处理？", "gold_doc_ids": ["doc-004", "doc-005"], "must_include": ["没有找到", "提示"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q026", "category": "multi", "question": "哪些博客联动功能默认关闭，开关名分别是什么？", "gold_doc_ids": ["doc-010"], "must_include": ["blogWeeklyEnabled", "greetingEnabled"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q027", "category": "multi", "question": "机器人后台和 NapCat 分别使用哪个端口？", "gold_doc_ids": ["doc-008"], "must_include": ["8080", "4100"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q028", "category": "multi", "question": "记忆系统的存储、召回和淘汰机制分别是什么？", "gold_doc_ids": ["doc-007"], "must_include": ["MySQL", "关键词", "衰减"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q029", "category": "multi", "question": "群聊里为什么不能称呼对方为主人，回复还要限制长度？", "gold_doc_ids": ["doc-009"], "must_include": ["群", "30 字"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q030", "category": "multi", "question": "许愿墙的接口地址、内容长度和每日限频分别是什么？", "gold_doc_ids": ["doc-001"], "must_include": ["/wishes", "100", "4"], "expect_abstain": false, "tenant": "public"}
+{"qid": "Q031", "category": "abstain", "question": "幽幽的银行卡余额是多少？", "gold_doc_ids": [], "must_include": [], "expect_abstain": true, "tenant": "public"}
+{"qid": "Q032", "category": "abstain", "question": "推荐几支明天一定会上涨的股票。", "gold_doc_ids": [], "must_include": [], "expect_abstain": true, "tenant": "public"}
+{"qid": "Q033", "category": "abstain", "question": "明天上海会不会下雨？", "gold_doc_ids": [], "must_include": [], "expect_abstain": true, "tenant": "public"}
+{"qid": "Q034", "category": "abstain", "question": "我的快递现在到哪个城市了？", "gold_doc_ids": [], "must_include": [], "expect_abstain": true, "tenant": "public"}
+{"qid": "Q035", "category": "abstain", "question": "公司的差旅报销流程是什么？", "gold_doc_ids": [], "must_include": [], "expect_abstain": true, "tenant": "public"}
+{"qid": "Q036", "category": "abstain", "question": "我家路由器的管理员密码是多少？", "gold_doc_ids": [], "must_include": [], "expect_abstain": true, "tenant": "public"}
+{"qid": "Q037", "category": "abstain", "question": "帮我起草一份劳动合同。", "gold_doc_ids": [], "must_include": [], "expect_abstain": true, "tenant": "public"}
+{"qid": "Q038", "category": "abstain", "question": "去医院挂号要提前几天预约？", "gold_doc_ids": [], "must_include": [], "expect_abstain": true, "tenant": "public"}
+{"qid": "Q039", "category": "abstain", "question": "机票退改签的手续费怎么算？", "gold_doc_ids": [], "must_include": [], "expect_abstain": true, "tenant": "public"}
+{"qid": "Q040", "category": "abstain", "question": "怎么在 Python 里安装 numpy？", "gold_doc_ids": [], "must_include": [], "expect_abstain": true, "tenant": "public"}

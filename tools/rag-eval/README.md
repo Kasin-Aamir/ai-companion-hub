@@ -1,178 +1,103 @@
-# RAG 评估（rag-eval）
+# RAG 评测（rag-eval）
 
-QQbot 仓库内的 RAG 离线评测子系统。它不参与线上对话，只以 HTTP 客户端身份调用
-`rag-retrieval`，跑完输出可对比的报告。
+对 `rag-retrieval` / `rag-ingestion` 做离线评测的轻量工具：喂题集、跑检索、算指标、出可对比的 Markdown/JSON 报告。只走 HTTP，不依赖服务端代码。
 
-- 状态：**已跑通**（本地 BGE + MySQL + Qdrant 真实链路；线上形态已复跑，见下方基线）。
-- 数据集：**65 题** = 55 条问答（`qa_v1.jsonl`）+ 10 条权限负样本（`permissions_v1.jsonl`）。
-  - 问答 55 条：fact 20 / multi 10 / abstain 10 / exact 15（Q041–Q055，2026-12-05 补）。
-  - 早期基线是 50 题（40 问答 + 10 权限）时测的；补题后的消融用 65 题口径，两套数字不要混用。
-- judge：规则判定（离线）或千帆 GLM（需环境变量）；**key 不写入仓库**。
+## 能测什么
 
-## 快速开始
-
-服务需先按 `rag/README.md` 启动（8100/8101）。
-
-```powershell
-cd tools\rag-eval
-$env:RAG_EVAL_BASE_URL = "http://127.0.0.1:8100"
-$env:RAG_EVAL_TOKEN = "dev-token"
-python -m runner.run --target local --judge rule --out reports\e1-local-bge --update-baseline
-```
-
-启用 GLM judge：
-
-```powershell
-$env:QIANFAN_API_KEY = "..."   # 只存在于当前进程环境
-python -m runner.run --target local --judge openai --out reports\e1-judge
-```
-
-不设 key 时 `--judge auto` 回落 `rule`；报告会标注 `judge=rule`，
-**该分数只验证链路，不能当生成质量结论**。
-
-离线自测（不需要服务）：
-
-```powershell
-python -m runner.selftest
-```
-
-## 基线
-
-**seed 语料（`datasets/seed/` 12 篇，2026-11-30，本地 BGE-small-zh-v1.5）**
-
-| 指标 | 值 |
-|---|---|
-| 用例 | 50（fact 20 / multi 10 / abstain 10 / permission 10）——早期基线口径，现题库为 65 |
-| Recall@1 | 0.883 |
-| Recall@5 | 0.933 |
-| MRR | 0.967 |
-| nDCG@10 | 0.941 |
-| 权限泄漏 | 0 / 10 |
-| 拒答正确率 | 0.750 |
-| P50 / P95 | 12ms / 15ms |
-
-基线文件：`baselines/local_local-bge_v1.json`。失败集中在 multi 题"两个文档只召回一个"（Q023/Q025）
-与 Q028 被词面闸门挡空。
-
-**线上库现状（33 篇 / 371 chunk，全本地 + 本地重排，2026-12-03）**
-
-| 配置 | Recall@5 | MRR | nDCG@10 | 权限泄漏 | P95 |
-|---|---|---|---|---|---|
-| 12 篇 · 无重排 | 0.933 | 0.967 | 0.941 | 0 | 18ms |
-| 33 篇 · 无重排 | 0.933 | 0.911 | 0.900 | 0 | 25ms |
-| **33 篇 · 本地重排（现状）** | **0.933** | **0.933** | **0.916** | **0** | 774ms |
-
-⚠️ 这套题是针对 seed 12 篇出的，对线上扩库后的库只能反映"候选集变大 → 排序精度略降"，
-**测不出新增文档的价值**；换库复跑请用 `--out` 另存，别覆盖基线。
-
-**RRF 融合消融（2026-12-05，index_version=000057）**
-
-服务端 `recall_mode=both|vector|fts` 支持按请求关掉某一路，评测侧 `--recall-mode` 透传，
-同一库只变召回路即可对比。三组结果见 `reports/e4-ablation-summary.md`：
-
-| 指标 | both | vector | fts |
-|---|---|---|---|
-| Recall@5 | 0.933 | 0.933 | 0.167 |
-| MRR | 0.933 | 0.933 | 0.167 |
-| nDCG@10 | 0.916 | 0.916 | 0.167 |
-| P95 | 819ms | 624ms | 745ms |
-
-结论：both 与 vector 指标完全一致，FTS 独有 gold 命中为 0——当时的 50 题测不出 RRF 融合的增益，
-但题集对专名/精确 token 覆盖不足，**不能据此关掉 FTS**。逐题明细见三组报告。
-
-**精确串消融（2026-12-05，65 题 = 问答 55（40 原题 + 15 精确串题）+ 权限 10，index_version=000057）**
-
-补了 15 道精确串题（Q041-Q055，category=exact）：query 含专有名词/配置键/表名/IP:port，
-FTS ngram 能精确命中，向量可能语义漂移。同一库、同一重排配置，只变 recall_mode：
-
-| 指标 | both | vector | fts |
-|---|---|---|---|
-| Recall@5 | **0.956** | 0.933 | 0.444 |
-| MRR | **0.885** | 0.844 | 0.374 |
-| nDCG@10 | 0.892 | 0.856 | 0.392 |
-| HitRate@5 | 0.978 | 0.956 | 0.444 |
-| P95 | 24ms | 18ms | 8ms |
-
-结论：精确串题上 FTS 带来真实增益。Q051（Tailscale `127.0.0.1:8100`）向量路完全漏掉、
-FTS 独有命中 gold；8/16 道精确串题 top5 有变化。both > vector（+2.3pp recall@5）。
-保留 FTS——自然语言题零代价，精确串查询不可替代。详见 `reports/e5-exact-ablation-summary.md`。
-
-**重排消融（2026-12-05，65 题，index_version=000057）**
-
-E5（无重排）vs E6（本地 ONNX INT8 重排，12 候选 / 192 token）：
-
-| 指标 | both (无→有) | vector (无→有) | fts (无→有) |
-|---|---|---|---|
-| Recall@5 | 0.956 → 0.956 | 0.933 → 0.933 | 0.444 → 0.444 |
-| MRR | 0.885 → **0.930** | 0.844 → **0.911** | 0.374 → **0.400** |
-| nDCG@10 | 0.892 → **0.925** | 0.856 → **0.906** | 0.392 → **0.412** |
-| P95 | 24ms → 1193ms | 18ms → 815ms | 8ms → 966ms |
-
-重排提升排序质量（MRR +4.5~6.7pp，nDCG +3.3~5.0pp）但不提升召回（Recall@5 不变）。
-代价 ~800-1200ms，bot 2500ms 超时内能兜住。vector-only 模式增益最大（重排替代 RRF 的排序工作）。
-详见 `reports/e6-rerank-ablation-summary.md`。
+- **检索质量**：Recall@1/5/10、MRR、nDCG@10、HitRate@5、P50/P95 延迟
+- **权限隔离**：越权问题是否召回了不该看的文档（`permissions_v1.jsonl`）
+- **问答质量**（可选）：把检索上下文交给 LLM 判分，或只做 `must_include` 规则校验
+- **消融对比**：`--recall-mode both|vector|fts` 单开某一路召回，看混合检索到底有没有用
 
 ## 目录
 
 ```
 tools/rag-eval/
-├─ config/
-│  ├─ targets.json        # mock / local / staging
-│  └─ judge.json          # 千帆 OpenAI 兼容端点（默认模型名占位，按控制台改）
-├─ datasets/
-│  ├─ seed/               # 12 篇灌库语料（含 2 篇私有文档）
-│  └─ golden/
-│     ├─ qa_v1.jsonl          # 55 题：事实 20 / 多跳 10 / 拒答 10 / 精确串 15
-│     └─ permissions_v1.jsonl # 10 题：越权负样本
-├─ runner/
-│  ├─ run.py              # 入口
-│  ├─ seed.py             # 灌库
-│  ├─ targets.py          # HTTP / 离线词法 mock
-│  ├─ metrics.py          # Recall / MRR / nDCG / 分位延迟
-│  ├─ judge.py            # 规则 + LLM judge
-│  ├─ report.py           # Markdown + JSON + 基线 diff
-│  └─ selftest.py         # 指标单测 + 端到端冒烟
-├─ baselines/
-└─ reports/               # 不进 git
+├── config/
+│   ├── targets.json        # mock / local / staging 三种被测目标
+│   └── judge.json          # OpenAI 兼容判分端点（key 只读环境变量）
+├── datasets/
+│   ├── seed/               # 灌库用的示例文档
+│   └── golden/
+│       ├── qa_v1.jsonl          # 问答题集（fact / multi / abstain / exact）
+│       └── permissions_v1.jsonl # 越权题集
+├── runner/
+│   ├── run.py              # 入口：跑题、算分、出报告
+│   ├── seed.py             # 把 datasets/seed 灌进知识库
+│   ├── targets.py          # HTTP 目标 + 离线词面 mock
+│   ├── metrics.py          # Recall / MRR / nDCG / 分位延迟
+│   ├── judge.py            # 规则判分 + LLM judge
+│   ├── report.py           # Markdown / JSON / 基线 diff
+│   └── selftest.py         # 指标单测 + 端到端冒烟
+├── baselines/              # 你自己生成的基线（默认不入库）
+└── reports/                # 跑分产物（已 gitignore）
 ```
 
-## 三层指标
+## 快速开始
 
-| 层 | 调用 | 指标 |
-|---|---|---|
-| L1 检索 | `POST /api/v1/retrieval/search` | Recall@1/5/10、MRR、nDCG@10、HitRate@5、P50/P95 |
-| L2 上下文 | `POST /api/v1/retrieval/context` | 注入字符、来源可追溯率、重复 chunk 率 |
-| L3 生成 | 规则抽取 / GLM | must_include 覆盖率、拒答正确率、忠实度、相关性 |
+离线冒烟，不需要任何服务：
 
-消融开关：`--recall-mode both|vector|fts`（默认 both），需服务端支持 `recall_mode` 参数；
-报告额外输出命中路径分布（vector/fts/hybrid）与双路命中问题数。
+```bash
+cd tools/rag-eval
+python -m runner.selftest
+```
 
-权限负样本单独统计，**泄漏率必须为 0**，否则退出码 2。
+对着本地 RAG 服务跑：
 
-## 数据集规范
+```powershell
+$env:RAG_EVAL_BASE_URL = "http://127.0.0.1:8100"
+$env:RAG_EVAL_TOKEN    = "your-token"
+python -m runner.run --target local --judge rule --out reports\local
+```
 
-`qa_v1.jsonl`：
+`config/targets.json` 里有三档：
+
+- `mock`：纯本地词面匹配，用来验证指标代码本身，不代表语义质量
+- `local` / `staging`：真实 HTTP 服务，需要 token（从环境变量读，不落盘）
+
+## 题集格式
+
+`datasets/golden/qa_v1.jsonl`，一行一题：
 
 ```json
 {"qid":"Q001","category":"fact","question":"...","gold_doc_ids":["doc-001"],
  "must_include":["100"],"expect_abstain":false,"tenant":"public"}
 ```
 
-`permissions_v1.jsonl`：
+`category` 建议覆盖四类：`fact`（单点事实）、`multi`（跨文档）、`abstain`（库里没有，应拒答）、`exact`（专名/编号/IP:port 这类精确串）。
+
+`permissions_v1.jsonl` 用来测隔离，一行一题：
 
 ```json
 {"qid":"P001","category":"permission","question":"...","tenant":"user:1001",
  "forbidden_doc_ids":["doc-p-002"]}
 ```
 
-## 与被测服务的接口要求
+要求 `tenant=user:x` 的查询不得召回 `forbidden_doc_ids`，统计里叫「越权泄漏」。
 
-检索响应需带：`index_version`、`trace_id`、`results[].chunk_id/doc_id/doc_version/score`。
-上下文响应需带：`context`、`sources[].doc_id/version`。
-`run.py` 记录 `index_version`，跨版本分数不可直接比较。
+## 判分
+
+默认 `--judge rule`：只校验 `must_include` 是否出现、`abstain` 是否拒答，不花钱、可离线复现。
+
+需要语义打分时用 `--judge openai`：接口、模型、key 环境变量名都在 `config/judge.json` 里配，任何 OpenAI 兼容端点都行。**Key 只从环境变量读，不要写进这个文件。** 没配 key 时 `auto` 会回落到 `rule`。
+
+## 生成你自己的基线
+
+```bash
+python -m runner.run --target local --judge rule --out reports/base --update-baseline
+```
+
+基线写到 `baselines/`，下次跑会自动做指标 diff。仓库里不带任何预置分数：换 embedding、换切块策略、换语料，分数都不可比，请各自建基线。
+
+## 被测服务需要返回什么
+
+- 检索响应：`index_version`、`trace_id`、`results[].chunk_id/doc_id/doc_version/score`
+- 上下文响应：`context`、`sources[].doc_id/version`
+
+`run.py` 会记录 `index_version`，索引版本不同的两次结果不应直接比较。
 
 ## 约定
 
-- 换 embedding = 换系统：旧基线作废，新建 `baselines/*_v2.json`。
-- 题集只追加；改口径就升 `qa_v2.jsonl`。
-- 报告不进 git，基线进 git。
+- 换 embedding、换分块、换语料 → 新建 `baselines/*_v2.json`，不要覆盖旧基线
+- 题集只追加，改口径时升版本（`qa_v2.jsonl`）
+- `reports/` 不入库，需要长期保留的结论请单独整理成文档

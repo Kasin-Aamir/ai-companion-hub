@@ -1,4 +1,4 @@
-# AI Companion Hub
+﻿# AI Companion Hub
 
 一套**多平台**的自托管 AI 伴侣：同一份人设、记忆与好感度，同时跑在 QQ、微信、抖音、QQ 空间和桌面宠物上；内置**可插拔 RAG 知识库**，让回复能引用你自己的文档，而不是只靠模型记忆。
 
@@ -110,7 +110,7 @@ mysql -uroot -p qqbot < schema.sql
 # 2. 配置
 cp src/main/resources/application.example.yml src/main/resources/application.yml
 #    用环境变量或直接填写：MYSQL_URL / DB_USERNAME / DB_PASSWORD / REDIS_HOST / REDIS_PORT
-cp deploy/用户交付版/bot-config.template.json bot-config.json
+cp bot-config.template.json bot-config.json
 #    至少填：apiKey、selfQq（机器人 QQ）、masterQq（主人 QQ）、napcatUrl、adminKey
 
 # 3. 构建
@@ -138,25 +138,26 @@ rag/start-home-b.bat                           # 或 python -m rag.dev_server
 
 ## 云端部署
 
-见 `deploy/用户交付版/`：
+见 [`deploy/README.md`](deploy/README.md)：一份 Docker Compose，bot + MySQL + Redis + NapCat，四步跑起来。
 
 ```bash
-# 在服务器上，先把 mvn 打出的加密 jar 与 target/lib 放进 bot/
-cp target/QQbot-0.0.1-SNAPSHOT-encrypted.jar deploy/用户交付版/bot/QQbot-encrypted.jar
-cp -r target/lib deploy/用户交付版/bot/lib
+mvn clean package -DskipTests
+mkdir -p deploy/app
+cp target/QQbot-0.0.1-SNAPSHOT-encrypted.jar deploy/app/QQbot.jar
+cp -r target/lib deploy/app/lib
 
-cd deploy/用户交付版
-cp .env.example .env && vi .env      # 改 MYSQL_ROOT_PASSWORD
-bash install.sh
+mkdir -p deploy/runtime
+cp bot-config.template.json deploy/runtime/bot-config.json
+cp deploy/.env.example deploy/.env      # 改 MYSQL_ROOT_PASSWORD
+
+cd deploy && docker compose up -d --build
 ```
-
-`install.sh` 会装 Docker、建 2G swap、生成 `bot-config.json`、随机生成后台 `adminKey`，然后 `docker compose up -d --build`。
 
 NapCat 首次登录：`ssh -L 6099:127.0.0.1:6099 root@你的服务器` → 浏览器开 `http://127.0.0.1:6099` 扫码 → 网络配置里新建 WebSocket 服务端 `0.0.0.0:4100`，格式 `array`。
 
 ## 安全须知
 
-- **`adminKey` 留空时后台接口不鉴权**，只适合本机调试。公网部署务必设置一个随机长串（`install.sh` 已自动生成）。
+- **`adminKey` 留空时后台接口不鉴权**，只适合本机调试。公网部署务必设置一个随机长串（自己设一个随机长串）。
 - 后台密钥同时支持 `X-Admin-Key` 头和 `?adminKey=` 查询参数（后者是给 `<img>` 这类无法带头的场景用的，会进访问日志）。
 - 3306 / 6379 / 4100 / 6099 在 compose 里只绑 `127.0.0.1`，别改。
 - RAG 的 `:8100` 若跨机暴露，必须带 `X-RAG-Token`，并只开在 Tailscale 等私网。

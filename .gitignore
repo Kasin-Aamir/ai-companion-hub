@@ -1,121 +1,53 @@
-HELP.md
+﻿HELP.md
 target/
-!.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
-
-### IntelliJ IDEA ###
+### IDE ###
 .idea
 *.iws
 *.iml
 *.ipr
-
-
-# 开发者本地脚本
-deploy.bat
-start.bat
-tools/_webui_tunnel.py
-
-# WorkBuddy 本地工作区数据（记忆/会话，不提交）
-.workbuddy-ai/
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
 .vscode/
 
-# 私有核心人设（绝不提交）
-src/main/resources/persona/profile.md
-
-# 多 Agent 文件锁（不提交）
-.locks/
-.zcode/tmp/
-
-# ============ 凭据与密钥（绝不提交） ============
-deploy/keys/
-deploy/本机/
-*.pem
-*.key
-id_rsa*
-# 真实配置含 zhipuKey/ttsKey/adminKey；模板脱敏后可提交
-bot-config.json
-!bot-config.template.json
-
-# ============ 运行时产物 ============
+### 构建与运行时产物 ###
 logs/
 *.log
 hs_err_pid*.log
-replay_*.log
 *.bak-*
 *.bak
+replay_*.log
 tmp/
 .tmp/
 start-summary.json
 
-# ============ 生成/实验产物（用 .sweep.sh 搬出仓库） ============
-generated-media/
-tmp_video/
-.archive/
+### 凭据与本地配置（绝不提交）###
+src/main/resources/application.yml
+!src/main/resources/application.example.yml
+bot-config.json
+!bot-config.template.json
+src/main/resources/persona/profile.md
+rag/.env
+rag/.env.b
+deploy/.env
+deploy/app/
+deploy/runtime/
+deploy/keys/
+*.pem
+*.key
+id_rsa*
+
+### 生成物与本地模型 ###
+data/rag/
+data/models/
 data/images/memes/*.png
 data/images/memes/*.jpg
 data/audio/*.wav
-
-# ============ 交付包二进制（构建产物，不提交） ============
-deploy/用户交付版/jar/
-
-# ============ RAG 运行时产物/本地模型（不提交） ============
-data/rag/
-data/models/
-rag/.env
-rag/.env.b
 tools/rag-eval/reports/
 __pycache__/
 *.pyc
 
-# ============ 系统文件 ============
+### 系统文件 ###
 Thumbs.db
 desktop.ini
 .DS_Store
-
-
-# ============ ��ʵ���ò���⣨ֻ�ύ example�� ============
-src/main/resources/application.yml
-!src/main/resources/application.example.yml
-
-# ============ ����ຬ����ʱƾ�ݵ����ã��������⣩ ============
-deploy/server/docker-compose.yml
-deploy/server/bot-config.server.json
-deploy/server/frps/frps.ini
-deploy/*/docker-compose.yml
-deploy/*/*/docker-compose.yml
-
-# 构建产物与工具缓存
-blog-site.zip
-.playwright-cli/
-blog-site/v2.zip
-
-# ============ 开源边界：个人 / 内部资料（2026-12-09 补） ============
-# 已跟踪的历史文件（rules/、PLAN.md、.zcode/plans 等）需靠发布白名单排除，gitignore 对它们无效
-job/
-downloads/
-.qoder-input-images/
-.zcode/
-.opensource-backup-*/
-opensource-package/

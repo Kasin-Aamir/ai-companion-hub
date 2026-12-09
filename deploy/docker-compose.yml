@@ -1,0 +1,77 @@
+# 单机部署示例：bot + MySQL + Redis + NapCat
+# 用法见 deploy/README.md；数据与配置都落在 ./runtime
+
+name: ai-companion-hub
+
+services:
+  bot:
+    build: .
+    image: ai-companion-hub:latest
+    container_name: companion-bot
+    network_mode: host          # 直接访问 127.0.0.1 上的 MySQL / Redis / NapCat
+    mem_limit: 512m
+    restart: unless-stopped
+    depends_on:
+      - mysql
+      - redis
+      - napcat
+    environment:
+      - TZ=Asia/Shanghai
+      - DB_USERNAME=root
+      - DB_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_URL=jdbc:mysql://127.0.0.1:3306/qqbot?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      - REDIS_HOST=127.0.0.1
+      - REDIS_PORT=6379
+      - NAPCAT_WS_URL=ws://127.0.0.1:4100
+    volumes:
+      - ./runtime:/app/work     # bot-config.json / data / logs / persona
+    working_dir: /app/work
+
+  mysql:
+    image: mysql:8.0
+    container_name: companion-mysql
+    restart: unless-stopped
+    mem_limit: 400m
+    command: --innodb_buffer_pool_size=128M --performance-schema=OFF --max_connections=60
+    environment:
+      - TZ=Asia/Shanghai
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=qqbot
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - ./runtime/mysql-data:/var/lib/mysql
+      - ../schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: companion-redis
+    restart: unless-stopped
+    mem_limit: 80m
+    command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./runtime/redis-data:/data
+
+  napcat:
+    image: mlikiowa/napcat-docker:latest
+    container_name: companion-napcat
+    restart: unless-stopped
+    mem_limit: 900m
+    environment:
+      - TZ=Asia/Shanghai
+      - NAPCAT_GID=0
+      - NAPCAT_UID=0
+    ports:
+      # 4100 只给本机 bot；6099（WebUI）走 SSH 隧道扫码，不要对公网开放
+      - "127.0.0.1:4100:4100"
+      - "127.0.0.1:6099:6099"
+    volumes:
+      - ./runtime/napcat/config:/app/napcat/config
+      - ./runtime/napcat/QQ:/app/.config/QQ

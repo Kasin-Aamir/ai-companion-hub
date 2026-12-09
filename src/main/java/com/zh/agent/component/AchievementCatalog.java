@@ -3,7 +3,7 @@ package com.zh.agent.component;
 import java.util.List;
 
 /**
- * 成就/每日任务目录（纯逻辑，无 Spring 依赖，单测覆盖——铁律③）。
+ * 成就/每日任务目录（纯逻辑，无 Spring 依赖，单测覆盖——）。
  * 检测条件全部用现成可查的数据：聊天轮数（chat_log role=user）、记忆条数（bot_memory 在册）、
  * 相识天数/好感度（Redis 状态快照），不引入新的计数埋点。
  */

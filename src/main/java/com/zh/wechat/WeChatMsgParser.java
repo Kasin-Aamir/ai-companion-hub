@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * WeChatPadPro 同步消息解析器（PLAN §13，纯逻辑类配 {@code WeChatMsgParserTest}）。
+ * WeChatPadPro 同步消息解析器。
  * <p>
  * 解析 {@code /message/HttpSyncMsg} 的响应，取出文本消息列表。协议字段沿用微信
  * protobuf-JSON 风格，字符串字段可能是裸值也可能被包装成 {@code {"str": ...}} /

@@ -3,12 +3,12 @@ package com.zh.tts;
 import java.util.regex.Pattern;
 
 /**
- * 语音参数（P5，PLAN §1.6.1 / §5.3）
+ * 语音参数（P5， / ）
  * <p>
  * 优先级：模型 {@code BOT_META.tts} 显式值 → {@code PresetMappingTtsEngine} 情绪预设 → 引擎默认值。
  * 本类只负责**承载与校验**，不参与优先级合并（合并见 {@link TtsRequest}）。
  * <p>
- * 校验规则（PLAN §1.6.1，定稿）：
+ * 校验规则：
  * <ul>
  *   <li>{@code voice}：只允许 {@code [A-Za-z0-9_-]}，长度 ≤64；非法则**整项丢弃**（置 null，回落引擎默认音色）。</li>
  *   <li>{@code speed} / {@code pitch}：强制 clamp 到 [0.5, 2.0]；非数字视为非法，整项丢弃（回落默认预设）。</li>
@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  */
 public final class TtsParam {
 
-    /** speed / pitch 合法区间下界（PLAN §10-10 定稿） */
+    /** speed / pitch 合法区间下界 */
     public static final double MIN_RATE = 0.5;
     /** speed / pitch 合法区间上界 */
     public static final double MAX_RATE = 2.0;
@@ -72,7 +72,7 @@ public final class TtsParam {
 
     /**
      * speed / pitch 夹取：null / NaN / 无穷 → null（整项丢弃）；正常值 clamp 到 [0.5, 2.0]。
-     * 注意 PLAN §10-10：引擎侧要再夹一次，这里是第一道。
+     * 注意 -10：引擎侧要再夹一次，这里是第一道。
      */
     static Double sanitizeRate(Double raw) {
         if (raw == null || raw.isNaN() || raw.isInfinite()) {

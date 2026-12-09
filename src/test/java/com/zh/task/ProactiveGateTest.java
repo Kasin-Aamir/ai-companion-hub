@@ -18,7 +18,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
- * ProactiveGate 单元测试（PLAN §3.8）：Mock Redis，注入可控 Clock
+ * ProactiveGate 单元测试：Mock Redis，注入可控 Clock
  * 覆盖：免打扰边界（22:59/23:00/07:59/08:00）、活跃锁、日上限（第 6 条放行、第 7 条拦截）、Redis 异常一律拦截
  */
 class ProactiveGateTest {

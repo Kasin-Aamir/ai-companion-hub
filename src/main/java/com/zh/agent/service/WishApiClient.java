@@ -22,9 +22,9 @@ import java.util.concurrent.TimeUnit;
  * 契约（2026-11-07 与 BlogWishController 实际实现对齐）：
  *   POST {blogWishApiUrl}/wishes   body: {"nickname":"..","content":"..","color":"pink"}
  *   响应: {"success":true,"wish":{...}} / {"success":false,"msg":".."}（只看 success 字段）
- * 只写不读 + 地址可配（铁律②④），不直连 blog 表（博客易拆分铁律）。
+ * 只写不读 + 地址可配（④），不直连 blog 表（博客易拆分铁律）。
  * 接口 404/失败 → 指令不消费回落 LLM（降级死命令，T3 上线前行为=没这功能）。
- * 防刷：Redis bot:state:blog:wish:{userId}:{yyyyMMdd} 日计数（铁律⑤纯逻辑单测覆盖判定）。
+ * 防刷：Redis bot:state:blog:wish:{userId}:{yyyyMMdd} 日计数（纯逻辑单测覆盖判定）。
  */
 @Slf4j
 @Service

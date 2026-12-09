@@ -185,7 +185,7 @@ public class AIService {
 
     /**
      * 联网搜索（RAG）生成：闸门命中时优先 Tavily 检索→注入 system→正常生成；
-     * Tavily 未配 key/失败回落智谱 web_search 工具（赠品额度）；再失败降级普通对话（铁律②）。
+     * Tavily 未配 key/失败回落智谱 web_search 工具（赠品额度）；再失败降级普通对话（）。
      */
     private String generateReply(long userId, List<Map<String, String>> messages, String userMessage, boolean group) throws Exception {
         if (ragContext.isEnabled()) {
@@ -431,7 +431,7 @@ public class AIService {
     }
 
     private String downloadImageAsBase64(String imageUrl) throws Exception {
-        // 桌宠屏幕截图直传 data URI（PLAN §11.8），无需下载
+        // 桌宠屏幕截图直传 data URI，无需下载
         if (imageUrl != null && imageUrl.startsWith("data:image/")) {
             return imageUrl;
         }
@@ -608,7 +608,7 @@ public class AIService {
     }
 
     /**
-     * 带语音参数的重载：模型显式值 > 情绪预设 > 引擎默认（PLAN §5.3）。
+     * 带语音参数的重载：模型显式值 > 情绪预设 > 引擎默认。
      *
      * @param text     待合成文本
      * @param ttsParam 模型显式语音参数，可为 null

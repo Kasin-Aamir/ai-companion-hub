@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * WishApiClient 纯函数单测（铁律⑤）：输入解析 / 响应解析 / 限频与裁剪 / 回执文案 / 计数键。
+ * WishApiClient 纯函数单测（）：输入解析 / 响应解析 / 限频与裁剪 / 回执文案 / 计数键。
  */
 class WishApiClientTest {
 

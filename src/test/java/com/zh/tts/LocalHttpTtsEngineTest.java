@@ -14,7 +14,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * LocalHttpTtsEngine / TtsHttpSupport 单测（PLAN §5.10）
+ * LocalHttpTtsEngine / TtsHttpSupport 单测
  * <p>
  * 覆盖 GPT-SoVITS v2 的契约：必传字段、端点拼接、参考音频取配置、超时策略、音频格式识别。
  * 不打真实网络请求（真实联调见交付说明里的 curl / 冒烟记录）。

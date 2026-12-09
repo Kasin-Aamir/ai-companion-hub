@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 媒体类外呼统一线程池（P0 基础设施，PLAN §0.2 / §0.4）
+ * 媒体类外呼统一线程池（P0 基础设施， / ）
  * <p>
  * TTS 合成 / 图片下载统一跑在 mediaExecutor（<b>单线程</b>），
  * 与 MessageHandler 的 4 线程消息处理池隔离，媒体慢请求不拖垮聊天主流程。

@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /**
- * QzoneGate 单元测试（PLAN §12，铁律⑤）。
+ * QzoneGate 单元测试。
  * 定稿约定（勿当 bug 修）：说说/朋友圈<b>不过免打扰</b>（发动态不打扰人，深夜发更像真人）、
  * <b>没有活跃锁</b>，唯一关卡是自决日上限；Redis 异常保守拦截。
  */

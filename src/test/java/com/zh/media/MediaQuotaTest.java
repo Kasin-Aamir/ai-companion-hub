@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * MediaQuota 纯逻辑单测（P2 额度体系；铁律④：纯逻辑类必配单测）。
+ * MediaQuota 纯逻辑单测（P2 额度体系；：纯逻辑类必配单测）。
  */
 class MediaQuotaTest {
 

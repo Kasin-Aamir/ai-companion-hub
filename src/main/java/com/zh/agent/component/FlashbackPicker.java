@@ -10,11 +10,11 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * 回忆杀（§16 时光回忆，纯函数·铁律⑤配单测）。
+ * 回忆杀（ 时光回忆，纯函数·配单测）。
  * <p>
  * 从历史聊天里挑"有意思的旧消息"：过滤指令/链接/CQ 码/过短过长，按内容去重，
  * 再以 seed=userId+epochDay(+attempt*7919 重摇) 洗牌——同人同天问几遍结果恒定
- * （同 §15 约定），"再来点"换 attempt 才换一批。无 IO、无状态、不依赖 Spring。
+ * （同  约定），"再来点"换 attempt 才换一批。无 IO、无状态、不依赖 Spring。
  */
 public final class FlashbackPicker {
 

@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 词云纯函数单测（铁律⑤）：分词/停用字/排序稳定性/降级。
+ * 词云纯函数单测（）：分词/停用字/排序稳定性/降级。
  */
 class WordCloudTest {
 

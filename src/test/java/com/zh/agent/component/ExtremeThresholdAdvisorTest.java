@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** ExtremeThresholdAdvisor 纯函数 + 装配降级单测（铁律⑤） */
+/** ExtremeThresholdAdvisor 纯函数 + 装配降级单测（） */
 class ExtremeThresholdAdvisorTest {
 
     private static String advise(int fatigue, int moodValue, int affection,

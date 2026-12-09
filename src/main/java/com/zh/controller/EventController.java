@@ -50,7 +50,7 @@ public class EventController {
 
         log.info("📡 收到外部事件: type={}, info={}", type, extraInfo);
 
-        // 【定稿约定，勿当 bug 修（PLAN §3.2）】：熬夜提醒、天气突变这类事件本身就是深夜功能，
+        // 【定稿约定，勿当 bug 修】：熬夜提醒、天气突变这类事件本身就是深夜功能，
         // 事件通道【只过日上限】，刻意不过免打扰时段与活跃锁。
         // ProactiveGate.checkDailyLimitOnly 里也有同样的注释，两边互相锚定，防止后续被当 bug "修复"掉。
         com.zh.task.ProactiveGate.Decision gate =

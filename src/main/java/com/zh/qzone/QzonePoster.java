@@ -8,7 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * QQ空间说说发表器（PLAN §12）。
+ * QQ空间说说发表器。
  * <p>
  * 走现有 NapCat WS 通道调扩展 action {@code send_qzone_msg}（带图/权限字段预留，
  * 当前只发纯文字），echo 关联拿回包判定成败。要求 NapCat 版本支持该扩展 API
@@ -25,7 +25,7 @@ public class QzonePoster {
     private final QQMessageSender sender;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    /** 通用外呼超时（PLAN §0.2：8s） */
+    /** 通用外呼超时 */
     private static final long ACTION_TIMEOUT_MS = 8_000L;
 
     /**
@@ -38,7 +38,7 @@ public class QzonePoster {
     }
 
     /**
-     * 发表一条说说（PLAN §14：可带实时生成的自拍图）。
+     * 发表一条说说。
      * image 为 null 时与纯文字版完全一致；带图走 {@code send_qzone_msg} 扩展的
      * images 字段（base64 形态）。NapCat 版本不支持带图时会回非 0，按失败降级，
      * 调用方可自行回退纯文字发表。
@@ -55,7 +55,7 @@ public class QzonePoster {
             params.put("content", content);
             params.put("ugc_right", 1); // 所有人可见；指定可见范围走扩展字段，仍不启用
             if (image != null && image.length > 0) {
-                // PLAN §12 预留的 images 扩展字段：base64 形态，与聊天发图同源
+                //  预留的 images 扩展字段：base64 形态，与聊天发图同源
                 com.fasterxml.jackson.databind.node.ArrayNode images = params.putArray("images");
                 images.add("base64://" + java.util.Base64.getEncoder().encodeToString(image));
             }

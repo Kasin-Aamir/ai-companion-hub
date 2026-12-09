@@ -35,8 +35,8 @@ public class BotMemory implements Serializable {
     private LocalDateTime createdAt;
     private Integer archived;
 
-    /* ===== P2 树状长期记忆（PLAN §2.3）=====
-     * select=false：不出现在生成的 SELECT 列清单里，未执行 DDL 时全部现有查询照常工作（PLAN §2.6 降级铁律）；
+    /* ===== P2 树状长期记忆=====
+     * select=false：不出现在生成的 SELECT 列清单里，未执行 DDL 时全部现有查询照常工作；
      * INSERT 侧默认 NOT_NULL 策略，weight 为 null 时不进 SQL 列，DDL 缺失时插入不受影响。 */
     /** 记忆权重，用进废退（0-100，召回强化 +N，衰减 -N） */
     @TableField(select = false)

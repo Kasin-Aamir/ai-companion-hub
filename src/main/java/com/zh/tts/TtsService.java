@@ -5,13 +5,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
- * TTS 统一入口（P5，PLAN §5.4）
+ * TTS 统一入口（P5，）
  * <p>
  * 按 {@code ttsMode} 路由到三个引擎之一，并统一负责：
  * <ul>
  *   <li><b>文本清洗</b>：剥离残留 {@code [标签]}、把分段竖线 {@code |} 转逗号、给语气词加波浪号（沿用原
  *       {@code AIService.generateVoice} 的处理，集中一处避免各引擎重复）；</li>
- *   <li><b>降级（死命令，PLAN §5.8）</b>：未配置 / 超时 / 非 2xx / 空响应 / 引擎抛异常 → 返回 {@code null}，
+ *   <li><b>降级（死命令，）</b>：未配置 / 超时 / 非 2xx / 空响应 / 引擎抛异常 → 返回 {@code null}，
  *       调用方发纯文本。全程不抛异常、不重试、不阻塞。</li>
  * </ul>
  * 本类不做参数映射（那是 {@link PresetMappingTtsEngine} 的活），只做路由与兜底。

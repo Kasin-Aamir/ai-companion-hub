@@ -45,7 +45,7 @@ public class QQBotProperties {
     /** 群聊唤醒词:消息包含任一关键词才回应(被 @ 的消息无条件回应) */
     private List<String> groupTriggerKeywords = List.of("幽幽", "小幽");
 
-    // ===== 主动消息闸门（P0 基础设施 / P3 接入，PLAN §3.5）=====
+    // ===== 主动消息闸门（P0 基础设施 / P3 接入，）=====
     /** 免打扰开始时刻（24h 制，含），默认 23 点 */
     private int quietStart = 23;
 
@@ -61,7 +61,7 @@ public class QQBotProperties {
     /** 主动消息随机延迟上限（分钟），0 表示立即发送 */
     private int randomDelayMaxMinutes = 20;
 
-    // ===== 万级好感度状态机（P1，PLAN §1.8，三条限制独立结算）=====
+    // ===== 万级好感度状态机（P1，，三条限制独立结算）=====
     /** 初始好感度：主人 */
     private int initialAffectionMaster = 2000;
 
@@ -93,7 +93,7 @@ public class QQBotProperties {
     /** 心情值跨天衰减 */
     private int moodDecayPerDay = 5;
 
-    // ===== 桌宠联动（PLAN §11）=====
+    // ===== 桌宠联动=====
     /** 桌宠 WebSocket 推送总开关；关闭时 /ws/pet 拒绝新连接且不再广播 */
     private boolean petEnabled = true;
 
@@ -112,18 +112,18 @@ public class QQBotProperties {
     /** 桌宠触摸连击结束判定（毫秒）：连击期间每次点击重置计时，到点无新点击才回复 */
     private long petTouchComboEndMs = 2000;
 
-    // ===== QQ空间说说 / 朋友圈（PLAN §12）=====
+    // ===== QQ空间说说 / 朋友圈=====
     /** 说说/朋友圈功能总开关；关闭时定时任务、[zone] 自决、主人指令全部短路 */
     private boolean qzoneEnabled = true;
 
     /** 自决发表日上限（定时任务 + [zone] 标签共用；主人指令不过闸不受限） */
     private int qzoneDailyLimit = 1;
 
-    // ===== 微信接入（WeChatPadPro，PLAN §13；Gewechat 因框架方设备库失效已弃用）=====
+    // ===== 微信接入（WeChatPadPro，；Gewechat 因框架方设备库失效已弃用）=====
     /** 微信通道总开关；关闭时轮询/发送/朋友圈全部短路 */
     private boolean wechatEnabled = false;
 
-    /** WeChatPadPro 服务地址（外部地址可配，铁律④；默认简化版 Docker 映射端口） */
+    /** WeChatPadPro 服务地址（外部地址可配，；默认简化版 Docker 映射端口） */
     private String wechatApiUrl = "http://127.0.0.1:38849";
 
     /** 管理密钥（setting.json 的 adminKey），用于生成设备 token */
@@ -138,17 +138,17 @@ public class QQBotProperties {
     /** 主人微信 wxid（微信侧指令「发朋友圈」只认这个） */
     private String wechatMasterWxid = "";
 
-    // ===== 实时生图（幽幽自拍/表情包，PLAN §14）=====
+    // ===== 实时生图（幽幽自拍/表情包，）=====
     /** 生图功能总开关；关闭时 [img:selfie] 走静态库存图、[meme] 标签解析为纯文本 */
     private boolean imageGenEnabled = false;
 
-    /** ComfyUI API 地址（铁律④ 外部地址可配；启动需 --lowvram，6G 显存与 TTS 共卡） */
+    /** ComfyUI API 地址（ 外部地址可配；启动需 --lowvram，6G 显存与 TTS 共卡） */
     private String comfyuiUrl = "http://127.0.0.1:8188";
 
     /** 工作流模板目录（selfie.json / meme.json，含 {{POS}}/{{NEG}}/{{SEED}} 占位符） */
     private String imageWorkflowDir = "./data/workflows";
 
-    /** 生图超时（毫秒）。PLAN §0.2 超时特例：SD 生成+排队实测约 60s，低显存档放宽到 150s */
+    /** 生图超时（毫秒）。 超时特例：SD 生成+排队实测约 60s，低显存档放宽到 150s */
     private int imageGenTimeoutMs = 150000;
 
     /**
@@ -215,7 +215,7 @@ public class QQBotProperties {
     /** 内容闸：时长短于该值（秒）视为垃圾快滑；0=不按时长筛 */
     private int mediaWatchMinDurationSec = 8;
 
-    // ===== 树状长期记忆：用进废退（P2，PLAN §2.5）=====
+    // ===== 树状长期记忆：用进废退（P2，）=====
     /** 新记忆初始权重 */
     private int memoryWeightInit = 50;
 
@@ -242,7 +242,7 @@ public class QQBotProperties {
     /** 总开关；关闭时聊天后不再评估成就/任务 */
     private boolean gamificationEnabled = true;
 
-    // ===== 搜图 / 自拍（铁律④：外部 API 地址一律可配，2026-11-05 自 MessageHandler 硬编码迁入）=====
+    // ===== 搜图 / 自拍（：外部 API 地址一律可配，2026-11-05 自 MessageHandler 硬编码迁入）=====
     /** 360 图片搜索 JSON 接口地址 */
     private String imageSearchApiUrl = "https://image.so.com/j";
 
@@ -267,14 +267,14 @@ public class QQBotProperties {
      */
     private boolean napcatFileProtocol = false;
 
-    // ===== 趣味小指令（§15）：今日运势 / 今天吃什么 =====
+    // ===== 趣味小指令（）：今日运势 / 今天吃什么 =====
     /** 今日运势指令开关；关闭时消息不消费、自然走 AI 聊天回复（降级死命令） */
     private boolean fortuneEnabled = false;
 
     /** 「今天吃什么」候选名单（配置里逗号/顿号分隔）；空名单 = 指令不触发，回落 AI */
     private List<String> foodList = new java.util.ArrayList<>();
 
-    // ===== 回忆杀（§16 时光回忆）：从历史聊天挖旧消息 =====
+    // ===== 回忆杀（ 时光回忆）：从历史聊天挖旧消息 =====
     /** 回忆杀指令开关；关闭时消息不消费、自然走 AI 聊天回复（降级死命令） */
     private boolean flashbackEnabled = false;
 
@@ -303,7 +303,7 @@ public class QQBotProperties {
     /** 许愿直达开关；关闭或许愿墙接口不可用时不消费、自然走 AI 聊天回复（降级死命令） */
     private boolean blogWishEnabled = false;
 
-    /** 许愿墙 API 地址（与 blogApiUrl 分开可配；T3 上线后指向许愿接口所在 base，铁律④） */
+    /** 许愿墙 API 地址（与 blogApiUrl 分开可配；T3 上线后指向许愿接口所在 base，） */
     private String blogWishApiUrl = "http://127.0.0.1:8080/api/blog";
 
     /** 同一用户每日许愿上限（clamp 1~10，防刷） */
@@ -313,7 +313,7 @@ public class QQBotProperties {
 
 
     // ===== 定时晨昏问候（B6）：每天固定时刻推一句问候（默认关防打扰） =====
-    /** 晨昏问候开关；关闭/未配目标/未配时刻时永不推送（降级死命令，铁律①） */
+    /** 晨昏问候开关；关闭/未配目标/未配时刻时永不推送（降级死命令，） */
     private boolean greetingEnabled = false;
 
     /** 问候推送目标（"group:群号,friend:QQ号"，空 = 死命令永不推送） */

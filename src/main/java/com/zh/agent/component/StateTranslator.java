@@ -3,14 +3,14 @@ package com.zh.agent.component;
 import com.zh.entity.BotState;
 
 /**
- * 状态翻译器（P1 纯函数，PLAN §1.7）
+ * 状态翻译器（P1 纯函数，）
  * <p>
  * 好感度 11 档 + 疲劳 4 档 + 心情 → Prompt 注入文案。
- * 铁律（验收标准 §1.11-1）：输出<b>不含任何好感度/疲劳度数字</b>，只有等级词与语气描述。
+ * 铁律（验收标准 -1）：输出<b>不含任何好感度/疲劳度数字</b>，只有等级词与语气描述。
  */
 public class StateTranslator {
 
-    /** 11 档关系字典：level -> {等级词, 语气描述}，与 PLAN §1.7 表一一对应 */
+    /** 11 档关系字典：level -> {等级词, 语气描述}，与  表一一对应 */
     private static final String[][] LEVELS = {
             {"厌恶", "她极度反感这个人，说话阴阳怪气"},
             {"礼貌/冷淡", "她客客气气，保持距离"},
@@ -30,7 +30,7 @@ public class StateTranslator {
         return Math.min(10, Math.max(0, affection) / 1000);
     }
 
-    /** 好感度 → 等级词（桌宠状态栏显示用，PLAN §11；与 Prompt 注入同一字典） */
+    /** 好感度 → 等级词（桌宠状态栏显示用，；与 Prompt 注入同一字典） */
     public static String levelWord(int affection) {
         return LEVELS[levelOf(affection)][0];
     }
@@ -51,7 +51,7 @@ public class StateTranslator {
     }
 
     /**
-     * 疲劳度纯算式（PLAN §1.4，算出来直接用、不存储）：
+     * 疲劳度纯算式：
      * clamp(时段基准 + min(20, 当日消息数/5) - (空闲≥2h ? 20 : 0), 0, 100)
      * 时段基准：00-06→80  07-09→45  10-18→25  19-22→40  23→65
      */

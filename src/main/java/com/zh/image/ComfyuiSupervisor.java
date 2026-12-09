@@ -19,7 +19,7 @@ import java.net.URI;
  * （{@code --disable-dynamic-vram --lowvram --cache-none}，跑完即卸模型）。本次请求照旧降级发库存图，
  * 约 1~2 分钟后下次生图恢复。
  * <p>
- * 开关/目录走 bot-config.json（comfyuiAutostart / comfyuiDir，铁律②④）；
+ * 开关/目录走 bot-config.json（comfyuiAutostart / comfyuiDir，④）；
  * 都没配 = 维持旧行为只降级不拉起。
  */
 @Slf4j

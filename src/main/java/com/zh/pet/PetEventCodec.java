@@ -84,7 +84,7 @@ public class PetEventCodec {
         return "{\"type\":\"pong\"}";
     }
 
-    // ===== 打电话（PLAN §11.6：文字输入 + 语音回复，与聊天共用历史）=====
+    // ===== 打电话=====
 
     /** 通话回复文本（清洗后全文，桌宠追加到通话记录） */
     public static String callReply(String text) {
@@ -123,7 +123,7 @@ public class PetEventCodec {
         return node.toString();
     }
 
-    /** 幽幽观看动态（PLAN §11 P4 桌宠联动）：media-agent 每批观看摘要到达时推给桌宠做"一起看"反应 */
+    /** 幽幽观看动态：media-agent 每批观看摘要到达时推给桌宠做"一起看"反应 */
     public static String mediaWatch(String platform, int count, String title) {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("type", "media_watch");

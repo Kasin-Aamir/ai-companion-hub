@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * OneBot action 的 echo 关联回包注册表（PLAN §12）。
+ * OneBot action 的 echo 关联回包注册表。
  * <p>
  * 背景：{@link QQMessageSender} 原有发送是"发后即忘"，但发说说（{@code send_qzone_msg}）
  * 需要拿到回包才知道成败。OneBot 协议规定：请求带 {@code echo} 字段时，响应原样带回该字段，
@@ -17,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
  * 本类只做三件事：注册、按回包原文完成 future、移除。超时由调用方用
  * {@code future.orTimeout(...)} 挂上，超时/完成后统一 {@link #remove(String)} 清理。
  * <p>
- * 纯逻辑类（铁律⑤）：无 IO、无 Spring 依赖，配 {@code EchoRegistryTest}。
+ * 纯逻辑类（）：无 IO、无 Spring 依赖，配 {@code EchoRegistryTest}。
  */
 public class EchoRegistry {
 

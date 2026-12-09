@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 import java.util.concurrent.TimeUnit;
 
 /**
- * WeChatPadPro HTTP 客户端（PLAN §13，2026-11-03 由 Gewechat 迁移）。
+ * WeChatPadPro HTTP 客户端。
  * <p>
  * 为什么弃用 Gewechat：框架方远程"设备库"服务失效（创建设备 500，社区 issue #286 无解），新设备无法登录。
  * WeChatPadPro（iPad 协议，自部署，Swagger 实测核实）：

@@ -7,7 +7,7 @@ import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 
 /**
- * 桌宠 WebSocket 端点注册（PLAN §11）。
+ * 桌宠 WebSocket 端点注册。
  * <p>
  * 复用主服务 8080 端口（spring-boot-starter-websocket 已在 pom，零新增依赖）；
  * 桌宠与 bot 同机部署走 127.0.0.1，跨机时由防火墙/反代控制，不做静态条件装配——

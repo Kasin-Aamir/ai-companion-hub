@@ -10,7 +10,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 群聊拦截闸门单测（铁律⑤：纯逻辑必配单测，2026-11-05 补齐）。
+ * 群聊拦截闸门单测（：纯逻辑必配单测，2026-11-05 补齐）。
  * 不依赖 Spring/Redis，随机接茬概率用注入配置的边界值（0/100）做确定性验证。
  */
 class GroupChatGateTest {

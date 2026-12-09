@@ -3,7 +3,7 @@ package com.zh.agent.component;
 import java.util.regex.Pattern;
 
 /**
- * 联网搜索意图闸门（纯逻辑，无 Spring 依赖，单测覆盖——铁律③）。
+ * 联网搜索意图闸门（纯逻辑，无 Spring 依赖，单测覆盖——）。
  * 判断一条用户消息是否值得触发 web_search 工具：
  *  ① 显式搜索指令（"搜一下/查一下/百度"）→ 搜
  *  ② 时效敏感内容（天气/新闻/比分/汇率/放假调休…）→ 搜

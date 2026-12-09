@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
 /**
- * 记忆综合分纯函数（P2，PLAN §2.3 / §2.8）
+ * 记忆综合分纯函数（P2， / ）
  * <p>
  * 公式与 {@code MemoryService} 检索 SQL 里的 ORDER BY 表达式严格一致：
  * <pre>

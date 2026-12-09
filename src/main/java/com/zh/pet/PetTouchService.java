@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 桌宠分区触摸（PLAN §11.9，连击版）：
+ * 桌宠分区触摸：
  * <p>
  * 桌宠 touch 消息不再发 QQ 私聊，改为桌宠本地互动：
  * <ul>

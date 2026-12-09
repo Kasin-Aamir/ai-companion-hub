@@ -26,11 +26,11 @@ import java.util.Map;
  * 好感度 0-10000 万级刻度；规则 R1~R4 全部在 {@link AffectionPolicy} 纯函数内实现，
  * Redis 只做 CAS 乐观锁写入（rev 比对），不做规则判断。
  * <p>
- * Hash 字段（PLAN §1.4）：first_seen_at / days_known / affection / day_start_affection /
+ * Hash 字段：first_seen_at / days_known / affection / day_start_affection /
  * daily_delta / bonus_date / rev / mood_value / mood_today / last_active_date / last_topic
  * 另有独立 Key msg:count:{userId}:{yyyyMMdd}（当日消息数，疲劳度共用；S3 归 ThrottleStore）。
  * <p>
- * 降级（PLAN §1.10）：CAS 重试 3 次仍失败 → 放弃本次更新；读失败 → 按身份默认值，不阻塞 Prompt。
+ * 降级：CAS 重试 3 次仍失败 → 放弃本次更新；读失败 → 按身份默认值，不阻塞 Prompt。
  */
 @Slf4j
 @Service
@@ -83,7 +83,7 @@ public class RedisStateManager implements StateManager {
     /**
      * 跨天检测（原子）：last_active_date != today 时一次性完成
      * days_known+1 / 心情值衰减 / 重置 day_start_affection / daily_delta / bonus_date / 心情词
-     * 并发下只有一个请求真正跨天，其余全部跳过（PLAN §1.11-5）
+     * 并发下只有一个请求真正跨天，其余全部跳过
      */
     private static final String LUA_CROSS_DAY = """
             local last = redis.call('HGET', KEYS[1], 'last_active_date')
@@ -108,7 +108,7 @@ public class RedisStateManager implements StateManager {
             """;
 
     /**
-     * CAS 写入：rev 一致才写入全部变更字段并 rev+1；不一致返回 -1（PLAN §1.5 ④）
+     * CAS 写入：rev 一致才写入全部变更字段并 rev+1；不一致返回 -1
      * <p>
      * <b>必须逐字段 HSET</b>：多字段 {@code HSET key f1 v1 f2 v2 ...} 是 Redis 4.0+ 语法，
      * 本机 Redis 3.2 执行会直接报 {@code ERR wrong number of arguments for 'hset' command}
@@ -144,7 +144,7 @@ public class RedisStateManager implements StateManager {
         String key = key(userId);
         String today = LocalDate.now().format(DF);
 
-        // 1. 幂等初始化：按身份落死初始值（PLAN §1.4），无版本守卫（老数据靠部署时手工清 Redis）
+        // 1. 幂等初始化：按身份落死初始值，无版本守卫（老数据靠部署时手工清 Redis）
         Boolean first = redis.opsForHash().putIfAbsent(key, F_FIRST_SEEN, today);
         if (Boolean.TRUE.equals(first)) {
             int init = initialAffection(userId);
@@ -292,7 +292,7 @@ public class RedisStateManager implements StateManager {
     }
 
     /**
-     * R3 极端通道入口：extreme 白名单外当作缺省退回日常（PLAN §1.10）。
+     * R3 极端通道入口：extreme 白名单外当作缺省退回日常。
      * ResponseParser 侧约定：extreme 非空时忽略同一次的 affection 字段。
      */
     @Override
@@ -361,7 +361,7 @@ public class RedisStateManager implements StateManager {
         try {
             getOrInitState(userId); // 确保档案存在再写
 
-            // 1. 极端通道优先：非空时忽略本次 affection（PLAN §1.6 互斥）
+            // 1. 极端通道优先：非空时忽略本次 affection
             String extreme = str(stateDelta.get("extreme"), "").trim();
             if (!extreme.isEmpty()) {
                 int r = applyExtreme(userId, extreme);
@@ -409,7 +409,7 @@ public class RedisStateManager implements StateManager {
     }
 
     /**
-     * 疲劳度纯算式入口（PLAN §1.4：算出来直接用，不存储）。
+     * 疲劳度纯算式入口。
      * Redis 异常或疲劳开关关闭返回 -1（Prompt 侧跳过疲劳行）。
      */
     @Override
@@ -510,7 +510,7 @@ public class RedisStateManager implements StateManager {
                     .lastActiveDate(parseDate(e.get(F_LAST_ACTIVE)))
                     .build();
         } catch (Exception e) {
-            // 读失败 → 按身份默认值，不阻塞 Prompt 组装（PLAN §1.10）
+            // 读失败 → 按身份默认值，不阻塞 Prompt 组装
             log.warn("⚠️ 状态读取失败，返回默认状态 userId={}: {}", userId, e.getMessage());
             int init = initialAffection(userId);
             return BotState.builder()

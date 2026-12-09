@@ -11,7 +11,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * TtsService 单测（PLAN §5.10）：mock 三个引擎，验证 ttsMode 路由、异常吞噬、文本清洗
+ * TtsService 单测：mock 三个引擎，验证 ttsMode 路由、异常吞噬、文本清洗
  */
 class TtsServiceTest {
 

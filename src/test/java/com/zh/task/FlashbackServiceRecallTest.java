@@ -21,7 +21,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * 回忆杀编排层单测（§16·铁律⑤）：Mock Mapper 验证 recall 全链路——
+ * 回忆杀编排层单测（·）：Mock Mapper 验证 recall 全链路——
  * 开关/素材空/异常降级、就近回退选日、同天去重、attempt 换批。
  */
 class FlashbackServiceRecallTest {

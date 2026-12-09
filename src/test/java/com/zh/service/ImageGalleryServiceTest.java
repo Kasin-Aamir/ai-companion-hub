@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** ImageGalleryService 路径白名单单测（防路径穿越，铁律③；纯函数不起容器） */
+/** ImageGalleryService 路径白名单单测（防路径穿越，；纯函数不起容器） */
 class ImageGalleryServiceTest {
 
     @Test

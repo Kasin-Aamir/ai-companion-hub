@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 「今天吃什么」抽选纯函数单测（铁律⑤）：降级、恒定性、重摇有效性。
+ * 「今天吃什么」抽选纯函数单测（）：降级、恒定性、重摇有效性。
  */
 class FoodPickerTest {
 

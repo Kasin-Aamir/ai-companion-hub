@@ -7,7 +7,7 @@ import org.springframework.http.MediaType;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * TtsPreviewController 纯函数单测（铁律⑤）：文本清洗与 Content-Type 映射。
+ * TtsPreviewController 纯函数单测（）：文本清洗与 Content-Type 映射。
  * 控制器主体依赖 TtsService（网络合成），只测纯逻辑部分。
  */
 class TtsPreviewControllerTest {

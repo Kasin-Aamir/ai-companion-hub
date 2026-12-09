@@ -16,7 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 本地 HTTP TTS 引擎（P5，PLAN §5.2）——对接 <b>GPT-SoVITS v2 API</b>
+ * 本地 HTTP TTS 引擎（P5，）——对接 <b>GPT-SoVITS v2 API</b>
  * <p>
  * 端点：{@code POST {ttsLocalUrl}/tts}（配置里只填到端口也行，{@link #resolveEndpoint(String)} 自动补 {@code /tts}）。
  * <p>
@@ -40,7 +40,7 @@ import java.util.Map;
  * 超时：读超时 20s（本地要现跑声学模型，实测短句已约 12s），连接超时 10s；配置里更大的
  * {@code ttsTimeoutMs} 会覆盖读超时下限。
  * <p>
- * 执行线程：调用方必须跑在 {@code mediaExecutor}（PLAN §0.2），本类自身不新建线程；
+ * 执行线程：调用方必须跑在 {@code mediaExecutor}，本类自身不新建线程；
  * 任何失败只记 warn 并返回 null，由调用方降级发纯文本，绝不抛异常。
  */
 @Slf4j

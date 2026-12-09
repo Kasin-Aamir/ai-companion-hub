@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * ImagePrompts 纯函数单测（铁律⑤）：清洗 + 身份锚定 + 表情包/自拍组装。
+ * ImagePrompts 纯函数单测（）：清洗 + 身份锚定 + 表情包/自拍组装。
  */
 class ImagePromptsTest {
 

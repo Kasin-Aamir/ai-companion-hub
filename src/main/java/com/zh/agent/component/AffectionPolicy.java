@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 import java.util.Random;
 
 /**
- * 万级好感度状态机纯函数（P1，PLAN §1.2 / §1.5）
+ * 万级好感度状态机纯函数（P1， / ）
  * <p>
  * 四条规则，独立结算、互不干扰：
  * <ul>
@@ -45,7 +45,7 @@ public class AffectionPolicy {
         }
     }
 
-    /** 运行时可热更新的规则参数（来自 bot-config.json，PLAN §1.8） */
+    /** 运行时可热更新的规则参数（来自 bot-config.json，） */
     public record Cfg(int stepLimit, int dailyNormalLimit, int bonusMin, int bonusMax,
                       int penalty, int bonusDailyMax, int levelJumpLimit) {}
 

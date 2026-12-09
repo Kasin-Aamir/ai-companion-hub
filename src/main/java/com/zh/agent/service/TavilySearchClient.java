@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Tavily 联网检索客户端（免费档 1000 次/月）。
  * 路线：SearchIntentGate 命中 → 这里检索 → 结果注入 system prompt → 正常生成；
- * key 未配置 / 调用失败 / 无结果 都返回 null，调用方自动降级（铁律②）。
+ * key 未配置 / 调用失败 / 无结果 都返回 null，调用方自动降级（）。
  */
 @Slf4j
 @Service

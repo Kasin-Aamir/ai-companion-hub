@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 今日运势纯函数单测（铁律⑤）：恒定性、取值范围、渲染完整性。
+ * 今日运势纯函数单测（）：恒定性、取值范围、渲染完整性。
  */
 class FortuneServiceTest {
 

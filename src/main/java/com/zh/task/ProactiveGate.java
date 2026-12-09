@@ -10,7 +10,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 /**
- * 主动消息统一闸门（P0 基础设施，PLAN §3）
+ * 主动消息统一闸门（P0 基础设施，）
  * <p>
  * 关卡顺序：① 免打扰时段 ② 活跃锁 ③ 日上限。
  * Redis 不可用时一律拦截（宁可不发）：主动消息是锦上添花，误发比不发更伤体验。
@@ -37,7 +37,7 @@ public class ProactiveGate {
         this(throttleStore, bot, Clock.systemDefaultZone());
     }
 
-    /** 测试用构造器：注入可控 Clock 验证免打扰边界（PLAN §3.8） */
+    /** 测试用构造器：注入可控 Clock 验证免打扰边界 */
     ProactiveGate(ThrottleStore throttleStore, QQBotProperties bot, Clock clock) {
         this.throttleStore = throttleStore;
         this.bot = bot;
@@ -73,7 +73,7 @@ public class ProactiveGate {
     }
 
     /**
-     * 【定稿约定，勿当 bug 修（PLAN §3.2）】外部事件通道（/api/event 的熬夜提醒、天气突变等）
+     * 【定稿约定，勿当 bug 修】外部事件通道（/api/event 的熬夜提醒、天气突变等）
      * 本身就是深夜功能：**只过日上限**，刻意不过免打扰时段与活跃锁。
      * 独立成方法就是为了让这层差异显式可见，防止后续被当成 bug "修复"掉。
      */

@@ -9,7 +9,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * WeChatMsgParser 单元测试（PLAN §13，铁律⑤）：
+ * WeChatMsgParser 单元测试：
  * HttpSyncMsg 响应解析、字段防御式解包（裸 / {"str":...} / {"string":...}）、
  * 群聊 sender 拆分、@ 唤醒、自己发的/非文本/坏 JSON 静默丢弃。
  */

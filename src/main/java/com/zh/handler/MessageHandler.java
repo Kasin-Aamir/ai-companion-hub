@@ -94,7 +94,7 @@ public class MessageHandler {
     /** 网络图片下载上限（2026-12-02：与 AIService.MAX_IMAGE_BYTES 同口径） */
     private static final long MAX_DOWNLOAD_IMAGE_BYTES = 5L * 1024 * 1024;
     private final ConcurrentHashMap<Long, Long> lastPokeAt = new ConcurrentHashMap<>();
-    // 趣味小指令（§15）："今天吃什么"重摇记账 [epochDay, attempt]，按人一条、跨天自动归零
+    // 趣味小指令（）："今天吃什么"重摇记账 [epochDay, attempt]，按人一条、跨天自动归零
     private final ConcurrentHashMap<Long, long[]> foodPickState = new ConcurrentHashMap<>();
 
     public MessageHandler(AIService aiService, QQBotProperties bot, QQMessageSender sender,
@@ -179,14 +179,14 @@ public class MessageHandler {
         }
     }
 
-    /** 触摸互动动作 → 反应提示（桌宠分区点击，PLAN §11.9；与戳一戳共用 10s 冷却） */
+    /** 触摸互动动作 → 反应提示（桌宠分区点击，；与戳一戳共用 10s 冷却） */
     private static final java.util.Map<String, String> TOUCH_PROMPTS = java.util.Map.of(
             "head_pat", "（系统提示：主人温柔地摸了摸你的头，请给出害羞又享受的反应）",
             "tickle", "（系统提示：主人戳了戳你的肚子挠你痒痒，请给出笑作一团躲开的效果）",
             "leg_poke", "（系统提示：主人戳了戳你的小腿，请给出跳起来瞪他的反应）");
 
     /**
-     * 桌宠分区触摸（摸头/戳脸/挠痒痒，PLAN §11.9）：走与戳一戳相同的冷却与 AI 链路，
+     * 桌宠分区触摸（摸头/戳脸/挠痒痒，）：走与戳一戳相同的冷却与 AI 链路，
      * 好感度/记忆照常经 BOT_META 结算。
      */
     public void reactToTouch(long userId, String action) {
@@ -199,7 +199,7 @@ public class MessageHandler {
     }
 
     /**
-     * 戳一戳反应（NapCat notice 与桌宠 WS poke 共用入口，PLAN §11）。
+     * 戳一戳反应（NapCat notice 与桌宠 WS poke 共用入口，）。
      *
      * @param groupId  群号，0 表示私聊
      * @param targetId 被戳者；selfQq>0 时必须等于 bot 自己才反应
@@ -253,10 +253,10 @@ public class MessageHandler {
         return Long.valueOf(now).equals(effective);
     }
 
-    // ===== 说说（PLAN §12）=====
+    // ===== 说说=====
 
     /**
-     * 「发说说/发动态/发朋友圈」指令形态：发/发个/发条 + 说说/动态（QQ空间）或 朋友圈（微信，PLAN §13）
+     * 「发说说/发动态/发朋友圈」指令形态：发/发个/发条 + 说说/动态（QQ空间）或 朋友圈（微信，）
      */
     private static final java.util.regex.Pattern QZONE_CMD =
             java.util.regex.Pattern.compile("^发(个|条)?(说说|动态|朋友圈)");
@@ -299,7 +299,7 @@ public class MessageHandler {
             sender.sendPrivate(userId, ok ? "发好啦，快去看✨" : "呜……那边没发出去，失败了");
             return true;
         }
-        // PLAN §14 定稿：主人指令发说说同样默认配实时自拍（生图失败降级纯文字）；不过闸。
+        //  定稿：主人指令发说说同样默认配实时自拍（生图失败降级纯文字）；不过闸。
         // 2026-11-05 加固：生图 30~150s 绝不能占消息 worker（4 线程池会被占死）——
         // 先回执，"生图→发表→回执"整链移交 mediaExecutor（与聊天自拍同池排队）。
         sender.sendPrivate(userId, "收到，在发了，稍等哈✨");
@@ -400,7 +400,7 @@ public class MessageHandler {
         return true;
     }
 
-    // ===== 趣味小指令：今日运势 / 今天吃什么（§15）=====
+    // ===== 趣味小指令：今日运势 / 今天吃什么（）=====
 
     private static final Pattern FORTUNE_CMD = Pattern.compile("今日运势|今天运势|运势签|抽个签");
     private static final Pattern FOOD_CMD = Pattern.compile("吃什么|吃啥|喝什么|喝啥");
@@ -423,7 +423,7 @@ public class MessageHandler {
     private final Random gameRandom = new Random();
 
     /**
-     * 趣味小指令（§15）：今日运势 / 今天吃什么 / 掷骰子 / 石头剪刀布 / 抛硬币 / 帮我选 / 词云。
+     * 趣味小指令（）：今日运势 / 今天吃什么 / 掷骰子 / 石头剪刀布 / 抛硬币 / 帮我选 / 词云。
      * 命中返回 true（消息已消费，不走 AI 聊天）。
      * 降级死命令：fortuneEnabled=false 或吃食名单未配 → 返回 false 不消费，自然回落 LLM。
      * 运势/吃什么：纯函数 seed=userId+日期 → 同一人同天问几遍答案恒定；"换一个/再想想"只对当天
@@ -519,7 +519,7 @@ public class MessageHandler {
         return (v != null && v[0] == today.toEpochDay()) ? (int) v[1] : 0;
     }
 
-    // ===== 回忆杀（§16 时光回忆）=====
+    // ===== 回忆杀（ 时光回忆）=====
 
     private static final Pattern FLASHBACK_CMD =
             Pattern.compile("回忆杀|那年今日|一年前的今天|时光机|我们以前聊过什么|以前的我们");
@@ -535,10 +535,10 @@ public class MessageHandler {
         return !cooldownPassed(lastFlashbackAt, userId, FLASHBACK_COOLDOWN_MS);
     }
 
-    /** 重摇记账（同 §15 foodPickState 模式）：[epochDay, attempt]，跨天自动归零 */
+    /** 重摇记账（同  foodPickState 模式）：[epochDay, attempt]，跨天自动归零 */
     private final ConcurrentHashMap<Long, long[]> flashbackPickState = new ConcurrentHashMap<>();
 
-    /** 重摇短语：只对当天已翻过回忆的人、且消息很短时生效（防"再来点吃的"误伤——吃食走 §15 自己的重摇） */
+    /** 重摇短语：只对当天已翻过回忆的人、且消息很短时生效（防"再来点吃的"误伤——吃食走  自己的重摇） */
     private static final Pattern FLASHBACK_REROLL_CMD = Pattern.compile("再来点|换一批|再翻翻|还有吗");
 
     private int flashbackAttemptOf(long userId, java.time.LocalDate today) {
@@ -547,7 +547,7 @@ public class MessageHandler {
     }
 
     /**
-     * 回忆杀（§16）：「回忆杀/那年今日/时光机」→ 从历史聊天挖 N 天前的旧消息；
+     * 回忆杀（）：「回忆杀/那年今日/时光机」→ 从历史聊天挖 N 天前的旧消息；
      * 「再来点/换一批」（限短消息且当天翻过）→ 同天重摇换一批（attempt+1）。
      * 开关关 / 天数没配 / 没挖到素材 → 返回 false 不消费，自然回落 LLM（降级死命令）；
      * 冷却内消费消息回轻提示（不再打库）。
@@ -577,7 +577,7 @@ public class MessageHandler {
         return true;
     }
 
-    // ===== 认识多久（§16 回忆杀家族）=====
+    // ===== 认识多久（ 回忆杀家族）=====
 
     private static final Pattern FRIENDSHIP_CMD =
             Pattern.compile("认识多久|认识几天|认识多长时间|第一次聊天|第一次说话");
@@ -752,14 +752,14 @@ public class MessageHandler {
 
             if (session.isGroup() && !throttleStore.tryAcquireGroupQuota(groupId)) return;
 
-            // P3（PLAN §3.2）：消息通过全部闸门后写活跃锁（TTL 300s）+ 当日消息数（疲劳度共用）。
+            // P3：消息通过全部闸门后写活跃锁（TTL 300s）+ 当日消息数（疲劳度共用）。
             // 内部已捕获异常只记日志，绝不阻塞聊天主流程。
             proactiveGate.markUserActive(userId);
 
-            // 桌宠联动（PLAN §11）：收到消息 → 桌宠播"注意到"动画；内部吞异常，不影响主流程
+            // 桌宠联动：收到消息 → 桌宠播"注意到"动画；内部吞异常，不影响主流程
             petPushService.onMessage(userId, nickname, isGroupMsg, userText);
 
-            // 主人指令：发说说（PLAN §12）。命中则直接执行并回执，不再走 AI 聊天回复
+            // 主人指令：发说说。命中则直接执行并回执，不再走 AI 聊天回复
             if (handleQzoneCommand(session, userId, userText)) return;
 
             // 日程提醒（新增）：提醒我/叫我起床 → 存库到点主动消息；未命中自然回落 LLM
@@ -768,13 +768,13 @@ public class MessageHandler {
             // 成就/任务查询（游戏化）：我的成就/今日任务
             if (handleTaskCommand(session, userId, userText)) return;
 
-            // 趣味小指令（§15）：今日运势/今天吃什么；开关关或名单没配自然回落 LLM
+            // 趣味小指令（）：今日运势/今天吃什么；开关关或名单没配自然回落 LLM
             if (handleFunCommand(session, userId, userText)) return;
 
-            // 回忆杀（§16）：回忆杀/那年今日/时光机；没素材或开关关自然回落 LLM
+            // 回忆杀（）：回忆杀/那年今日/时光机；没素材或开关关自然回落 LLM
             if (handleFlashbackCommand(session, userId, userText)) return;
 
-            // 认识多久（§16 回忆杀家族）：我们认识多久了/第一次聊天
+            // 认识多久（ 回忆杀家族）：我们认识多久了/第一次聊天
             if (handleFriendshipCommand(session, userId, userText)) return;
 
 
@@ -823,7 +823,7 @@ public class MessageHandler {
             // 1. 统一走 ReplyTagParser：四类标签互斥，cleanText 一次扫描完成（P0 重构）
             ReplyTagParser.ReplyTags tags = tagParser.parse(reply);
 
-            // 桌宠联动（PLAN §11）：回复发出 → 桌宠播说话动画 + 气泡 + 状态同步；
+            // 桌宠联动：回复发出 → 桌宠播说话动画 + 气泡 + 状态同步；
             // displayText 按段换行拼接（cleanText 保留的 | 不该出现在桌宠气泡上）
             petPushService.onReply(session.getUserId(), tags.displayText());
             String searchKeyword = tags.searchKeyword();
@@ -839,7 +839,7 @@ public class MessageHandler {
             // 旧逻辑 `segments.size() > 1 && !hasAnyImageTag() && random.nextInt(100) < 100`
             // 有两个硬伤：① 概率项恒为 true；② 情绪标签也算"图标签" → 带 [shy] 就永远发不出语音。
             List<ReplyTagParser.ReplySegment> segments = tags.segments();
-            // P5（PLAN §5.5）：语音情绪三级回退 —— ① 回复情绪标签 ② mood_today ③ 预设 daily 兜底
+            // P5：语音情绪三级回退 —— ① 回复情绪标签 ② mood_today ③ 预设 daily 兜底
             String voiceEmotion = resolveVoiceEmotion(session, emotion);
             // 一轮只给历史打一次 [语音] 标记（多段语音时避免重复写 Redis）
             java.util.concurrent.atomic.AtomicBoolean voiceMarked = new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -917,7 +917,7 @@ public class MessageHandler {
                 return; // 发完搜图就结束
             }
 
-            // 情况 B：AI 要发自拍（群聊除外）。PLAN §14：优先 ComfyUI + 角色 LoRA 实时生成，
+            // 情况 B：AI 要发自拍（群聊除外）。：优先 ComfyUI + 角色 LoRA 实时生成，
             // 失败/超时/开关关闭 → 降级回静态库存图（降级死命令，聊天永不因生图卡死）。
             // 生图耗时 30~90s，属媒体外呼，挂 mediaExecutor（经 voiceChain 保证在语音之后）。
             if (hasSelfie && !session.isGroup()) {
@@ -954,7 +954,7 @@ public class MessageHandler {
                 return; // 发完自拍就结束
             }
 
-            // 情况 B2：AI 要发表情包（PLAN §14，群聊私聊都可用——表情包是群聊利器）。
+            // 情况 B2：AI 要发表情包。
             // 生成失败静默放弃（群聊没有静态表情包库存可回退，文字已在前面发出，不缺这一条）。
             if (tags.meme()) {
                 if (!pauseBeforeImage(session, epoch)) {
@@ -1084,7 +1084,7 @@ public class MessageHandler {
     private List<String> search360(String cleanKeyword) {
         List<String> candidates = new java.util.ArrayList<>();
         try {
-            // 地址/UA/Referer 可配（铁律④，bot-config.json imageSearchApiUrl 等）
+            // 地址/UA/Referer 可配（，bot-config.json imageSearchApiUrl 等）
             String apiUrl = bot.getImageSearchApiUrl() + "?q=" + java.net.URLEncoder.encode(cleanKeyword, java.nio.charset.StandardCharsets.UTF_8) + "&pn=0&rn=10";
 
             Request request = new Request.Builder()
@@ -1251,7 +1251,7 @@ public class MessageHandler {
     }
 
     /**
-     * 语音情绪三级回退（PLAN §5.5）：① 回复内情绪标签 ② mood_today ③ 回落 daily。
+     * 语音情绪三级回退：① 回复内情绪标签 ② mood_today ③ 回落 daily。
      * 读取状态失败不影响发送，直接回落 daily（预设 1.0/1.0）。
      */
     private String resolveVoiceEmotion(ChatSession session, String tagEmotion) {

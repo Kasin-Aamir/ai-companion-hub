@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * MemoryScore 纯函数单测（P2，PLAN §2.8）：不依赖 Spring/Redis/MySQL。
+ * MemoryScore 纯函数单测（P2，）：不依赖 Spring/Redis/MySQL。
  * 锁定综合分公式 + null 访问时间兜底 + 强化/衰减边界——这三组语义在 DB 侧
  * 分别镜像为 ORDER BY 表达式、COALESCE、LEAST/GREATEST，环境回归时人工对拍。
  */

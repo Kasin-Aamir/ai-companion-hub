@@ -21,11 +21,11 @@ import java.util.concurrent.CompletableFuture;
 /**
  * 长期记忆层：写入（带防线）+ 检索（LIKE 命中 + 综合分排序）
  * <p>
- * P2 树状长期记忆（PLAN §2）：记忆"用进废退"——
+ * P2 树状长期记忆：记忆"用进废退"——
  * <ul>
  *   <li>排序改为综合分 {@code weight + importance*5 - 闲置天数*2}（公式见 {@link com.zh.agent.component.MemoryScore}）；</li>
  *   <li>仅在关键词命中路径触发召回强化（异步 +N 并刷新 last_access_time）；无命中回退分支绝不强化，防全库通胀；</li>
- *   <li>未执行 P2 DDL 时（weight 列缺失）自动探测并退回旧版 importance+created_at 排序，功能不炸（PLAN §2.6）。</li>
+ *   <li>未执行 P2 DDL 时（weight 列缺失）自动探测并退回旧版 importance+created_at 排序，功能不炸。</li>
  * </ul>
  */
 @Slf4j
@@ -48,7 +48,7 @@ public class MemoryService {
     private static final long CAPACITY_PER_USER = 1000;// 单用户软容量上限
 
     /**
-     * 综合分排序表达式（PLAN §2.3 定稿）：单用户未归档 ≤1000 行，MySQL filesort 可接受，不加函数索引。
+     * 综合分排序表达式：单用户未归档 ≤1000 行，MySQL filesort 可接受，不加函数索引。
      * 公式语义与 MemoryScore.of 镜像，由 MemoryScoreTest 锁定。
      */
     private static final String SCORE_ORDER_LIMIT =
@@ -95,7 +95,7 @@ public class MemoryService {
         m.setCreatedAt(LocalDateTime.now());
         m.setArchived(BotMemory.NOT_ARCHIVED);
         // P2：新记忆写入初始权重（memoryWeightInit）。DDL 未就绪时不设置——INSERT 默认 NOT_NULL 策略，
-        // weight 为 null 时该列不进 SQL，插入不受影响（PLAN §2.6）
+        // weight 为 null 时该列不进 SQL，插入不受影响
         if (weightColumnReady()) {
             m.setWeight(Math.max(0, bot.getMemoryWeightInit()));
         }
@@ -149,7 +149,7 @@ public class MemoryService {
      * 按最近输入检索：关键词 LIKE 命中 content/tags → 综合分排序取前 5 条未归档；
      * 无命中时回退为"最近的重要记忆"（同样按综合分排序），保证 Prompt 不至于空转。
      * <p>
-     * P2（PLAN §2.3）：<b>仅在关键词命中路径</b>触发召回强化（异步 +memoryBoost 并刷新 last_access_time）；
+     * P2：<b>仅在关键词命中路径</b>触发召回强化（异步 +memoryBoost 并刷新 last_access_time）；
      * 无命中回退分支绝不强化，否则全库通胀、权重失去区分度。
      */
     public List<BotMemory> retrieveMemories(long userId, String recentInput) {
@@ -232,11 +232,11 @@ public class MemoryService {
         return new BuiltPrompt(sb.toString(), ids);
     }
 
-    /* ==================== 用进废退（P2，PLAN §2.2）==================== */
+    /* ==================== 用进废退（P2，）==================== */
 
     /**
      * 关键词召回强化：一条批量 UPDATE（LEAST 封顶 memoryWeightMax + 刷新 last_access_time），异步执行。
-     * 强化失败只记 warn，本轮回复不受影响（PLAN §2.6）。
+     * 强化失败只记 warn，本轮回复不受影响。
      */
     public void boostMemories(List<Long> ids) {
         if (ids == null || ids.isEmpty() || !weightColumnReady()) {
@@ -261,9 +261,9 @@ public class MemoryService {
     }
 
     /**
-     * 每日衰减（ActiveChatTask 每日 4:00 调用，PLAN §2.2）：
+     * 每日衰减（ActiveChatTask 每日 4:00 调用，）：
      * memoryDecayDays 天未访问的记忆 weight - memoryDecay（兜底 0）；归零后归档不物理删除。
-     * 异常由调用方捕获后跳过当日，次日继续（PLAN §2.6）。
+     * 异常由调用方捕获后跳过当日，次日继续。
      */
     public void decayMemories() {
         if (!weightColumnReady()) {

@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 桌宠推送服务：所有发往桌宠的事件唯一出口（PLAN §11）。
+ * 桌宠推送服务：所有发往桌宠的事件唯一出口。
  * <p>
  * 降级死命令：任何异常（会话已断 / 发送失败 / 状态读取失败）只记 warn 后丢弃，
  * 绝不抛给调用方、绝不阻塞聊天主流程；petEnabled=false 时整体短路。
@@ -63,13 +63,13 @@ public class PetPushService {
         broadcast(PetEventCodec.proactive(userId, text));
     }
 
-    /** 幽幽观看动态（PLAN §11 P4 桌宠联动）：media-agent 每批观看摘要到达时调，桌宠做"一起看"反应 */
+    /** 幽幽观看动态：media-agent 每批观看摘要到达时调，桌宠做"一起看"反应 */
     public void onMediaWatch(String platform, int count, String title) {
         broadcast(PetEventCodec.mediaWatch(platform, count, title));
     }
 
 
-    // ===== 打电话（PLAN §11.6）=====
+    // ===== 打电话=====
 
     /** 通话回复文本 */
     public void callReply(String text) {
@@ -82,7 +82,7 @@ public class PetPushService {
     }
 
     /** 状态同步：好感度数值/等级词/心情/相识天数；读取失败静默跳过。
-     *  两个入口：reply 后自动同步、桌宠 get_state 命令按需拉取（PLAN §11）。 */
+     *  两个入口：reply 后自动同步、桌宠 get_state 命令按需拉取。 */
     public void pushStateByUserId(long userId) {
         try {
             var s = stateManager.snapshot(userId);
@@ -99,7 +99,7 @@ public class PetPushService {
         broadcast(PetEventCodec.screenWatch(bot.isPetScreenWatchEnabled(), bot.getPetScreenWatchIntervalMinutes()));
     }
 
-    /** 记忆可视化下发：召回综合分最高的未归档记忆（PLAN §11.9）；失败静默 */
+    /** 记忆可视化下发：召回综合分最高的未归档记忆；失败静默 */
     public void pushMemories(long userId) {
         try {
             var list = memoryService.retrieveMemories(userId, "");

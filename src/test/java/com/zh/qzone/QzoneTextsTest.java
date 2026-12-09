@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * QzoneTexts 单元测试（PLAN §12，铁律⑤）：AI 输出 → 说说正文的纯函数清洗。
+ * QzoneTexts 单元测试：AI 输出 → 说说正文的纯函数清洗。
  * 三条触发路径（定时自决 / 主人指令 / [zone] 标签）共用，行为必须稳定。
  */
 class QzoneTextsTest {

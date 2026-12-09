@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  *   <li><b>主通道</b>：Redis {@code SET NX EX}——幂等键跨重启、跨实例有效，TTL 显式声明时间语义
  *       （QQ 消息重推是网络抖动级别的短时重试，5 分钟足够；外部事件重发窗口给 10 分钟）；</li>
  *   <li><b>兜底</b>：Redis 不可用时退回 JVM 内存 FIFO 窗口（沿用旧 MessageHandler 5000 条方案），
- *       语义降级为"容量窗口"，但单实例下功能不炸（铁律②）；</li>
+ *       语义降级为"容量窗口"，但单实例下功能不炸（）；</li>
  *   <li><b>键规范</b>：{@code bot:dedup:{scope}:{key}}，scope 区分消息/事件等来源，部署清
  *       {@code bot:state:*} 不会误伤本前缀（去重键是短命键，随 TTL 自动消失）。</li>
  * </ul>

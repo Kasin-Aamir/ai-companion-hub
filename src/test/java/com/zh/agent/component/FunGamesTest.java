@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 小游戏纯函数单测（铁律⑤）：随机源注入固定种子，判定逻辑穷举。
+ * 小游戏纯函数单测（）：随机源注入固定种子，判定逻辑穷举。
  */
 class FunGamesTest {
 

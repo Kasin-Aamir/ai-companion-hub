@@ -90,7 +90,7 @@ class PetEventCodecTest {
         assertEquals(PetEventCodec.CommandType.GET_STATE, PetEventCodec.decode("{\"type\":\"get_state\"}").type());
     }
 
-    // ===== 打电话协议（PLAN §11.6）=====
+    // ===== 打电话协议=====
 
     @Test
     void decodeCallCommands() {
@@ -113,7 +113,7 @@ class PetEventCodecTest {
         assertNull(PetEventCodec.decode("{\"type\":\"poke\"}").text());
     }
 
-    // ===== 屏幕偷看协议（PLAN §11.8）=====
+    // ===== 屏幕偷看协议=====
 
     @Test
     void decodeScreenCommand() {
@@ -150,7 +150,7 @@ class PetEventCodecTest {
         assertEquals(1, off.path("interval").asInt());
     }
 
-    // ===== 摸头互动 / 记忆可视化协议（PLAN §11.9）=====
+    // ===== 摸头互动 / 记忆可视化协议=====
 
     @Test
     void decodeTouchCommands() {

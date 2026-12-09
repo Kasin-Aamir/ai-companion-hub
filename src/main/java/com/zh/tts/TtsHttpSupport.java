@@ -34,13 +34,13 @@ final class TtsHttpSupport {
     /** 落盘文件名序号：mediaExecutor 并发合成时，同毫秒内也不会互相覆盖 */
     private static final AtomicLong SEQ = new AtomicLong();
 
-    /** 未配置体积上限时的兜底（PLAN §0.2 约定 5MB） */
+    /** 未配置体积上限时的兜底 */
     private static final long DEFAULT_MAX_BYTES = 5L * 1024 * 1024;
 
     private TtsHttpSupport() {
     }
 
-    /** 按超时构建共用客户端：连接/读取/写入统一取 timeoutMs（PLAN §0.2 TTS 特例 15s） */
+    /** 按超时构建共用客户端：连接/读取/写入统一取 timeoutMs */
     static OkHttpClient newClient(int timeoutMs) {
         return newClient(timeoutMs, timeoutMs);
     }

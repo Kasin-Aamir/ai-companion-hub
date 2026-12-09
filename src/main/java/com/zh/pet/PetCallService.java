@@ -13,7 +13,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 桌宠电话（PLAN §11.6）：文字输入 + 语音回复，与 QQ 聊天共用历史/好感度/记忆。
+ * 桌宠电话：文字输入 + 语音回复，与 QQ 聊天共用历史/好感度/记忆。
  * <p>
  * 链路：桌宠 call_start / call_text → 走 {@link AIService#getAIReply}（scene=CALL，
  * 历史与状态照常读写）→ 清洗标签 → 推 call_reply 文本 → {@link TtsService} 合成 →

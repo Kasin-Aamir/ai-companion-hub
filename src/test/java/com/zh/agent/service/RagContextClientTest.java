@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * RAG 客户端的降级契约：关闭、无命中、5xx、空上下文都必须返回 null，
- * 由 AIService 回落普通对话（铁律①：功能降级必须有死命令）。
+ * 由 AIService 回落普通对话（：功能降级必须有死命令）。
  */
 class RagContextClientTest {
 

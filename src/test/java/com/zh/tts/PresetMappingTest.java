@@ -6,12 +6,12 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * PresetMapping 单测（PLAN §5.10 PresetMappingTest）：6 类情绪 → 参数映射、未知情绪回落默认、合并优先级
+ * PresetMapping 单测：6 类情绪 → 参数映射、未知情绪回落默认、合并优先级
  */
 class PresetMappingTest {
 
     @Test
-    @DisplayName("6 类情绪映射到定稿预设值（PLAN §5.2）")
+    @DisplayName("6 类情绪映射到定稿预设值")
     void emotion_presets() {
         assertPreset("happy", 1.10, 1.05);
         assertPreset("veryhappy", 1.10, 1.05);
@@ -45,7 +45,7 @@ class PresetMappingTest {
     }
 
     @Test
-    @DisplayName("merge：模型显式值覆盖预设，未给字段保留预设（PLAN §5.3）")
+    @DisplayName("merge：模型显式值覆盖预设，未给字段保留预设")
     void merge_explicitOverridesPreset() {
         TtsParam merged = PresetMapping.merge(TtsParam.of(null, 0.6, null), "happy");
         assertEquals(0.6, merged.speed(), 1e-9);   // 模型覆盖

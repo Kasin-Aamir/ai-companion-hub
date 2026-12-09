@@ -6,7 +6,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 回忆杀编排层纯逻辑单测（§16·铁律⑤）：天数 clamp/去重/排序。 */
+/** 回忆杀编排层纯逻辑单测（·）：天数 clamp/去重/排序。 */
 class FlashbackServiceTest {
 
     @Test

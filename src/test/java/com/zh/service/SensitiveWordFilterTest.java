@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** SensitiveWordFilter 纯逻辑单测（词库加载/归一化匹配/拆字绕过，铁律⑤） */
+/** SensitiveWordFilter 纯逻辑单测（词库加载/归一化匹配/拆字绕过，） */
 class SensitiveWordFilterTest {
 
     @Test

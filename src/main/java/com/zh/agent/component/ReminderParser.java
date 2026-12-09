@@ -5,7 +5,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 日程提醒的时间解析（纯逻辑，无 Spring 依赖，单测覆盖——铁律③）。
+ * 日程提醒的时间解析（纯逻辑，无 Spring 依赖，单测覆盖——）。
  * 输入主人的自然语言指令（"明早八点叫我起床"），输出到点时间 + 提醒内容；
  * 解析不出时间返回 null（调用方据此回落：要么追问，要么当普通聊天交给 LLM）。
  *

@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.zip.CRC32;
 
 /**
- * 微信 wxid ↔ 内部数字 ID 映射（PLAN §13，纯逻辑类配 {@code WeChatIdsTest}）。
+ * 微信 wxid ↔ 内部数字 ID 映射。
  * <p>
  * 现有整个状态层（Redis 历史/好感度/记忆/MySQL chat_log）的键都是 long QQ 号，
  * 微信 wxid 是字符串（如 {@code wxid_xxx} / {@code xxx@chatroom}）。为了不动状态层，

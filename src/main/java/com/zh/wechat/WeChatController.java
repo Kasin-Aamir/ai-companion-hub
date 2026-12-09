@@ -12,7 +12,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 微信通道后台接口（PLAN §13，WeChatPadPro 版；收消息走轮询，无需回调地址）。
+ * 微信通道后台接口。
  * <ul>
  *   <li>{@code POST /api/wechat/login/start} —— 扫码登录第一步：取 token（adminKey）+ 二维码；</li>
  *   <li>{@code POST /api/wechat/login/check} —— 第二步：轮询扫码状态，成功自动回填 selfWxid。</li>

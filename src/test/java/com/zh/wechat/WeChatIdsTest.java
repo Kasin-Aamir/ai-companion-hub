@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * WeChatIds 单元测试（PLAN §13，铁律⑤）：wxid → 稳定正 long 映射。
+ * WeChatIds 单元测试：wxid → 稳定正 long 映射。
  */
 class WeChatIdsTest {
 

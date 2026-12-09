@@ -3,7 +3,7 @@
 混合检索的另一半：向量召回专治语义、但对专名/代码名/书名号标题这类"词面就是语义"的
 内容容易漏；FULLTEXT 精确命中恰恰补这个短板。两路结果在 service.fuse_rrf 里融合。
 
-降级策略（铁律②）：MATCH...AGAINST 是 MySQL 专有语法，sqlite（本地开发/单测库）直接
+降级策略（）：MATCH...AGAINST 是 MySQL 专有语法，sqlite（本地开发/单测库）直接
 报错——捕获后按空结果处理，混合检索整体退化回向量单路，功能不炸。
 """
 from __future__ import annotations

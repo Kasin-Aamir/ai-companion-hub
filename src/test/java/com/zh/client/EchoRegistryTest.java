@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * EchoRegistry 单元测试（PLAN §12，铁律⑤）：echo 关联注册表，纯逻辑不依赖 WS/Spring。
+ * EchoRegistry 单元测试：echo 关联注册表，纯逻辑不依赖 WS/Spring。
  */
 class EchoRegistryTest {
 

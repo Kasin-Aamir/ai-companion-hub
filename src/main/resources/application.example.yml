@@ -60,7 +60,7 @@ bot:
   alert-token: ${BOT_ALERT_TOKEN:}
   # 后台管理鉴权密钥（admin.html 请求头 X-Admin-Key）；留空不校验，公网部署必须设置
   admin-key: ${BOT_ADMIN_KEY:}
-  # ↓↓ 群聊开关/唤醒词/屏蔽 QQ 已迁 bot-config.json（铁律②：开关只走后台热更），2026-11-05
+  # ↓↓ 群聊开关/唤醒词/屏蔽 QQ 已迁 bot-config.json（：开关只走后台热更），2026-11-05
   # group-chat-enabled / group-trigger-keywords / blocked-qq
 
 # ===== 大模型（任意 OpenAI 兼容接口）=====

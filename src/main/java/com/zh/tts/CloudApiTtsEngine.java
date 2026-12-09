@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 云端 TTS 引擎（P5，PLAN §5.2）
+ * 云端 TTS 引擎（P5，）
  * <p>
  * 对接聚合 API / 大厂 API（OpenAI 格式或 UnifiedTTS 形态），用用户自己的 {@code apiKey} 与克隆 {@code voiceId}。
  * 迁移自原 {@code AIService.generateVoice}，行为保持向后兼容：
@@ -23,7 +23,7 @@ import java.util.Map;
  *   <li>请求体沿用原 UnifiedTTS 形态（model / voice / text / format / pitch / speed）；</li>
  *   <li>响应两形态都吃：{@code audio/*} 二进制直接落盘，JSON 则取 {@code data.audio_url} 再下载。</li>
  * </ul>
- * 失败一律返回 null（PLAN §5.8），绝不抛异常。
+ * 失败一律返回 null，绝不抛异常。
  */
 @Slf4j
 @Component
@@ -77,7 +77,7 @@ public class CloudApiTtsEngine implements TtsEngine {
             body.put("voice", voice);
             body.put("text", request.text());
             body.put("format", "mp3");
-            // 引擎侧再夹一次（PLAN §10-10：引擎侧也要夹一次）
+            // 引擎侧再夹一次
             body.put("pitch", clampRate(request.pitchOrDefault()));
             body.put("speed", clampRate(request.speedOrDefault()));
 

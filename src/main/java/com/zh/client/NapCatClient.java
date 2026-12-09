@@ -83,7 +83,7 @@ public class NapCatClient {
                 @Override
                 public void onMessage(String message) {
                     lastEventAt = System.currentTimeMillis();
-                    // echo 关联回包（PLAN §12）：说说等带 echo 的 action 响应，命中即消费，不进业务链路
+                    // echo 关联回包：说说等带 echo 的 action 响应，命中即消费，不进业务链路
                     if (messageSender.tryHandleEcho(message)) {
                         return;
                     }

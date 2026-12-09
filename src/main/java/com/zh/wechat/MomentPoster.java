@@ -9,7 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * 微信朋友圈发表器（PLAN §13，同构 {@link com.zh.qzone.QzonePoster}）。
+ * 微信朋友圈发表器。
  * <p>
  * 三条触发路径共用：主人指令 / 聊天中 [moment] 标签自决 / 定时任务。
  * 自决路径过 {@link QzoneGate}（channel=moment，独立日上限，不过免打扰）；

@@ -46,7 +46,7 @@ public class BotMeta {
         private String moodToday;
     }
 
-    /** 语音参数：voice 白名单校验、speed/pitch 由引擎 clamp 到 [0.5, 2.0]（PLAN §1.6.1） */
+    /** 语音参数：voice 白名单校验、speed/pitch 由引擎 clamp 到 [0.5, 2.0] */
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class TtsParam {

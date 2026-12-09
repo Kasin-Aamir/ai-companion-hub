@@ -17,8 +17,8 @@ import java.util.List;
  * 【情绪阈值】提示动态注入 system prompt——状态改变的是"她此刻的心防"，延续
  * "Prompt 里不出现数字"的哲学（文字描述倾向，不报数值）。
  * <p>
- * 纯函数 {@link #advise} 可单测（铁律⑤）；{@link #adviseFor} 负责状态装配，
- * 任何异常静默降级为空串（铁律①：阈值提示失败绝不影响主聊天）。
+ * 纯函数 {@link #advise} 可单测（）；{@link #adviseFor} 负责状态装配，
+ * 任何异常静默降级为空串（：阈值提示失败绝不影响主聊天）。
  */
 @Component
 @RequiredArgsConstructor

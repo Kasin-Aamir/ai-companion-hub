@@ -20,7 +20,7 @@ import java.util.Locale;
  * 会被 {@link #pick(List, String)} 按情绪命中，没命中的情绪回落 {@code ttsLocalVoice} 默认参考音频——
  * 这样生气参考音频这类还没录好的情绪可以先留空映射，录好后往配置里补一条即可，无需改代码。
  * <p>
- * 纯函数（铁律⑤）：无 IO、无 Spring，配单测 {@code TtsLocalPresetsTest}。
+ * 纯函数（）：无 IO、无 Spring，配单测 {@code TtsLocalPresetsTest}。
  * 解析失败（空串/坏 JSON/非数组）一律返回空列表，绝不让配置问题炸掉合成链路（降级死命令）。
  */
 public final class TtsLocalPresets {

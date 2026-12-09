@@ -148,14 +148,14 @@ public class ConfigController {
         if (config.containsKey("ttsKey") && !config.get("ttsKey").isBlank()) {
             ttsProperties.setApiKey(config.get("ttsKey"));
         }
-        // TTS 三引擎（P5，PLAN §5.7）：ttsMode 热切换 + 各引擎地址/音色，全部可配、非法值静默忽略
+        // TTS 三引擎（P5，）：ttsMode 热切换 + 各引擎地址/音色，全部可配、非法值静默忽略
         if (config.containsKey("ttsMode") && !config.get("ttsMode").isBlank()) {
             String mode = config.get("ttsMode").trim().toLowerCase();
             if ("cloud".equals(mode) || "local".equals(mode) || "preset".equals(mode)) {
                 ttsProperties.setMode(mode);
             }
         }
-        // 🚨 P5 恢复：原被注释掉的 ttsUrl 注入（PLAN §5.4 明确要求恢复）
+        // 🚨 P5 恢复：原被注释掉的 ttsUrl 注入
         if (config.containsKey("ttsUrl") && !config.get("ttsUrl").isBlank()) {
             ttsProperties.setApiUrl(config.get("ttsUrl").trim());
         }
@@ -190,7 +190,7 @@ public class ConfigController {
         }
         applyInt(config, "ttsTimeoutMs", ttsProperties::setTimeoutMs);
 
-        // NapCat WS 地址（铁律④ 外部地址可配；2026-11-03 3001 落入系统保留端口区间后改 4100）
+        // NapCat WS 地址（ 外部地址可配；2026-11-03 3001 落入系统保留端口区间后改 4100）
         if (config.containsKey("napcatUrl") && !config.get("napcatUrl").isBlank()) {
             botProperties.setNapcatUrl(config.get("napcatUrl").trim());
         }
@@ -220,7 +220,7 @@ public class ConfigController {
             } catch (NumberFormatException ignored) {
             }
         }
-        // 群聊开关 + 唤醒词（铁律②：开关只走 bot-config.json，2026-11-05 自 application.yml 迁入）
+        // 群聊开关 + 唤醒词（：开关只走 bot-config.json，2026-11-05 自 application.yml 迁入）
         if (config.containsKey("groupChatEnabled") && !config.get("groupChatEnabled").isBlank()) {
             botProperties.setGroupChatEnabled(Boolean.parseBoolean(config.get("groupChatEnabled").trim()));
         }
@@ -228,7 +228,7 @@ public class ConfigController {
             botProperties.setGroupTriggerKeywords(java.util.Arrays.stream(config.get("groupTriggerKeywords").split("[,，]"))
                     .map(String::trim).filter(s -> !s.isEmpty()).toList());
         }
-        // 搜图 API / 自拍关键词 / 群聊随机接茬概率（铁律④：外部地址可配，2026-11-05 迁入）
+        // 搜图 API / 自拍关键词 / 群聊随机接茬概率（：外部地址可配，2026-11-05 迁入）
         if (config.containsKey("imageSearchApiUrl") && !config.get("imageSearchApiUrl").isBlank()) {
             botProperties.setImageSearchApiUrl(config.get("imageSearchApiUrl").trim());
         }
@@ -247,14 +247,14 @@ public class ConfigController {
             botProperties.setNapcatFileProtocol(Boolean.parseBoolean(config.get("napcatFileProtocol").trim()));
         }
 
-        // 主动消息闸门配置（P0 基础设施，PLAN §3.5）：非法值静默忽略
+        // 主动消息闸门配置（P0 基础设施，）：非法值静默忽略
         applyInt(config, "quietStart", botProperties::setQuietStart);
         applyInt(config, "quietEnd", botProperties::setQuietEnd);
         applyInt(config, "proactiveDailyLimit", botProperties::setProactiveDailyLimit);
         applyInt(config, "activeChatTtlSeconds", botProperties::setActiveChatTtlSeconds);
         applyInt(config, "randomDelayMaxMinutes", botProperties::setRandomDelayMaxMinutes);
 
-        // 万级好感度状态机配置（P1，PLAN §1.8）：三条限制独立结算，互不混用
+        // 万级好感度状态机配置（P1，）：三条限制独立结算，互不混用
         applyInt(config, "initialAffectionMaster", botProperties::setInitialAffectionMaster);
         applyInt(config, "initialAffectionOther", botProperties::setInitialAffectionOther);
         applyInt(config, "affectionStepLimit", botProperties::setAffectionStepLimit);
@@ -269,11 +269,11 @@ public class ConfigController {
             botProperties.setFatigueEnabled(Boolean.parseBoolean(config.get("fatigueEnabled").trim()));
         }
 
-        // 桌宠联动开关（PLAN §11）：非法值静默忽略
+        // 桌宠联动开关：非法值静默忽略
         if (config.containsKey("petEnabled") && !config.get("petEnabled").isBlank()) {
             botProperties.setPetEnabled(Boolean.parseBoolean(config.get("petEnabled").trim()));
         }
-        // 屏幕偷看（PLAN §11.8）：自动开关 + 间隔 + 限流
+        // 屏幕偷看：自动开关 + 间隔 + 限流
         if (config.containsKey("petScreenWatchEnabled") && !config.get("petScreenWatchEnabled").isBlank()) {
             botProperties.setPetScreenWatchEnabled(Boolean.parseBoolean(config.get("petScreenWatchEnabled").trim()));
         }
@@ -299,13 +299,13 @@ public class ConfigController {
             llmProperties.setWebSearchEngine(config.get("webSearchEngine").trim());
         }
 
-        // 说说/朋友圈开关（PLAN §12）：非法值静默忽略；自决日上限共用 applyInt
+        // 说说/朋友圈开关：非法值静默忽略；自决日上限共用 applyInt
         if (config.containsKey("qzoneEnabled") && !config.get("qzoneEnabled").isBlank()) {
             botProperties.setQzoneEnabled(Boolean.parseBoolean(config.get("qzoneEnabled").trim()));
         }
         applyInt(config, "qzoneDailyLimit", botProperties::setQzoneDailyLimit);
 
-        // 微信接入（WeChatPadPro，PLAN §13）：开关 + 外部地址可配（铁律④）+ adminKey/token 登录流程回填
+        // 微信接入（WeChatPadPro，）：开关 + 外部地址可配（）+ adminKey/token 登录流程回填
         if (config.containsKey("wechatEnabled") && !config.get("wechatEnabled").isBlank()) {
             botProperties.setWechatEnabled(Boolean.parseBoolean(config.get("wechatEnabled").trim()));
         }
@@ -325,7 +325,7 @@ public class ConfigController {
             botProperties.setWechatMasterWxid(config.get("wechatMasterWxid").trim());
         }
 
-        // 实时生图（PLAN §14）：开关 + ComfyUI 地址（铁律④）+ 模板目录 + 超时特例
+        // 实时生图：开关 + ComfyUI 地址（）+ 模板目录 + 超时特例
         if (config.containsKey("imageGenEnabled") && !config.get("imageGenEnabled").isBlank()) {
             botProperties.setImageGenEnabled(Boolean.parseBoolean(config.get("imageGenEnabled").trim()));
         }
@@ -379,7 +379,7 @@ public class ConfigController {
             log.warn("📺 limits 推送失败（agent 未连接属正常）: {}", e.getMessage());
         }
 
-        // 树状长期记忆：用进废退（P2，PLAN §2.5）
+        // 树状长期记忆：用进废退（P2，）
         applyInt(config, "memoryWeightInit", botProperties::setMemoryWeightInit);
         applyInt(config, "memoryBoost", botProperties::setMemoryBoost);
         applyInt(config, "memoryWeightMax", botProperties::setMemoryWeightMax);
@@ -397,7 +397,7 @@ public class ConfigController {
             botProperties.setGamificationEnabled(Boolean.parseBoolean(config.get("gamificationEnabled").trim()));
         }
 
-        // 趣味小指令（§15）：今日运势开关 + 吃什么候选名单（逗号/顿号/分号/空白分隔）
+        // 趣味小指令（）：今日运势开关 + 吃什么候选名单（逗号/顿号/分号/空白分隔）
         if (config.containsKey("fortuneEnabled") && !config.get("fortuneEnabled").isBlank()) {
             botProperties.setFortuneEnabled(Boolean.parseBoolean(config.get("fortuneEnabled").trim()));
         }
@@ -410,7 +410,7 @@ public class ConfigController {
             }
         }
 
-        // 回忆杀（§16 时光回忆）：开关 + 回看天数（逗号分隔，非法值忽略）
+        // 回忆杀（ 时光回忆）：开关 + 回看天数（逗号分隔，非法值忽略）
         if (config.containsKey("flashbackEnabled") && !config.get("flashbackEnabled").isBlank()) {
             botProperties.setFlashbackEnabled(Boolean.parseBoolean(config.get("flashbackEnabled").trim()));
         }
@@ -434,7 +434,7 @@ public class ConfigController {
         }
 
 
-        // QQ 许愿直达（B2）：开关 + 许愿墙 API 地址 + 每日上限（铁律②④）
+        // QQ 许愿直达（B2）：开关 + 许愿墙 API 地址 + 每日上限（④）
         if (config.containsKey("blogWishEnabled") && !config.get("blogWishEnabled").isBlank()) {
             botProperties.setBlogWishEnabled(Boolean.parseBoolean(config.get("blogWishEnabled").trim()));
         }
@@ -444,7 +444,7 @@ public class ConfigController {
         applyInt(config, "blogWishDailyLimit", botProperties::setBlogWishDailyLimit);
 
 
-        // 定时晨昏问候（B6）：开关 + 推送目标 + 时刻文案表（铁律②④；默认关防打扰）
+        // 定时晨昏问候（B6）：开关 + 推送目标 + 时刻文案表（④；默认关防打扰）
         if (config.containsKey("greetingEnabled") && !config.get("greetingEnabled").isBlank()) {
             botProperties.setGreetingEnabled(Boolean.parseBoolean(config.get("greetingEnabled").trim()));
         }
@@ -467,4 +467,4 @@ public class ConfigController {
         } catch (NumberFormatException ignored) {
         }
     }
-}
+}

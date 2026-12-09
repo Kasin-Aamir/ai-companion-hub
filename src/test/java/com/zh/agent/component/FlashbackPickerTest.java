@@ -11,7 +11,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 回忆杀挑选逻辑单测（§16·铁律⑤）：过滤/去重/桶轮转/seed 恒定/渲染降级。
+ * 回忆杀挑选逻辑单测（·）：过滤/去重/桶轮转/seed 恒定/渲染降级。
  */
 class FlashbackPickerTest {
 

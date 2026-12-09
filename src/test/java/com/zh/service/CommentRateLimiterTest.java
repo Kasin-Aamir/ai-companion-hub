@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** CommentRateLimiter 纯逻辑单测（滑动窗口限频，铁律⑤；时钟显式注入不起容器） */
+/** CommentRateLimiter 纯逻辑单测（滑动窗口限频，；时钟显式注入不起容器） */
 class CommentRateLimiterTest {
 
     private static final long MIN = 60_000L;

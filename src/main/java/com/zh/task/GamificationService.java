@@ -25,7 +25,7 @@ import java.util.Map;
 /**
  * 游戏化层：成就 + 每日任务（每轮聊天后异步评估，绝不阻塞回复主流程）。
  *
- * 数据面：成就落 bot_achievement（DDL 缺失整体静默停用，铁律②）；
+ * 数据面：成就落 bot_achievement（DDL 缺失整体静默停用，）；
  * 每日任务计数存 Redis（task:{userId}:{yyyyMMdd}，次日 0 点过期）；
  * 奖励走 StateManager NORMAL 通道（受 R1 单次步长天然防刷）。
  */

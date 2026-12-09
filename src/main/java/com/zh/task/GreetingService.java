@@ -27,7 +27,7 @@ import java.util.Random;
  * - 防重：Redis {@link #SENT_KEY_PREFIX}{yyyyMMdd}:{HHmm} 记当天该档已发（bot:state: 前缀，
  *   部署清 Redis 后自动重置；键带日期过期自动消失，设 26h 寿命兜底跨午夜）；
  * - 投递失败不写防重键 → 下一 tick（同分钟内）自动重试，分钟过去自然放弃；
- * - 降级死命令：开关关 / 未配目标 / 未配 schedule / 该档文案空 → 永不推送（铁律①②④）；
+ * - 降级死命令：开关关 / 未配目标 / 未配 schedule / 该档文案空 → 永不推送（②④）；
  * - tick 每 60s 醒一次自查到点，schedule 改配置热生效不用重启。
  * 默认关（防打扰），由主人在后台按需开启。
  */
@@ -171,7 +171,7 @@ public class GreetingService {
         return slot.text();
     }
 
-    // ===== 纯函数（铁律⑤，单测覆盖） =====
+    // ===== 纯函数（，单测覆盖） =====
 
     /** 单档问候：时刻 + 文案 */
     record GreetSlot(LocalTime time, String text) {

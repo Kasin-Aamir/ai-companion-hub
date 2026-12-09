@@ -201,7 +201,7 @@ public class QQMessageSender {
         }
     }
 
-    // ===== echo 关联调用（PLAN §12：说说等需要拿到回包的 action）=====
+    // ===== echo 关联调用=====
 
     private final EchoRegistry echoRegistry = new EchoRegistry();
     private final AtomicLong echoSeq = new AtomicLong();

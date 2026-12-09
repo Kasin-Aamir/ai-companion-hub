@@ -411,7 +411,7 @@
         </div>
     </div>
 
-    <!-- Tab 7: 实时生图（ComfyUI，PLAN §14） -->
+    <!-- Tab 7: 实时生图（ComfyUI，） -->
     <div id="tab-imagegen" class="tab-content">
         <div class="form-group">
             <label>实时生图总开关 <span style="color:#7c7f93;font-weight:normal;">(关闭时 [img:selfie] 用静态库存图、[meme] 不生效；ComfyUI 没启动时即使开着也会自动降级)</span></label>
@@ -595,7 +595,7 @@
         if (tabId === 'tab-memory' && nebulaChart) setTimeout(() => nebulaChart.resize(), 60);
     }
 
-    // ===== 微信扫码登录（PLAN §13）=====
+    // ===== 微信扫码登录=====
     let wechatLoginTimer = null;
     function wechatLoginStart() {
         const status = document.getElementById('wechatLoginStatus');

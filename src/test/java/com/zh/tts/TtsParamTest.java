@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * TtsParam 单测（PLAN §5.10 TtsParamTest）：voice 白名单、speed/pitch clamp 到 [0.5, 2.0]、非法值丢弃
+ * TtsParam 单测：voice 白名单、speed/pitch clamp 到 [0.5, 2.0]、非法值丢弃
  */
 class TtsParamTest {
 

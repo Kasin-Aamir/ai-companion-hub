@@ -9,7 +9,7 @@ import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * StateTranslator 单元测试（PLAN §1.12）：11 等级边界 + 疲劳 4 档 + Prompt 无数字铁律
+ * StateTranslator 单元测试：11 等级边界 + 疲劳 4 档 + Prompt 无数字铁律
  */
 class StateTranslatorTest {
 
@@ -34,7 +34,7 @@ class StateTranslatorTest {
     }
 
     @Test
-    @DisplayName("等级词：11 档标签与 PLAN §1.7 字典一致")
+    @DisplayName("等级词：11 档标签与  字典一致")
     void levelWords() {
         assertTranslatedContains(0, "厌恶");
         assertTranslatedContains(1500, "礼貌/冷淡");
@@ -55,7 +55,7 @@ class StateTranslatorTest {
     }
 
     @Test
-    @DisplayName("铁律（验收 §1.11-1）：翻译输出不出现任何好感度数字")
+    @DisplayName("铁律（验收 -1）：翻译输出不出现任何好感度数字")
     void noNumbersInOutput() {
         BotState s = BotState.builder()
                 .daysKnown(3).affection(5500).dayStartAffection(5500)

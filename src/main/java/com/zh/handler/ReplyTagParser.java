@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 回复标签统一解析器（P0 基础设施，PLAN §6.2）
+ * 回复标签统一解析器（P0 基础设施，）
  * <p>
  * 收敛原先散落在 MessageHandler 里的三处内联解析：
  * ① SEARCH_IMG_PATTERN 搜图正则；② [img:selfie] 包含判断；③ extractEmotion 硬编码情绪列表 + "[...]" 粗暴清洗。
@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * 规则：
  * <ul>
  *   <li>图标签（搜图 / 自拍）与情绪标签互斥，只取第一个命中；</li>
-     *   <li>优先级：search_img &gt; img:selfie &gt; meme &gt; 情绪（PLAN §14：meme 也是图）；</li>
+     *   <li>优先级：search_img &gt; img:selfie &gt; meme &gt; 情绪；</li>
  *   <li>cleanText 在解析器内一次扫描完成（不再多次正则）；</li>
  *   <li>{@code [voice]} 是<b>独立维度、逐段生效</b>：不参与图片互斥，可与情绪标签同时出现；
  *       一条回复里可以出现多个，模型想让哪一段用语音说就在那一段加一个
@@ -33,14 +33,14 @@ public class ReplyTagParser {
     private static final List<String> EMOTIONS = List.of("happy", "angry", "confused", "daily", "sad", "shy", "veryhappy");
 
     /**
-     * 自拍标签（PLAN §14 升级）：[img:selfie] 裸标签 或 [img:selfie:场景描述] 带参形态。
+     * 自拍标签：[img:selfie] 裸标签 或 [img:selfie:场景描述] 带参形态。
      * 场景描述是 danbooru 风格英文短语（如 cafe, holding cup），生图时拼进提示词；
      * 裸标签时场景回落默认值。冒号可选、大小写不敏感。
      */
     private static final Pattern SELFIE_PATTERN = Pattern.compile("\\[img:selfie[:：]?\\s*(.*?)\\]", Pattern.CASE_INSENSITIVE);
 
     /**
-     * 表情包标签（PLAN §14 新增）：[meme] 裸标签 或 [meme:表情描述]（如 smug, half-closed eyes）。
+     * 表情包标签：[meme] 裸标签 或 [meme:表情描述]（如 smug, half-closed eyes）。
      * 与情绪标签互斥优先（表情包也是图），群聊可用（表情包是群聊利器，自拍仍限私聊）。
      */
     private static final Pattern MEME_PATTERN = Pattern.compile("\\[meme[:：]?\\s*(.*?)\\]", Pattern.CASE_INSENSITIVE);
@@ -48,10 +48,10 @@ public class ReplyTagParser {
     /** 语音标签：模型显式要求"这句用语音说"（2026-11-02 新增，替代原来恒真的随机判断） */
     private static final String VOICE_TAG = "[voice]";
 
-    /** 说说标签（PLAN §12）：[zone] 同步发本轮回复；[zone:正文] 发标签里指定的内容（可与私聊说的不一样）。冒号可选、大小写不敏感 */
+    /** 说说标签：[zone] 同步发本轮回复；[zone:正文] 发标签里指定的内容（可与私聊说的不一样）。冒号可选、大小写不敏感 */
     private static final Pattern ZONE_PATTERN = Pattern.compile("\\[zone[:：]?\\s*(.*?)\\]", Pattern.CASE_INSENSITIVE);
 
-    /** 朋友圈标签（PLAN §13，与 zone 同构）：[moment] / [moment:正文]，发到微信朋友圈 */
+    /** 朋友圈标签：[moment] / [moment:正文]，发到微信朋友圈 */
     private static final Pattern MOMENT_PATTERN = Pattern.compile("\\[moment[:：]?\\s*(.*?)\\]", Pattern.CASE_INSENSITIVE);
 
     /**
@@ -171,7 +171,7 @@ public class ReplyTagParser {
         boolean anyVoice = segments.stream().anyMatch(ReplySegment::voice);
 
         String cleanText = sb.toString().trim();
-        // 互斥裁决：search > selfie > meme > emotion（meme 也是图，PLAN §14）
+        // 互斥裁决：search > selfie > meme > emotion（meme 也是图，）
         // 注意：voice 不参与图片互斥 —— 语音是"说话方式"，可以和情绪标签同时存在
         // zone 同理是"是否同步发空间"的独立维度，与上面四者可叠加
         if (searchKeyword != null) {
@@ -206,14 +206,14 @@ public class ReplyTagParser {
      * 解析结果值对象。
      *
      * @param searchKeyword 搜图关键词，[search_img:xx] 命中时非空
-     * @param selfie        是否带 [img:selfie] 自拍标签（PLAN §14 支持带参 [img:selfie:场景]）
+     * @param selfie        是否带 [img:selfie] 自拍标签
      * @param selfieScene   [img:selfie:场景] 指定的场景描述；裸 [img:selfie] 时为 null（回落默认）
-     * @param meme          是否带 [meme] 表情包标签（PLAN §14 新增）
+     * @param meme          是否带 [meme] 表情包标签
      * @param memeContent   [meme:表情] 指定的表情描述；裸 [meme] 时为 null
      * @param emotion       情绪标签（happy/angry/confused/daily/sad/shy/veryhappy，同时决定语音语调）
-     * @param zone          是否带 [zone] 标签（PLAN §12：把内容发到QQ空间说说；与情绪/搜图/语音可叠加）
+     * @param zone          是否带 [zone] 标签
      * @param zoneContent   [zone:正文] 指定的空间文案；裸 [zone] 时为 null（= 同步发本轮回复正文）
-     * @param moment        是否带 [moment] 标签（PLAN §13：发到微信朋友圈，与 zone 同构）
+     * @param moment        是否带 [moment] 标签
      * @param momentContent [moment:正文] 指定的朋友圈文案；裸 [moment] 时为 null
      * @param cleanText     剥离全部 [...] 标签后的整段纯文本（仍保留 |，供日志/兼容使用）
      * @param segments      按 | 切好、已去空段的发送分段，每段自带语音标记
@@ -227,7 +227,7 @@ public class ReplyTagParser {
          * 是否命中任意一类图/标签（用于判断"要不要发图"）。
          * <p>
          * 2026-11-02 起语音改由 {@link #segments()} 里每段的 voice 决定，不再受本方法影响。
-         * PLAN §14：meme 表情包也算图标签。
+         * ：meme 表情包也算图标签。
          */
         public boolean hasAnyImageTag() {
             return searchKeyword != null || selfie || meme || emotion != null;
@@ -239,7 +239,7 @@ public class ReplyTagParser {
         }
 
         /**
-         * 展示用全文：按分段用换行拼接（PLAN §11）。
+         * 展示用全文：按分段用换行拼接。
          * cleanText 刻意保留 {@code |}（旧行为，供日志/兼容），但 UI 展示不该出现竖线 ——
          * 桌宠气泡与通话记录统一走本方法。
          */

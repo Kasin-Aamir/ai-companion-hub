@@ -17,11 +17,11 @@ import java.nio.file.Files;
 import java.util.Random;
 
 /**
- * ComfyUI 生图客户端（PLAN §14）：自拍/表情包的<b>唯一</b>生成出口。
+ * ComfyUI 生图客户端：自拍/表情包的<b>唯一</b>生成出口。
  * <p>
- * 契约（PLAN §0.2 生图特例）：
+ * 契约：
  * <ul>
- *   <li>地址只走 {@code comfyuiUrl}（bot-config.json，铁律④）；</li>
+ *   <li>地址只走 {@code comfyuiUrl}（bot-config.json，）；</li>
  *   <li>超时用 {@code imageGenTimeoutMs} 特例（150s，SD 低显存生成约 60s）；</li>
  *   <li><b>任何失败静默降级返回 null</b>，调用方回退静态库存图 —— 聊天永不因生图卡死；</li>
  *   <li>提交 → 轮询 /history → /view 取图三步，工作流模板放 imageWorkflowDir，改模板不改代码。</li>

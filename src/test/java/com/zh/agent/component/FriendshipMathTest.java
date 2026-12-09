@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 「我们认识多久了」纯逻辑单测（§16·铁律⑤）。 */
+/** 「我们认识多久了」纯逻辑单测（·）。 */
 class FriendshipMathTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 6);

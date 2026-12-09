@@ -149,7 +149,7 @@ public class ResponseParser {
 
             BotMeta.StateDelta sd = meta.getStateDelta();
             if (sd != null) {
-                // extreme 非空走 R3 极端通道，忽略本次 affection（PLAN §1.6 互斥）
+                // extreme 非空走 R3 极端通道，忽略本次 affection
                 if (sd.getExtreme() != null && !sd.getExtreme().isBlank()) {
                     stateManager.updateStateFromMeta(userId, Map.of("extreme", sd.getExtreme()));
                 } else if (sd.getAffection() != null) {

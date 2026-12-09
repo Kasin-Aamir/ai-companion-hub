@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 体检纯函数单测（铁律⑤）：聚合判定与 HTTP 存活映射；探针本身吞异常由类型约定保证。
+ * 体检纯函数单测（）：聚合判定与 HTTP 存活映射；探针本身吞异常由类型约定保证。
  */
 class HealthCheckServiceTest {
 

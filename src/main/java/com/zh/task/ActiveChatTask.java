@@ -130,7 +130,7 @@ public class ActiveChatTask {
             if (hoursSilent < 12) return;
 
             StateSnapshot state = stateManager.snapshot(master);
-            // P1 定稿（PLAN §10-4）：改为等级判定，等级 < 5 不查岗（需培养到 5000+ 分）
+            // P1 定稿：改为等级判定，等级 < 5 不查岗（需培养到 5000+ 分）
             int level = com.zh.agent.component.StateTranslator.levelOf(state.getAffection());
             if (level < 5) {
                 log.info("🧊 已冷落 {} 小时，但关系等级 {}（{}）未到 5 级【知己】，她选择也冷处理",
@@ -198,7 +198,7 @@ public class ActiveChatTask {
 
     /**
      * 树状记忆用进废退：每日 4:00 衰减 7 天（可配）未访问的记忆，归零归档。
-     * 异常捕获后跳过当日，次日继续（PLAN §2.6）；只入库不发消息，不受任何主动消息闸门限制。
+     * 异常捕获后跳过当日，次日继续；只入库不发消息，不受任何主动消息闸门限制。
      */
     @Scheduled(cron = "0 0 4 * * ?")
     public void decayMemories() {
@@ -285,7 +285,7 @@ public class ActiveChatTask {
         for (int i = 0; i < SEND_RETRIES; i++) {
             if (sender.sendPrivate(userId, text)) {
                 proactiveGate.recordSent(userId); // P3：发送成功记账，日上限按此累计
-                // 桌宠联动（PLAN §11）：主动消息发出 → 桌宠弹提醒；推送失败内部吞异常
+                // 桌宠联动：主动消息发出 → 桌宠弹提醒；推送失败内部吞异常
                 petPushService.onProactive(userId, text);
                 return;
             }

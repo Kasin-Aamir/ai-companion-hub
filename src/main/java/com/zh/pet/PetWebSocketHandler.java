@@ -10,7 +10,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 /**
- * 桌宠 WebSocket 处理器（端点 /ws/pet，PLAN §11）。
+ * 桌宠 WebSocket 处理器（端点 /ws/pet，）。
  * <p>
  * 入站只有 poke（= 主人戳幽幽，复用 NapCat 戳一戳反应链路）与 ping（心跳）；
  * 出站事件全部经 {@link PetPushService}。petEnabled=false 时拒绝新连接。
@@ -58,13 +58,13 @@ public class PetWebSocketHandler extends TextWebSocketHandler {
                 }
                 // 桌宠右键"查看状态"：按需拉取主人最新数值
                 case GET_STATE -> pushService.pushStateByUserId(bot.getMasterQq());
-                // 打电话（PLAN §11.6）：重活（LLM+TTS）在 PetCallService 单线程里做，这里只投递
+                // 打电话：重活（LLM+TTS）在 PetCallService 单线程里做，这里只投递
                 case CALL_START -> callService.startCall(bot.getMasterQq());
                 case CALL_TEXT -> callService.handleCallText(bot.getMasterQq(), cmd.text());
                 case CALL_END -> callService.endCall(bot.getMasterQq());
-                // 屏幕偷看（PLAN §11.8）：base64 截屏 → 视觉吐槽 → 气泡；限流在 PetScreenService
+                // 屏幕偷看：base64 截屏 → 视觉吐槽 → 气泡；限流在 PetScreenService
                 case SCREEN -> screenService.handleScreen(bot.getMasterQq(), cmd.image(), cmd.force());
-                // 记忆可视化（PLAN §11.9）：桌宠"查看状态"面板按需拉取
+                // 记忆可视化：桌宠"查看状态"面板按需拉取
                 case GET_MEMORIES -> pushService.pushMemories(bot.getMasterQq());
             }
         } catch (Exception e) {

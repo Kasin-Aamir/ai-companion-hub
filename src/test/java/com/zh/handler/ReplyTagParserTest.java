@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * ReplyTagParser 单元测试（PLAN §6.8）：纯逻辑，不依赖 Spring/Redis/MySQL
+ * ReplyTagParser 单元测试：纯逻辑，不依赖 Spring/Redis/MySQL
  * 覆盖：纯文本 / 搜图 / 自拍 / 情绪 / 双标签（只取第一个）/ 带 | 分段
  */
 class ReplyTagParserTest {
@@ -121,7 +121,7 @@ class ReplyTagParserTest {
     }
 
     @Test
-    @DisplayName("displayText 按段换行拼接，不出现竖线（桌宠气泡/通话记录用，PLAN §11）")
+    @DisplayName("displayText 按段换行拼接，不出现竖线（桌宠气泡/通话记录用，）")
     void displayTextJoinsSegmentsWithoutPipe() {
         ReplyTags tags = parser.parse("第一句 [voice] | 第二句 | 第三句 [shy]");
         assertEquals("第一句\n第二句\n第三句", tags.displayText());
@@ -134,7 +134,7 @@ class ReplyTagParserTest {
     }
 
     @Test
-    @DisplayName("[zone] 标签（PLAN §12）：剥离干净、独立维度可叠加，不参与图片互斥")
+    @DisplayName("[zone] 标签：剥离干净、独立维度可叠加，不参与图片互斥")
     void zoneTag() {
         // 基本：zone 命中，正文剥掉标签
         ReplyTags basic = parser.parse("今天也是想主人的一天 [zone]");
@@ -163,7 +163,7 @@ class ReplyTagParserTest {
     }
 
     @Test
-    @DisplayName("[zone:正文] 带参形态（PLAN §12）：空间文案可与私聊回复不同，参数剥离干净")
+    @DisplayName("[zone:正文] 带参形态：空间文案可与私聊回复不同，参数剥离干净")
     void zoneTagWithContent() {
         // 带参：zone 命中，正文独立
         ReplyTags withContent = parser.parse("哼，就知道你离不开我 [zone:今天也是被主人使唤的一天，但还挺开心]");
@@ -189,7 +189,7 @@ class ReplyTagParserTest {
     }
 
     @Test
-    @DisplayName("[meme] 表情包标签（PLAN §14）：裸标签/带参、参与图片互斥、参数从正文剥离")
+    @DisplayName("[meme] 表情包标签：裸标签/带参、参与图片互斥、参数从正文剥离")
     void memeTag() {
         // 带参：表情描述独立携带
         ReplyTags withContent = parser.parse("切，就这？ [meme:smug, half-closed eyes]");
@@ -227,7 +227,7 @@ class ReplyTagParserTest {
     }
 
     @Test
-    @DisplayName("[img:selfie:场景] 带参形态（PLAN §14）：场景描述独立携带，裸标签时为 null")
+    @DisplayName("[img:selfie:场景] 带参形态：场景描述独立携带，裸标签时为 null")
     void selfieTagWithScene() {
         // 带参
         ReplyTags withScene = parser.parse("看我的新照片！ [img:selfie:cafe, holding cup, sitting]");
@@ -246,7 +246,7 @@ class ReplyTagParserTest {
     }
 
     @Test
-    @DisplayName("[moment] 标签（PLAN §13）：与 zone 同构，发微信朋友圈，两标签可共存")
+    @DisplayName("[moment] 标签：与 zone 同构，发微信朋友圈，两标签可共存")
     void momentTag() {
         // 带参
         ReplyTags withContent = parser.parse("哼 [moment:凌晨三点，城市睡着了]");

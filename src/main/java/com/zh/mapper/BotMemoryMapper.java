@@ -14,7 +14,7 @@ import java.util.Map;
 @Mapper
 public interface BotMemoryMapper extends BaseMapper<BotMemory> {
 
-    /* ===== P2 树状长期记忆（PLAN §2.3）=====
+    /* ===== P2 树状长期记忆=====
      * 三条 SQL 的边界逻辑与 com.zh.agent.component.MemoryScore 的纯函数镜像，
      * 语义由 MemoryScoreTest 锁定，DB 行为由人工环境回归。 */
 

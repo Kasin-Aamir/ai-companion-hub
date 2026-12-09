@@ -3,12 +3,12 @@ package com.zh.tts;
 import java.util.Map;
 
 /**
- * 情绪 → 语音参数预设映射（P5，PLAN §5.2，纯函数）
+ * 情绪 → 语音参数预设映射（P5，，纯函数）
  * <p>
  * 这是 {@link PresetMappingTtsEngine} 的全部"智能"所在，抽成纯函数以便单测直接覆盖
- * （PLAN §5.10 PresetMappingTest）。
+ * 。
  * <p>
- * 定稿表（PLAN §5.2）：
+ * 定稿表：
  * <pre>
  * happy / veryhappy  1.10 / 1.05
  * angry              1.20 / 1.00
@@ -17,13 +17,13 @@ import java.util.Map;
  * confused           1.00 / 1.00
  * daily              1.00 / 1.00
  * </pre>
- * 未知情绪 / null → 回落 {@code daily}（1.0 / 1.0），避免"时好时坏"（PLAN §10-12 定稿）。
+ * 未知情绪 / null → 回落 {@code daily}（1.0 / 1.0），避免"时好时坏"。
  * <p>
  * 音色不在这里映射：预设只管 speed/pitch，voice 仍取模型显式值或引擎默认。
  */
 public final class PresetMapping {
 
-    /** 缺省情绪：无标签且无 mood_today 时回落它（PLAN §10-12） */
+    /** 缺省情绪：无标签且无 mood_today 时回落它 */
     public static final String DEFAULT_EMOTION = "daily";
 
     /** 情绪 → {speed, pitch}；speed 在 [0], pitch 在 [1] */
@@ -65,7 +65,7 @@ public final class PresetMapping {
     }
 
     /**
-     * 合并优先级（PLAN §5.3）：模型显式值 > 情绪预设 > 引擎默认。
+     * 合并优先级：模型显式值 > 情绪预设 > 引擎默认。
      *
      * @param explicit 模型 {@code BOT_META.tts} 给出的参数，可为 null / EMPTY
      * @param emotion  情绪标签，可为 null

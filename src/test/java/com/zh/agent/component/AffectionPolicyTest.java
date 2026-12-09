@@ -13,7 +13,7 @@ import java.util.Random;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * AffectionPolicy 纯函数单测（PLAN §1.12）：不依赖 Redis，R1~R4 全覆盖
+ * AffectionPolicy 纯函数单测：不依赖 Redis，R1~R4 全覆盖
  */
 class AffectionPolicyTest {
 

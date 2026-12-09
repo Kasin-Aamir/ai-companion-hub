@@ -7,7 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * 说说/朋友圈自决发表闸门（PLAN §12）。
+ * 说说/朋友圈自决发表闸门。
  * <p>
  * 与 {@link com.zh.task.ProactiveGate} 的差异<b>刻意保持显式，勿当 bug 修</b>：
  * <ul>
@@ -19,13 +19,13 @@ import org.springframework.stereotype.Component;
  *       主人指令<b>不过闸</b>（显式指令不算自决）。</li>
  * </ul>
  * Redis 不可用一律拦截（宁可不发，同 ProactiveGate 死命令）。
- * 配 {@code QzoneGateTest}（铁律⑤）。
+ * 配 {@code QzoneGateTest}（）。
  */
 @Slf4j
 @Component
 public class QzoneGate {
 
-    /** 渠道：QQ说说（zone）/ 微信朋友圈（moment），各自独立日上限（PLAN §12/§13） */
+    /** 渠道：QQ说说（zone）/ 微信朋友圈（moment），各自独立日上限 */
     public static final String CHANNEL_ZONE = "zone";
     public static final String CHANNEL_MOMENT = "moment";
 

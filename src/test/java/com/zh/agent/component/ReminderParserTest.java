@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** ReminderParser 纯逻辑单测（铁律③）：时间解析全覆盖 */
+/** ReminderParser 纯逻辑单测（）：时间解析全覆盖 */
 class ReminderParserTest {
 
     /** 固定"现在"：2026-11-04（周三）10:15，保证可复现 */

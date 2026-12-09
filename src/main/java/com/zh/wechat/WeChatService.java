@@ -16,7 +16,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 微信消息编排（PLAN §13，2026-11-03 迁移到 WeChatPadPro）：HTTP 轮询 → 解析 → 群/私聊路由
+ * 微信消息编排：HTTP 轮询 → 解析 → 群/私聊路由
  * → 复用现有 AI 链路 → 文本回复。
  * <p>
  * 复用面（只接不造）：
@@ -73,7 +73,7 @@ public class WeChatService {
     }
 
     /**
-     * WS 收消息入口（PLAN §13）：WeChatWsClient 收到一帧原文就投到这里。
+     * WS 收消息入口：WeChatWsClient 收到一帧原文就投到这里。
      * 帧可能是单条消息 JSON，也可能是 {"Data":[...]} 批量形态——解析器已做防御式兼容。
      * <p>
      * 2026-11-03 弃用 HttpSyncMsg 轮询：实测每次轮询泄漏服务端 redis 连接（约 1 个/秒），

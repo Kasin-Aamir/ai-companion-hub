@@ -30,7 +30,7 @@ public class LlmProperties {
     /** Tavily API Key（免费档 1000 次/月）；留空则不启用 Tavily，回落智谱 web_search */
     private String tavilyKey = "";
 
-    /** Tavily 检索端点（铁律④ 外部地址可配） */
+    /** Tavily 检索端点（ 外部地址可配） */
     private String tavilyApiUrl = "https://api.tavily.com/search";
 
     /** 智谱 web_search 使用的引擎（search_std 0.01元/次 / search_pro 0.03元/次），作 Tavily 失败时的回落 */

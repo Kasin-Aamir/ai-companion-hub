@@ -10,7 +10,7 @@ import java.net.URI;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * WeChatPadPro WebSocket 收消息客户端（PLAN §13，2026-11-03 替换 HTTP 轮询）。
+ * WeChatPadPro WebSocket 收消息客户端。
  * <p>
  * 为什么弃用 {@code message/HttpSyncMsg} 轮询：实测每次轮询都泄漏服务端 redis 连接
  * （约 1 个/秒），`maxclients` 多大都会被打满，登录初始化因此永远失败（state 卡在已扫码）。

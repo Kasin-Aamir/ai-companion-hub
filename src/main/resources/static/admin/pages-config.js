@@ -145,9 +145,9 @@ function simplePage(fields) {
 
 window.YYPages.ai = simplePage([
     P('apiKey', 'API Key *', '请输入你的大模型 Key'),
-    F('apiUrl', 'API 接口地址 (URL) *', '如：https://open.bigmodel.cn/api/paas/v4/chat/completions'),
-    F('model', '大模型名称 (Model) *', '如：glm-4-flash'),
-    F('visionModel', '视觉模型 (Vision Model)', '如：glm-4v-flash', '看图/表情包理解/桌宠屏幕吐槽用'),
+    F('apiUrl', 'API 接口地址 (URL) *', '如：https://api.example.com/v1/chat/completions'),
+    F('model', '大模型名称 (Model) *', '如：your-model-name'),
+    F('visionModel', '视觉模型 (Vision Model)', '如：your-vision-model', '看图/表情包理解/桌宠屏幕吐槽用'),
     P('adminKey', '后台访问密钥 (adminKey)', '设置后打开后台首次访问需输入此密钥', '公网部署必填；留空=不校验，仅限本机调试')
 ]);
 

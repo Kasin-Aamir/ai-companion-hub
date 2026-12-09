@@ -59,7 +59,7 @@ bot (RagContextClient) ── 超时/故障 60s 熔断 → 退回纯对话
 - Java 17 / Spring Boot 3.5.16 / MyBatis-Plus
 - MySQL 8（业务、记忆、RAG 元数据与 FTS）+ Redis 7（会话状态、限频、缓存）
 - NapCat（QQ 协议端，OneBot 11 WebSocket，`ws://127.0.0.1:4100`）
-- 大模型：任意 OpenAI 兼容 Chat Completions 接口（默认智谱 GLM），支持视觉模型读图
+- 大模型：任意 OpenAI 兼容 Chat Completions 接口（OpenAI / 智谱 / DeepSeek / 本地 vLLM 均可），支持视觉模型读图
 - 可选：Python RAG 服务（`rag/`）、GPT-SoVITS / edge-tts 语音、ComfyUI 生图
 
 ## 主要能力

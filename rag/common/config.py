@@ -39,7 +39,7 @@ class Settings:
     embed_max_length: int = 512
     embed_threads: int = 0
     embed_device: str = "cpu"
-    embed_api_url: str = "https://open.bigmodel.cn/api/paas/v4/embeddings"
+    embed_api_url: str = ""
     embed_api_key: str = field(default="", repr=False)
     token: str = field(default="", repr=False)
     default_top_k: int = 10

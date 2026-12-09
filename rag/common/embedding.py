@@ -195,8 +195,8 @@ class ZhipuEmbedder(Embedder):
     name = "zhipu"
 
     def __init__(self, settings: Settings, batch_size: int = 16) -> None:
-        if not settings.embed_api_key:
-            raise RuntimeError("zhipu embedding selected but no key available")
+        if not settings.embed_api_key or not settings.embed_api_url:
+            raise RuntimeError("embedding API selected but key/url not configured")
         self.url = settings.embed_api_url
         self.model = settings.embed_model
         self.key = settings.embed_api_key

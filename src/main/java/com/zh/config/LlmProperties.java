@@ -22,7 +22,7 @@ public class LlmProperties {
     private String model = "";
 
     /** 视觉模型 */
-    private String visionModel = "glm-4v-flash";
+    private String visionModel = "";
 
     /** 联网搜索总开关（RAG）：开启后时效类问题先检索再回答 */
     private boolean webSearchEnabled = true;

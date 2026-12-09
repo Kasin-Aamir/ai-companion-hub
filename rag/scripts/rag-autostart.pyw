@@ -1,7 +1,6 @@
 """Windowless launcher + supervisor for the local RAG dev_server (pythonw, no console).
 
-Manual start only: 2026-12-03 用户定案「所有本地服务都不自启」，注册表 Run 项已删除，
-现在由服务管家的「启动 RAG」或手动执行本文件拉起（文件名沿用旧称，实际是手动启动器）。
+Manual start only: this is a manual launcher, not tied to OS autostart.
 
 Why pythonw: cmd.exe ignores -WindowStyle Hidden for .bat files, so launching the bat at
 logon used to pop a console window that also showed the crash-restart chatter.

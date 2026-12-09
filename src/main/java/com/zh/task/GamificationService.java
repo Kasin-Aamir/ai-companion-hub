@@ -88,7 +88,7 @@ public class GamificationService {
             Long before = redis.opsForHash().increment(key, t.code(), increment);
             redis.expire(key, Duration.ofHours(25));
             if (before != null && before == t.target()) { // 恰好达标（边沿触发，只奖一次）
-                // 用户定案 2026-11-12：不再私聊推送任务完成提示（奖励照发，进度走 WebUI 查询）
+                // 不私聊推送任务完成提示（奖励照发，进度走 WebUI 查询）
                 stateManager.applyChange(userId,
                         new com.zh.agent.component.AffectionPolicy.ChangeRequest(
                                 com.zh.agent.component.AffectionPolicy.Kind.NORMAL, AchievementCatalog.TASK_REWARD));

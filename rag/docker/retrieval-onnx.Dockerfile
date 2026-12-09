@@ -1,5 +1,5 @@
 # Retrieval-only image (Plan A): no torch, no transformers model loading — ONNX Runtime + INT8 BGE.
-# Memory budget on a 1.6G box: Qdrant ~300M + this container ~250M + system ≈ 0.75G.
+# Memory budget on a small box: Qdrant ~300M + this container ~250M + system ≈ 0.75G.
 ARG BASE=python:3.12-slim
 FROM ${BASE}
 

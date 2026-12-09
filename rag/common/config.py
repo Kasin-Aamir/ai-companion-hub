@@ -8,7 +8,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.getenv("RAG_DATA_DIR", str(REPO_ROOT / "data" / "rag")))
-# 本地模型统一放 E 盘（2026-12-05 用户定案）；可用 RAG_MODELS_DIR 覆盖
+# 本地模型默认放仓库内 data/models，可用 RAG_MODELS_DIR 覆盖
 MODELS_DIR = Path(os.getenv("RAG_MODELS_DIR", str(REPO_ROOT / "data" / "models")))
 
 
@@ -58,7 +58,7 @@ class Settings:
     rerank_max_length: int = 256
     rerank_threads: int = 0
     # API 重排（2026-12-03）：provider=api 时走外部推理服务，本机零内存开销。
-    # 1.6G 小机器上本地 reranker（+300MB）扛不住，API 是当前唯一稳的路。
+    # 小内存机器上本地 reranker（+300MB）负担重，API 是稳妥的路。
     rerank_api_url: str = ""
     rerank_api_model: str = ""
     rerank_api_key: str = field(default="", repr=False)

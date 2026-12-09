@@ -23,7 +23,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 说说「自发」任务（2026-11-16 用户定案）。
+ * 说说「自发」任务。
  * <p>
  * 取代原来的定点定时（11:20 / 21:20）和「聊天回合里 [zone] 随聊随发」：
  * <ul>

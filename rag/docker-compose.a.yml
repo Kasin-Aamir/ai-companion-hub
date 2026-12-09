@@ -1,5 +1,5 @@
 # QQbot RAG —— 方案 A（服务器内跑 retrieval + Qdrant，ONNX/INT8 轻量版）
-# 目标是 1.6G 阿里云单机：Qdrant ~300M + retrieval(onnx) ~250M ≈ 0.55G，留足系统与 bot 余量。
+# 目标是一台小内存单机（如 2C2G）：Qdrant ~300M + retrieval(onnx) ~250M ≈ 0.55G，留足系统与 bot 余量。
 # 用法：
 #   cp .env.a.example .env         # 填 MySQL / token
 #   docker compose -f docker-compose.a.yml up -d --build

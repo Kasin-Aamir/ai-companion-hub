@@ -4,7 +4,7 @@
 ONNX embedder，把每个类别预先 embed 成质心，查询向量与之比余弦。
 CPU 上约 5~15ms，相对检索 p95=774ms 可忽略。
 
-决策面（用户定案「两者都要」）：
+决策面（两个维度都要）：
 1. need_rag：这条消息要不要注入知识库上下文（闲聊直接跳过检索，省整段 774ms）；
 2. topic：粗分类标签（chat / knowledge / command / other），随 /context 响应
    带出，供 bot 侧未来接线（当前 bot 路由仍是正则，分类不介入）。

@@ -176,7 +176,7 @@ public class WishApiClient {
 
     /** 许愿墙页面地址（v2 入口，站点地址复用 blogSiteUrl 归一） */
     public String wishWallUrl() {
-        return BlogApiClient.normalizeSite(bot.getBlogSiteUrl()) + "/v2/wish.html";
+        return normalizeSite(bot.getBlogSiteUrl()) + "/v2/wish.html";
     }
 
     /** 回执文案（纯函数，单测覆盖） */
@@ -230,6 +230,13 @@ public class WishApiClient {
             java.util.regex.Pattern.compile("许愿\\s*(?:([^:：]{1,12})[:：])?\\s*(.+)");
 
     /** API base 归一：去尾部斜杠（保留用户配置的路径与端口） */
+    /** 站点地址归一：去尾部斜杠 */
+    private static String normalizeSite(String base) {
+        if (base == null || base.isBlank()) return "https://example.com";
+        String b = base.trim();
+        return b.endsWith("/") ? b.substring(0, b.length() - 1) : b;
+    }
+
     private static String normalizeBase(String base) {
         String b = base == null ? "" : base.trim();
         return b.endsWith("/") ? b.substring(0, b.length() - 1) : b;

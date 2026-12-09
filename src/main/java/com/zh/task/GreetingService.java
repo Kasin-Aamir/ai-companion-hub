@@ -3,6 +3,7 @@ package com.zh.task;
 import com.zh.client.QQMessageSender;
 import com.zh.agent.service.AIService;
 import com.zh.config.QQBotProperties;
+import com.zh.service.FeedTargets;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -67,7 +68,7 @@ public class GreetingService {
     @Scheduled(fixedDelay = 60_000, initialDelay = 90_000)
     public void tick() {
         if (!bot.isGreetingEnabled()) return;
-        List<BlogFeedService.FeedTarget> targets = BlogFeedService.parseTargets(bot.getGreetingTargets());
+        List<FeedTargets.FeedTarget> targets = FeedTargets.parse(bot.getGreetingTargets());
         if (targets.isEmpty()) return; // 死命令：没配目标 = 永不推送
         List<GreetSlot> slots = parseSchedule(bot.getGreetingSchedule());
         if (slots.isEmpty()) return; // 死命令：没配时刻文案 = 永不推送
@@ -123,10 +124,10 @@ public class GreetingService {
     }
 
     /** 推送一档问候；全部目标投递成功才写防重键（有失败 → 同分钟下轮重试） */
-    void announce(List<BlogFeedService.FeedTarget> targets, GreetSlot slot, String sentKey) {
+    void announce(List<FeedTargets.FeedTarget> targets, GreetSlot slot, String sentKey) {
         if (sender.skipIfOffline("早晚问候")) return; // 掉线整轮跳过，防重键不写、恢复后自然补发
         boolean allOk = true;
-        for (BlogFeedService.FeedTarget t : targets) {
+        for (FeedTargets.FeedTarget t : targets) {
             // 2026-11-16：私聊问候改成按人设现生成（固定文案与幽幽性格脱节）；群聊/生成失败回落配置文案
             String text = "group".equals(t.type()) ? slot.text() : generateGreeting(slot);
             boolean ok = "group".equals(t.type())

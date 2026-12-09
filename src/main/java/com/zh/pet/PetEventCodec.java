@@ -133,17 +133,6 @@ public class PetEventCodec {
         return node.toString();
     }
 
-    /**
-     * 博客联动事件（B8 桌宠联动，2026-11-07）：博客有新动态（新文章 post / 新愿望 wish）时
-     * 推给桌宠弹气泡。kind=post|wish；title=文章标题或愿望内容（截断在 clamp）。
-     */
-    public static String blogEvent(String kind, String title) {
-        ObjectNode node = MAPPER.createObjectNode();
-        node.put("type", "blog_event");
-        node.put("kind", clamp(kind));
-        node.put("title", clamp(title));
-        return node.toString();
-    }
 
     // ===== 入站命令 =====
 

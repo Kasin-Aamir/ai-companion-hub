@@ -68,10 +68,6 @@ public class PetPushService {
         broadcast(PetEventCodec.mediaWatch(platform, count, title));
     }
 
-    /** 博客有新动态（B8 桌宠联动，2026-11-07）：新文章/新愿望推送后调，桌宠弹气泡报信 */
-    public void onBlogEvent(String kind, String title) {
-        broadcast(PetEventCodec.blogEvent(kind, title));
-    }
 
     // ===== 打电话（PLAN §11.6）=====
 

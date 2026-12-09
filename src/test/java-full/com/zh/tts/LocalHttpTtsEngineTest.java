@@ -108,7 +108,7 @@ class LocalHttpTtsEngineTest {
                 "字段顺序应为 text → text_lang → ref_audio_path，实际: " + json);
         // 反斜杠路径被转义，但内容完整
         assertTrue(json.contains(LocalHttpTtsEngine.DEFAULT_PROMPT_TEXT));
-        assertTrue(json.contains("E:\\\\GPT-SoVITS-v5"));
+        assertTrue(json.contains("X:\\\\GPT-SoVITS"));
     }
 
     @Test
@@ -171,7 +171,7 @@ class LocalHttpTtsEngineTest {
     @DisplayName("情绪命中预设池：换参考音频 + 换台词；没命中/没配 emotions 回落默认 ttsLocalVoice")
     void synthesize_presetPicked() {
         TtsProperties props = localProps("http://127.0.0.1:9880", REF_AUDIO);
-        props.setLocalPresets("[{\"name\":\"撒娇\",\"voice\":\"E:\\\\GPT-SoVITS-v5\\\\ref_audio\\\\ref_8s.wav\","
+        props.setLocalPresets("[{\"name\":\"撒娇\",\"voice\":\"X:\\\\GPT-SoVITS\\\\ref_audio\\\\ref_8s.wav\","
                 + "\"prompt\":\"今天天气不错\",\"emotions\":\"happy,veryhappy\"}]");
         LocalHttpTtsEngine engine = engine(props);
 

@@ -91,8 +91,6 @@
     /* ===== 启动：先试加载，401 才弹密钥框（本机 adminKey 留空时不打扰） ===== */
     async function loadConfig() {
         const data = await adminFetch('/api/admin/load').then(r => r.json());
-        // 2026-11-16：把 load 返回的所有键都纳入提交快照（不只 UI 已知键），
-        // 避免保存时丢掉页面未暴露的 greeting/blogFeed/qzone 等字段。
         for (const k of Object.keys(data)) {
             if (data[k] !== undefined && data[k] !== null) State.cfg[k] = String(data[k]);
         }

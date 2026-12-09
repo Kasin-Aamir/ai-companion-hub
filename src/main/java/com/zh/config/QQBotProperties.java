@@ -290,28 +290,14 @@ public class QQBotProperties {
     /** 每次最多挑几条回忆（clamp 1~10） */
     private Integer flashbackMaxPick;
 
-    // ===== 博客情报指令（B3 博客联动）：「博客/最新文章」→ 拉博客公开 API =====
-    /** 博客情报指令开关；关闭或博客不可达时消息不消费、自然走 AI 聊天回复（降级死命令） */
-    private boolean blogInfoEnabled = false;
 
-    /** 博客公开 API 地址（bot 自身 serve /api/blog；铁律④可配，博客拆分后改指向独立服务） */
-    private String blogApiUrl = "http://127.0.0.1:8080/api/blog";
 
     /** 博客前台站点地址（拼文章链接用，末尾斜杠内部归一；空落 https://example.com） */
     private String blogSiteUrl = "https://example.com";
 
-    /** 「博客」指令返回最新文章条数（clamp 1~10） */
-    private int blogInfoCount = 5;
 
-    // ===== 博客新文章 QQ 播报（B1 博客联动）：定时轮询博客 API，新文章推送到指定群/好友 =====
-    /** 博客播报开关；关闭或未配推送目标时不轮询不推送（降级死命令） */
-    private boolean blogFeedEnabled = false;
 
-    /** 推送目标，逗号分隔，格式 group:群号 / friend:QQ号；空 = 功能不生效（死命令降级） */
-    private String blogFeedTargets = "";
 
-    /** 轮询间隔分钟（clamp 15~1440，15 起步防打爆博客接口） */
-    private int blogFeedIntervalMinutes = 15;
 
     // ===== QQ 许愿直达（B2 博客联动）：「许愿 xxx」→ 博客许愿墙 API =====
     /** 许愿直达开关；关闭或许愿墙接口不可用时不消费、自然走 AI 聊天回复（降级死命令） */
@@ -323,15 +309,8 @@ public class QQBotProperties {
     /** 同一用户每日许愿上限（clamp 1~10，防刷） */
     private int blogWishDailyLimit = 3;
 
-    // ===== 许愿墙新愿望播报（B7 博客联动）：轮询 /api/blog/wishes 推新愿望 =====
-    /** 新愿望播报开关；关闭或接口不可用时不推送（降级死命令，铁律①） */
-    private boolean blogWishFeedEnabled = false;
 
-    /** 新愿望推送目标（"group:群号,friend:QQ号"，空 = 死命令永不推送） */
-    private String blogWishFeedTargets = "";
 
-    /** 轮询间隔分钟数（clamp 15~1440，改配置热生效不用重启） */
-    private int blogWishFeedIntervalMinutes = 30;
 
     // ===== 定时晨昏问候（B6）：每天固定时刻推一句问候（默认关防打扰） =====
     /** 晨昏问候开关；关闭/未配目标/未配时刻时永不推送（降级死命令，铁律①） */
@@ -343,13 +322,6 @@ public class QQBotProperties {
     /** 时刻+文案配置："HH:mm=文案[|HH:mm=文案]" 多档任意（空 = 死命令永不推送；改配置热生效） */
     private String greetingSchedule = "";
 
-    // ===== 幽幽周报（B9 博客联动）：每周日推上周博客小结（默认关） =====
-    /** 周报开关；关闭/未配目标/未配时刻时永不推送（降级死命令，铁律①） */
-    private boolean blogWeeklyEnabled = false;
 
-    /** 周报推送目标（"group:群号,friend:QQ号"，空 = 死命令永不推送） */
-    private String blogWeeklyTargets = "";
 
-    /** 周报触发时刻 "HH:mm"（固定每周日该时刻；空 = 死命令永不推送；改配置热生效） */
-    private String blogWeeklyCron = "";
 }

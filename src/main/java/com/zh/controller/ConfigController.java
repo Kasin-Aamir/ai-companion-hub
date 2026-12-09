@@ -45,8 +45,6 @@ public class ConfigController {
     public Map<String, Object> saveConfig(@RequestBody Map<String, String> newConfig) {
         Map<String, Object> result = new HashMap<>();
         try {
-            // 2026-11-16 修复：页面只提交它认识的字段，直接整文件覆盖会把 greeting/blogFeed/qzone
-            // 等未暴露在 UI 的配置抹掉。先读旧文件再合并，UI 提交的键覆盖，其余原样保留。
             File file = new File(CONFIG_FILE);
             Map<String, Object> merged = new HashMap<>();
             if (file.exists()) {
@@ -431,27 +429,10 @@ public class ConfigController {
         applyInt(config, "flashbackMaxLength", botProperties::setFlashbackMaxLength);
         applyInt(config, "flashbackMaxPick", botProperties::setFlashbackMaxPick);
 
-        // 博客情报指令（B3）：开关 + 博客 API/站点地址 + 返回条数（铁律②④）
-        if (config.containsKey("blogInfoEnabled") && !config.get("blogInfoEnabled").isBlank()) {
-            botProperties.setBlogInfoEnabled(Boolean.parseBoolean(config.get("blogInfoEnabled").trim()));
-        }
-        if (config.containsKey("blogApiUrl") && !config.get("blogApiUrl").isBlank()) {
-            botProperties.setBlogApiUrl(config.get("blogApiUrl").trim());
-        }
         if (config.containsKey("blogSiteUrl") && !config.get("blogSiteUrl").isBlank()) {
             botProperties.setBlogSiteUrl(config.get("blogSiteUrl").trim());
         }
-        applyInt(config, "blogInfoCount", botProperties::setBlogInfoCount);
 
-        // 博客新文章播报（B1）：开关 + 推送目标 + 轮询间隔（铁律②④）
-        if (config.containsKey("blogFeedEnabled") && !config.get("blogFeedEnabled").isBlank()) {
-            botProperties.setBlogFeedEnabled(Boolean.parseBoolean(config.get("blogFeedEnabled").trim()));
-        }
-        if (config.containsKey("blogFeedTargets")) {
-            String raw = config.get("blogFeedTargets");
-            botProperties.setBlogFeedTargets(raw == null ? "" : raw.trim());
-        }
-        applyInt(config, "blogFeedIntervalMinutes", botProperties::setBlogFeedIntervalMinutes);
 
         // QQ 许愿直达（B2）：开关 + 许愿墙 API 地址 + 每日上限（铁律②④）
         if (config.containsKey("blogWishEnabled") && !config.get("blogWishEnabled").isBlank()) {
@@ -462,15 +443,6 @@ public class ConfigController {
         }
         applyInt(config, "blogWishDailyLimit", botProperties::setBlogWishDailyLimit);
 
-        // 许愿墙新愿望播报（B7）：开关 + 推送目标 + 轮询间隔（铁律②④）
-        if (config.containsKey("blogWishFeedEnabled") && !config.get("blogWishFeedEnabled").isBlank()) {
-            botProperties.setBlogWishFeedEnabled(Boolean.parseBoolean(config.get("blogWishFeedEnabled").trim()));
-        }
-        if (config.containsKey("blogWishFeedTargets")) {
-            botProperties.setBlogWishFeedTargets(config.get("blogWishFeedTargets") == null
-                    ? "" : config.get("blogWishFeedTargets").trim());
-        }
-        applyInt(config, "blogWishFeedIntervalMinutes", botProperties::setBlogWishFeedIntervalMinutes);
 
         // 定时晨昏问候（B6）：开关 + 推送目标 + 时刻文案表（铁律②④；默认关防打扰）
         if (config.containsKey("greetingEnabled") && !config.get("greetingEnabled").isBlank()) {
@@ -485,18 +457,6 @@ public class ConfigController {
                     ? "" : config.get("greetingSchedule").trim());
         }
 
-        // 幽幽周报（B9）：开关 + 推送目标 + 周日时刻（铁律②④；默认关）
-        if (config.containsKey("blogWeeklyEnabled") && !config.get("blogWeeklyEnabled").isBlank()) {
-            botProperties.setBlogWeeklyEnabled(Boolean.parseBoolean(config.get("blogWeeklyEnabled").trim()));
-        }
-        if (config.containsKey("blogWeeklyTargets")) {
-            botProperties.setBlogWeeklyTargets(config.get("blogWeeklyTargets") == null
-                    ? "" : config.get("blogWeeklyTargets").trim());
-        }
-        if (config.containsKey("blogWeeklyCron")) {
-            botProperties.setBlogWeeklyCron(config.get("blogWeeklyCron") == null
-                    ? "" : config.get("blogWeeklyCron").trim());
-        }
     }
 
     private void applyInt(Map<String, String> config, String key, java.util.function.IntConsumer setter) {

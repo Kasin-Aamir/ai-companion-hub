@@ -50,7 +50,6 @@ public class MessageHandler {
     private final com.zh.task.GamificationService gamificationService;
     private final com.zh.service.WordCloudService wordCloudService;
     private final com.zh.task.FlashbackService flashbackService;
-    private final com.zh.agent.service.BlogApiClient blogApiClient;
     private final com.zh.agent.service.WishApiClient wishApiClient;
     private final ReplyTagParser tagParser = new ReplyTagParser();
     private final ObjectMapper mapper = new ObjectMapper();
@@ -115,7 +114,6 @@ public class MessageHandler {
                           com.zh.task.GamificationService gamificationService,
                           com.zh.task.FlashbackService flashbackService,
                           com.zh.service.WordCloudService wordCloudService,
-                          com.zh.agent.service.BlogApiClient blogApiClient,
                           com.zh.agent.service.WishApiClient wishApiClient,
                           @org.springframework.beans.factory.annotation.Qualifier("mediaExecutor") ExecutorService mediaExecutor) {
         this.aiService = aiService;
@@ -138,7 +136,6 @@ public class MessageHandler {
         this.gamificationService = gamificationService;
         this.flashbackService = flashbackService;
         this.wordCloudService = wordCloudService;
-        this.blogApiClient = blogApiClient;
         this.wishApiClient = wishApiClient;
         this.mediaExecutor = mediaExecutor;
     }
@@ -603,23 +600,7 @@ public class MessageHandler {
     // ===== 博客情报（B3 博客联动）=====
 
     /** 「博客」单独说也触发；带"博客"二字的普通聊天（如"你的博客叫啥"）不误伤 */
-    private static final Pattern BLOG_CMD =
-            Pattern.compile("最新文章|最新博客|博客更新|^博客$|看看博客|博客里(有|写)(了|啥|什么)?");
 
-    /**
-     * 博客情报（B3）：「博客/最新文章」→ 博客公开 API 拉最新 N 篇（标题+阅读量+链接）。
-     * 开关关 / 接口失败 / 没文章 → 返回 false 不消费，自然回落 LLM（降级死命令）。
-     */
-    private boolean handleBlogCommand(ChatSession session, long userId, String rawMessage) {
-        if (!bot.isBlogInfoEnabled()) return false;
-        String trimmed = rawMessage == null ? "" : rawMessage.trim();
-        if (!BLOG_CMD.matcher(trimmed).find()) return false;
-        java.util.List<com.zh.agent.service.BlogApiClient.PostBrief> posts =
-                blogApiClient.fetchLatest(bot.getBlogInfoCount());
-        if (posts == null || posts.isEmpty()) return false; // 博客不可用/没文章：不消费，回落 AI
-        sendBySession(session, userId, com.zh.agent.service.BlogApiClient.render(bot.getBlogSiteUrl(), posts));
-        return true;
-    }
 
     /** 按会话路由发文本：群聊发群、私聊发人（防串频道，同 ChatSession 约定） */
     private void sendBySession(ChatSession session, long userId, String text) {
@@ -796,8 +777,6 @@ public class MessageHandler {
             // 认识多久（§16 回忆杀家族）：我们认识多久了/第一次聊天
             if (handleFriendshipCommand(session, userId, userText)) return;
 
-            // 博客情报（B3）：博客/最新文章 → 博客公开 API；开关关或接口不可用自然回落 LLM
-            if (handleBlogCommand(session, userId, userText)) return;
 
             // QQ 许愿直达（B2）：许愿 xxx → 博客许愿墙 API；开关关/解析不出内容/接口挂自然回落 LLM
             if (handleWishCommand(session, userId, userText, nickname)) return;

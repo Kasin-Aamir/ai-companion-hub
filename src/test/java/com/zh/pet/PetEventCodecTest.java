@@ -211,15 +211,4 @@ class PetEventCodecTest {
         assertEquals("", e.path("title").asText());
     }
 
-    @Test
-    void blogEventContainsKindAndTitle() throws Exception {
-        JsonNode n = parse(PetEventCodec.blogEvent("wish", "希望幽幽越来越可爱"));
-        assertEquals("blog_event", n.path("type").asText());
-        assertEquals("wish", n.path("kind").asText());
-        assertEquals("希望幽幽越来越可爱", n.path("title").asText());
-        // 空字段不炸
-        JsonNode e = parse(PetEventCodec.blogEvent(null, null));
-        assertEquals("", e.path("kind").asText());
-        assertEquals("", e.path("title").asText());
-    }
 }

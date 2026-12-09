@@ -1,9 +1,9 @@
-name: youyou-rag-qdrant
-# 方案 B：服务器只跑 Qdrant，模型与检索都在本机（Tailscale 直连）
+name: rag-qdrant
+# 方案 B：服务器只跑 Qdrant，模型与检索都在本机（内网直连）
 services:
   qdrant:
     image: docker.1ms.run/qdrant/qdrant:v1.12.4
-    container_name: youyou-qdrant
+    container_name: rag-qdrant
     restart: unless-stopped
     mem_limit: 256m
     ports:

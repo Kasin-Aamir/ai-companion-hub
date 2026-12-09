@@ -4,12 +4,12 @@
 #   cp .env.a.example .env         # 填 MySQL / token
 #   docker compose -f docker-compose.a.yml up -d --build
 # 注意：ingestion 不进这台机器（torch 太重），入库在本机跑后直写同一 Qdrant + MySQL。
-name: youyou-rag-a
+name: rag-a
 
 services:
   qdrant:
     image: docker.1ms.run/qdrant/qdrant:v1.12.4
-    container_name: youyou-qdrant
+    container_name: rag-qdrant
     restart: unless-stopped
     mem_limit: 320m
     ports:
@@ -22,8 +22,8 @@ services:
     build:
       context: ..
       dockerfile: rag/docker/retrieval-onnx.Dockerfile
-    image: youyou-rag-retrieval-onnx:latest
-    container_name: youyou-rag-retrieval
+    image: rag-retrieval-onnx:latest
+    container_name: rag-retrieval
     restart: unless-stopped
     # 走 host 网络：bot 在宿主上直连 127.0.0.1:8100，binding 由 RAG_RETRIEVAL_HOST 控制
     network_mode: host

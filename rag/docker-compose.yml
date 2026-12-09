@@ -3,12 +3,12 @@
 # 用法：cp .env.example .env 填连接串 → docker compose up -d --build
 # 内存预算：qdrant ~300M + ingestion ~700M（含 torch/BGE）+ retrieval ~700M ≈ 1.7G
 # 2G 机器建议只开 retrieval + qdrant，ingestion 按需启动或与 retrieval 合并部署。
-name: youyou-rag
+name: rag
 
 services:
   qdrant:
     image: qdrant/qdrant:v1.12.4
-    container_name: youyou-qdrant
+    container_name: rag-qdrant
     restart: unless-stopped
     mem_limit: 512m
     ports:
@@ -20,8 +20,8 @@ services:
     build:
       context: ..
       dockerfile: rag/docker/ingestion.Dockerfile
-    image: youyou-rag-ingestion:latest
-    container_name: youyou-rag-ingestion
+    image: rag-ingestion:latest
+    container_name: rag-ingestion
     restart: unless-stopped
     network_mode: host
     mem_limit: 1024m
@@ -39,8 +39,8 @@ services:
     build:
       context: ..
       dockerfile: rag/docker/retrieval.Dockerfile
-    image: youyou-rag-retrieval:latest
-    container_name: youyou-rag-retrieval
+    image: rag-retrieval:latest
+    container_name: rag-retrieval
     restart: unless-stopped
     network_mode: host
     mem_limit: 1024m

@@ -1380,9 +1380,9 @@ public class MessageHandler {
     }
 
     /**
-     * 自拍生图统一入口（2026-11-05 youyou_3d 接入）：imageSelfie3dEnabled=true 走
-     * selfie_3d.json + composeSelfie3D 配方（youyou_3d LoRA @0.7、无 chibi、结构化头饰、
-     * 压精灵耳负面词），false 维持 v3 2D 现役配方。表情包不走此开关（3D 大脸特写必崩）。
+     * 自拍生图统一入口（2026-11-05 character-lora-3d 接入）：imageSelfie3dEnabled=true 走
+     * selfie_3d.json + composeSelfie3D 配方（character-lora-3d LoRA @0.7、无 chibi、结构化头饰、
+     * 压精灵耳负面词），false 维持 2D 现役配方。表情包不走此开关（3D 大脸特写必崩）。
      */
     private byte[] generateSelfie(String scene, String emotion) {
         if (bot.isImageSelfie3dEnabled()) {

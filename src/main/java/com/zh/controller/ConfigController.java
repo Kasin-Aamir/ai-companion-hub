@@ -285,7 +285,7 @@ public class ConfigController {
             llmProperties.setVisionModel(config.get("visionModel").trim());
         }
 
-        // 联网搜索（RAG，新增）：开关 + Tavily key/端点 + 智谱 web_search 回落引擎
+        // 联网搜索（RAG，新增）：开关 + Tavily key/端点 + web_search 回落引擎
         if (config.containsKey("webSearchEnabled") && !config.get("webSearchEnabled").isBlank()) {
             llmProperties.setWebSearchEnabled(Boolean.parseBoolean(config.get("webSearchEnabled").trim()));
         }

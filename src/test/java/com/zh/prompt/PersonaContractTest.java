@@ -3,6 +3,7 @@ package com.zh.prompt;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -52,10 +53,25 @@ class PersonaContractTest {
     }
 
     @Test
-    void 傲娇浓度铁律在人格层且不影响预设选择() {
-        assertTrue(PersonaLibrary.TSUNDERE.contains("傲娇浓度铁律"), "傲娇底色锚点必须随人格编译保护");
+    void 傲娇底色锚点在人格层且不影响预设选择() {
+        assertTrue(PersonaLibrary.TSUNDERE.contains("嘴硬心软"), "傲娇底色锚点必须随人格编译保护");
         assertTrue(PersonaLibrary.getPersona("whatever") == PersonaLibrary.TSUNDERE, "未知 key 应回落默认傲娇");
         assertTrue(PersonaLibrary.getPersona("cold") == PersonaLibrary.COLD);
+    }
+
+    @Test
+    void 内置预设为中性示例_不含私人设定() {
+        // 开源版：内置人设只是中性示例，正式人设外置（persona/profile.md 或 custom.md）
+        assertFalse(PersonaLibrary.TSUNDERE.contains("幽幽"), "内置预设不得绑定具体角色名");
+        assertFalse(PersonaLibrary.COLD.contains("幽幽"), "内置预设不得绑定具体角色名");
+        assertFalse(PersonaLibrary.TSUNDERE.isBlank());
+        assertFalse(PersonaLibrary.COLD.isBlank());
+    }
+
+    @Test
+    void 外置人设缺失时回落内置预设() {
+        // 测试 classpath 没有 persona/profile.md（只有 example），应直接返回内置示例
+        assertSame(PersonaLibrary.TSUNDERE, PersonaLibrary.loadProfileOrDefault(PersonaLibrary.TSUNDERE));
     }
 
     @Test

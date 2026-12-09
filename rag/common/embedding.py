@@ -1,4 +1,4 @@
-"""Embedding providers: Zhipu (production) and a deterministic hash embedder (tests/offline)."""
+"""Embedding providers: API (production) and a deterministic hash embedder (tests/offline)."""
 from __future__ import annotations
 
 import hashlib
@@ -191,7 +191,7 @@ class OnnxBgeEmbedder(Embedder):
 
 
 class ZhipuEmbedder(Embedder):
-    """智谱 embedding 接口（OpenAI 兼容格式）；Key/URL 走通用 api_key / api_url。"""
+    """API embedding 接口（OpenAI 兼容格式）；Key/URL 走通用 api_key / api_url。"""
     name = "zhipu"
 
     def __init__(self, settings: Settings, batch_size: int = 16) -> None:

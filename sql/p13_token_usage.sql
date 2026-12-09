@@ -1,6 +1,6 @@
 -- LLM token 消耗流水（bot 后台「🪙 Token 消耗」页数据源；AIService.callApi 成功/失败都异步落库）
 -- 不执行本 DDL 时功能不炸：写入侧捕获异常静默跳过，后台接口返回空数据 + 提示。
--- 2026-12-07：实测 tokenrhythm 中转返回 usage{prompt_tokens,completion_tokens,total_tokens}，按次记录。
+-- 2026-12-07：实测 LLM 中转返回 usage{prompt_tokens,completion_tokens,total_tokens}，按次记录。
 
 CREATE TABLE IF NOT EXISTS `bot_token_usage` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '自增主键',

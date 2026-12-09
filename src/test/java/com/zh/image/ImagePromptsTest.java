@@ -189,7 +189,7 @@ class ImagePromptsTest {
         assertFalse(p.contains("search_img"));
     }
 
-    // ===== composeSelfie3D / negativeFor：3D 配方（2026-11-05 youyou_3d 接入）=====
+    // ===== composeSelfie3D / negativeFor：3D 配方（2026-11-05 character-lora-3d 接入）=====
 
     @Test
     void composeSelfie3D_structuredHeadwearNoChibi() {

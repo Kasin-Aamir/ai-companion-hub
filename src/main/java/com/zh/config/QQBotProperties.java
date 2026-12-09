@@ -161,9 +161,9 @@ public class QQBotProperties {
     private String comfyuiDir = "";
 
     /**
-     * 3D 自拍开关（2026-11-05 youyou_3d LoRA 接入）：开启后自拍走 selfie_3d.json +
-     * composeSelfie3D 配方（youyou_3d LoRA @0.7、无 chibi、结构化头饰词、压精灵耳负面词）。
-     * 默认关闭：线上默认仍是 youyou_v3 2D（用户验收基准）；表情包场景恒为 2D
+     * 3D 自拍开关（2026-11-05 character-lora-3d LoRA 接入）：开启后自拍走 selfie_3d.json +
+     * composeSelfie3D 配方（character-lora-3d LoRA @0.7、无 chibi、结构化头饰词、压精灵耳负面词）。
+     * 默认关闭：默认仍是 2D；表情包场景恒为 2D
      * （3D 大脸特写 512px 必崩，2026-11-05 用户判定）。
      */
     private boolean imageSelfie3dEnabled = false;

@@ -84,7 +84,7 @@ class ApiReranker:
     支持两种协议：
     - siliconflow：POST {url}/v1/rerank，body {model, query, documents} → {results:[{index, relevance_score}]}
       （Jina 兼容同一形状，可直接换 URL）
-    - bailian（阿里云百炼）：POST {url}，body {model, input:{query, documents}, parameters:{top_n}}
+    - bailian（百炼）：POST {url}，body {model, input:{query, documents}, parameters:{top_n}}
       → {output:{results:[{index, relevance_score}]}}
 
     两种协议的返回都按 index 回填，保证分数与输入 documents 同序（服务可能重排返回）。

@@ -19,7 +19,7 @@ public final class ImagePrompts {
 
     /**
      * 身份锚定 + 画风质量词：任何一张图的提示词都以这些打底。
-     * 与 youyou_v1 LoRA 训练集打标一一对应，缺一项形象就可能漂移。
+     * 与 character-lora LoRA 训练集打标一一对应，缺一项形象就可能漂移。
      */
     static final String IDENTITY =
             "youyou, chibi, 1girl, solo, white hair, very long hair, purple eyes, "
@@ -38,7 +38,7 @@ public final class ImagePrompts {
                     + "jpeg artifacts, signature, watermark, blurry, text, error";
 
     /**
-     * 3D 自拍身份锚定（2026-11-05 youyou_3d LoRA 配方）：
+     * 3D 自拍身份锚定（2026-11-05 character-lora-3d LoRA 配方）：
      * ① 去掉 chibi——chibi 是 2D Q 版词，3D 半 Q 配方下与 LoRA 互相拖拽（实测 chibi 在场时
      *    耳夹结构在 0.75 权重就散，去掉后 0.7 稳定）；② 头饰改为结构化空间描述
      *    「耳夹夹住礼帽」，与 v3 训练标注同款句式；③ 加黑色蝴蝶结（v2 数据集图全带）。
@@ -181,7 +181,7 @@ public final class ImagePrompts {
     /**
      * 3D 自拍组装（2026-11-05）：与 2D 同一套场景/服饰/表情逻辑，仅身份锚定换成
      * {@link #IDENTITY_3D}（去 chibi + 结构化头饰）。配套 selfie_3d.json 模板
-     * （youyou_3d LoRA @0.7）与 {@link #NEGATIVE_3D}（经 {@link #negativeFor} 按模板名注入）。
+     * （character-lora-3d LoRA @0.7）与 {@link #NEGATIVE_3D}（经 {@link #negativeFor} 按模板名注入）。
      *
      * @param sceneTags 模型给的场景/表情/服饰描述，可为空
      * @param emotion   聊天情绪标签，可为 null

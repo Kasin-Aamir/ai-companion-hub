@@ -66,13 +66,13 @@ bot (RagContextClient) ── 超时/故障 60s 熔断 → 退回纯对话
 
 | 模块 | 说明 |
 |---|---|
-| 对话 | 单人/群聊，人设与提示词可配，支持视觉模型读图 |
+| 对话 | 单人/群聊，人设与提示词可配（人设文件外置），支持视觉模型读图 |
 | 记忆 | 长期记忆入库 + 权重衰减，按相关性注入上下文 |
 | 好感度 | 分档位、有每日上限与越界惩罚 |
 | 主动消息 | 定时搭话、问候、晚安、纪念日，离线时整轮跳过 |
 | 群聊 | 关键词唤醒、概率插话、屏蔽名单 |
 | 语音 | 本地 GPT-SoVITS / 云端 TTS / 预设音色，失败自动降级纯文本 |
-| 生图 | ComfyUI 工作流，超时或不可用时回退库存图 |
+| 生图 | ComfyUI 工作流（需自备角色 LoRA，本仓库不含模型权重），超时或不可用时回退库存图 |
 | RAG | 文档入库、混合检索、重排、检索闸门与熔断降级 |
 | 许愿 | 「许愿 xxx」发到你的博客许愿墙 API（地址可配，失败自动降级为聊天） |
 | 后台 | `/admin.html` 全量配置热更新、记忆管理、画廊、Token 用量统计 |
@@ -170,7 +170,9 @@ NapCat 首次登录：`ssh -L 6099:127.0.0.1:6099 root@你的服务器` → 浏�
 - 默认 `mvn package` 会执行 ProGuard 混淆 + ClassFinal 字节码加密（`pom.xml` 的 package 阶段），产物需要 `-javaagent` 启动。想构建普通可读 jar，注释掉 `proguard-maven-plugin`、`maven-antrun-plugin`、`classfinal-maven-plugin` 三段即可。
 - 单实例设计，状态放 Redis，未做多副本一致性。
 - 微信与抖音通道依赖第三方协议端（WeChatPadPro、media-agent），它们不在本仓库内，需自行部署；平台风控可能导致掉线。
-- 未附带默认人设（`persona/profile.md` 被排除），首次启动会走内置兜底人设。
+- 未附带默认人设：正式人设一律外置——`src/main/resources/persona/profile.example.md` 是模板，
+  复制为 `persona/custom.md`（运行时热生效）或 `src/main/resources/persona/profile.md`（打包内置）后修改；
+  两者都缺失时走内置中性示例人设（`PersonaLibrary`）。
 
 ## License
 

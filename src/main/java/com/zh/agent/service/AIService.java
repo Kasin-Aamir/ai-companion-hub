@@ -162,7 +162,7 @@ public class AIService {
             try {
                 reply = generateReply(userId, messages, userMessage, group);
             } catch (Exception apiException) {
-                log.warn("🚨 智谱 API 崩溃/被风控了！触发影帝级掩饰", apiException);
+                log.warn("🚨 LLM API 崩溃/被风控了！触发影帝级掩饰", apiException);
                 String excuse = ERROR_EXCUSES[new Random().nextInt(ERROR_EXCUSES.length)];
                 saveErrorToMemory(userId, sessionKey, group, userMessage, excuse);
                 return com.zh.agent.component.ReplyResult.of(excuse);
@@ -185,7 +185,7 @@ public class AIService {
 
     /**
      * 联网搜索（RAG）生成：闸门命中时优先 Tavily 检索→注入 system→正常生成；
-     * Tavily 未配 key/失败回落智谱 web_search 工具（赠品额度）；再失败降级普通对话（）。
+     * Tavily 未配 key/失败回落 LLM web_search 工具（赠品额度）；再失败降级普通对话（）。
      */
     private String generateReply(long userId, List<Map<String, String>> messages, String userMessage, boolean group) throws Exception {
         if (ragContext.isEnabled()) {
@@ -207,7 +207,7 @@ public class AIService {
             }
             try {
                 String reply = callApi(toObjectMessages(messages), llm.getModel(), buildWebSearchTools());
-                log.info("🔍 智谱 web_search 作答: user={}", userId);
+                log.info("🔍 web_search 作答: user={}", userId);
                 return reply;
             } catch (Exception searchException) {
                 log.warn("🔍 检索链路失败，降级普通对话: {}", searchException.getMessage());

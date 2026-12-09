@@ -21,12 +21,11 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class LocalHttpTtsEngineTest {
 
-    /** 本机参考音频（Windows 绝对路径，纯英文，2026-11-02 与网页端对齐） */
-    private static final String REF_AUDIO = "X:\\GPT-SoVITS\\ref_audio\\ref_8s.wav";
+    /** 参考音频示例（Windows 绝对路径占位，纯英文） */
+    private static final String REF_AUDIO = "X:\\models\\ref_audio\\ref_8s.wav";
 
-    /** 网页端实测使用的参考文本（必须与参考音频原话一致） */
-    private static final String PROMPT_TEXT =
-            "今天天气不错，出门记得带伞。";
+    /** 参考文本示例（必须与参考音频原话一致，中性占位） */
+    private static final String PROMPT_TEXT = "今天天气不错，出门记得带伞。";
 
     private LocalHttpTtsEngine engine(TtsProperties props) {
         QQBotProperties bot = new QQBotProperties();
@@ -108,7 +107,7 @@ class LocalHttpTtsEngineTest {
                 "字段顺序应为 text → text_lang → ref_audio_path，实际: " + json);
         // 反斜杠路径被转义，但内容完整
         assertTrue(json.contains(LocalHttpTtsEngine.DEFAULT_PROMPT_TEXT));
-        assertTrue(json.contains("X:\\\\GPT-SoVITS"));
+        assertTrue(json.contains("X:\\\\models"));
     }
 
     @Test

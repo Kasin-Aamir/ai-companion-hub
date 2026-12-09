@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -120,6 +121,28 @@ public class MemoryService {
         return saved;
     }
 
+    /**
+     * 按 Prompt 里的记忆编号作废旧记忆（2026-12-07，BOT_META.supersede）。
+     * <p>
+     * 软删语义：archived=1，不物理删除，痕迹留在表里（与容量挤出、衰减归零共用同一标记，
+     * 因此后台无法区分"被取代"和"被挤出"——需要区分时再加 archive_reason 列）。
+     * 越界 / 重复序号一律忽略；ids 为空（本轮没检索记忆或缓存已失效）时直接返回 0。
+     *
+     * @param ordinals META 里的 1-based 序号
+     * @param ids      {@link #recentMemoryIds(long)} 给出的本轮编号映射
+     * @return 实际归档条数
+     */
+    public int archiveByOrdinals(long userId, List<Integer> ordinals, List<Long> ids) {
+        List<Long> target = com.zh.agent.component.MemorySupersede.resolve(ordinals, ids);
+        if (target.isEmpty()) return 0;
+        int archived = memoryMapper.archiveSuperseded(userId, target);
+        if (archived > 0) {
+            promptCache.remove(userId); // 下一轮 Prompt 必须立刻看到归档结果
+            log.info("🗑️ supersede 归档 {} 条旧记忆 userId={} ordinals={}", archived, userId, ordinals);
+        }
+        return archived;
+    }
+
     /* ==================== 检索 ==================== */
 
     /**
@@ -146,22 +169,36 @@ public class MemoryService {
     public String retrieveMemoriesPrompt(long userId, String recentInput) {
         // 2026-12-02 性能修复：这是每条消息里最贵的一次 DB 操作
         //（最多 8 个关键词 × content/tags = 16 个 LIKE '%x%' OR，索引全废 + ORDER BY 里算 DATEDIFF 必 filesort）。
-        // 同一用户 60s 内复用上一次结果；saveMemory / decayMemories 会主动失效。
+        // 同一用户 60s 内复用上一次结果；saveMemory / decayMemories / archiveByOrdinals 会主动失效。
         long now = System.currentTimeMillis();
         CachedPrompt cached = promptCache.get(userId);
         if (cached != null && now - cached.at() < PROMPT_CACHE_TTL_MS) {
             return cached.prompt();
         }
-        String prompt = buildMemoriesPrompt(userId, recentInput);
+        BuiltPrompt built = buildMemoriesPrompt(userId, recentInput);
         if (promptCache.size() > PROMPT_CACHE_MAX) {
             promptCache.clear(); // 按用户增长的小 Map 软上限，丢的只是缓存
         }
-        promptCache.put(userId, new CachedPrompt(prompt, now));
-        return prompt;
+        promptCache.put(userId, new CachedPrompt(built.prompt(), built.ids(), now));
+        return built.prompt();
     }
 
-    /** 检索缓存条目（60s TTL） */
-    private record CachedPrompt(String prompt, long at) {
+    /**
+     * 本轮 Prompt 里【历史记忆】的编号 → 记忆 id 映射（1-based 序号对应列表下标）。
+     * 供 {@code ResponseParser} 解析 META 的 supersede 序号用。
+     * 缓存失效或本轮没检索记忆（如主动消息走 lite prompt）时返回空列表，supersede 自然失效。
+     */
+    public List<Long> recentMemoryIds(long userId) {
+        CachedPrompt c = promptCache.get(userId);
+        return c == null ? List.of() : c.ids();
+    }
+
+    /** 检索缓存条目（60s TTL）；ids 与 prompt 里的编号严格同序 */
+    private record CachedPrompt(String prompt, List<Long> ids, long at) {
+    }
+
+    /** 检索 + 拼装结果；ids 下标 i 对应 Prompt 里第 i+1 条 */
+    private record BuiltPrompt(String prompt, List<Long> ids) {
     }
 
     private static final long PROMPT_CACHE_TTL_MS = 60_000;
@@ -169,11 +206,14 @@ public class MemoryService {
     private final java.util.Map<Long, CachedPrompt> promptCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** 真正的检索 + 拼装（原 retrieveMemoriesPrompt 实现） */
-    private String buildMemoriesPrompt(long userId, String recentInput) {
+    private BuiltPrompt buildMemoriesPrompt(long userId, String recentInput) {
         List<BotMemory> list = retrieveMemories(userId, recentInput);
-        if (list.isEmpty()) return "";
+        if (list.isEmpty()) return new BuiltPrompt("", List.of());
         StringBuilder sb = new StringBuilder("【历史记忆】以下是你们过去的重要记忆，可自然引用，不要逐条复读；\n"
                 + "已经反复提过的事不要再主动提起（尤其是旧承诺、旧抱怨），除非对方先提到；同一条记忆不要连续多轮引用。\n");
+        // ids 必须与编号严格同序：下标 i 对应第 i+1 条，供 supersede 定位（2026-12-07）。
+        // 这里绝不能用 stream().filter(非空) —— 会打乱下标，导致作废错条。
+        List<Long> ids = new ArrayList<>(list.size());
         int i = 1;
         for (BotMemory m : list) {
             String content = m.getContent() == null ? "" : m.getContent();
@@ -187,8 +227,9 @@ public class MemoryService {
                 sb.append("（标签：").append(m.getTags()).append("）");
             }
             sb.append('\n');
+            ids.add(m.getId());
         }
-        return sb.toString();
+        return new BuiltPrompt(sb.toString(), ids);
     }
 
     /* ==================== 用进废退（P2，PLAN §2.2）==================== */

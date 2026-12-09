@@ -31,7 +31,7 @@ class ReplyTagParserTest {
         assertEquals("分明是你那破音箱不行，关幽幽什么事", lines.segments().get(0).text());
         assertEquals("行吧行吧，新嗓子再伺候一次", lines.segments().get(1).text());
 
-        // 同一行里的句末标点不再切分（2026-11-02 调整：句号/问号/感叹号各占一条太碎）
+        // 短回复里的句末标点不切分（2026-11-02 起不再按标点切；2026-12-07 只对 ≥45 字长回复兜底切）
         ReplyTags punctuated = parser.parse("第一句。第二句！第三句？");
         assertEquals(1, punctuated.segments().size());
         assertEquals("第一句。第二句！第三句？", punctuated.segments().get(0).text());

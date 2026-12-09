@@ -38,7 +38,7 @@ if (-not $mysqlDump) {
 }
 if (-not $mysqlDump) {
     # last resort: common install locations
-    foreach ($root in @("C:\Program Files\MySQL", "C:\ProgramData\MySQL", "<LOCAL_DIR>\MySQL8")) {
+    foreach ($root in @("C:\Program Files\MySQL", "C:\ProgramData\MySQL", "C:\MySQL8")) {
         if (Test-Path $root) {
             $hit = Get-ChildItem $root -Recurse -Filter "mysqldump.exe" -ErrorAction SilentlyContinue |
                    Select-Object -First 1

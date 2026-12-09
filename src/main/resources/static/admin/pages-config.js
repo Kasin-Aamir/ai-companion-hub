@@ -234,7 +234,7 @@ const VOICE_CLOUD = collect([
 ]);
 const VOICE_LOCAL = collect([
     F('ttsLocalUrl', '本地接口地址 (ttsLocalUrl)', '如 http://127.0.0.1:9880', '填到端口即可，自动拼 /tts'),
-    F('ttsLocalVoice', '参考音频路径 (ttsLocalVoice)', '如 <LOCAL_PATH>\\output\\ref.wav', 'GPT-SoVITS 的 ref_audio_path，绝对路径'),
+    F('ttsLocalVoice', '参考音频路径 (ttsLocalVoice)', '如 X:\\GPT-SoVITS\\output\\ref.wav', 'GPT-SoVITS 的 ref_audio_path，绝对路径'),
     TA('ttsLocalPrompt', '本地参考文本 (ttsLocalPrompt)', '如：今天天气不错，出门记得带伞。', '必须与参考音频里说的原话一致，GPT-SoVITS 的 prompt_text')
 ]);
 const VOICE_PRESET = collect([
@@ -448,14 +448,14 @@ window.YYPages.zone = simplePage([
     ST('qzoneDailyLimit', '自决发表日上限(条)', 0, 50, '默认 1；定时任务 + 聊天中自决共用，主人指令不受限', 1, 1),
     { sep: true, title: '🌅 早晚问候（锚点附近随机，不是固定整点）' },
     SW('greetingEnabled', '早晚问候开关', 'false', '关闭后不再发送定时问候'),
-    F('greetingTargets', '问候目标', 'friend:100000000 或 group:12345'),
+    F('greetingTargets', '问候目标', 'friend:10001 或 group:12345'),
     TA('greetingSchedule', '问候锚点与兜底文案', '09:00=早安呀|23:00=晚安', '格式 HH:mm=文案；实际发送时间每天在锚点 ±60 分钟内随机，文案优先按人设现生成，这里是模型失败时的兜底'),
 ]);
 
 window.YYPages.imagegen = simplePage([
     SW('imageGenEnabled', '实时生图总开关', 'false', '关闭时 [img:selfie] 用静态库存图、[meme] 不生效；ComfyUI 没启动时即使开着也会自动降级'),
     F('comfyuiUrl', 'ComfyUI API 地址', 'http://127.0.0.1:8188', '默认 8188；重启后端口可能落到 9188，以实际为准'),
-    F('comfyuiDir', 'ComfyUI 工作目录 (main.py 所在)', '如 <LOCAL_PATH>\\comfyUI\\ComfyUI-v3.2\\ComfyUI', '崩溃自愈拉起用，留空=不自愈'),
+    F('comfyuiDir', 'ComfyUI 工作目录 (main.py 所在)', '如 X:\\ComfyUI\\ComfyUI', '崩溃自愈拉起用，留空=不自愈'),
     SW('comfyuiAutostart', 'ComfyUI 崩溃自愈', '生图连不上时自动拉起 ComfyUI（2 分钟冷却）；服务器部署建议关'),
     F('imageWorkflowDir', '工作流模板目录', './data/workflows', '内含 selfie.json / meme.json，改模板无需改代码'),
     ST('imageGenTimeoutMs', '生图超时(毫秒)', 10000, 600000, '低显存出图约 60s；超时自动回退库存图，默认 150000', 5000, 150000)
@@ -463,8 +463,8 @@ window.YYPages.imagegen = simplePage([
 
 window.YYPages.media = simplePage([
     SW('mediaEnabled', '媒体通道总开关', 'false', '关闭时 /ws/media 拒绝连接、摘要转述整体短路'),
-    F('mediaAgentToken', 'agent 鉴权 Token', '<MEDIA_AGENT_TOKEN>', '与 media-agent config.json 的 token 一致；留空=不校验仅限同机调试'),
-    F('mediaMasterDouyinId', '主人抖音号 sec_uid', 'MS4wLjABAAAA...', '主动分享/@ 的目标；留空=不主动发'),
+    F('mediaAgentToken', 'agent 鉴权 Token', '', '与 media-agent config.json 的 token 一致；留空=不校验仅限同机调试'),
+    F('mediaMasterDouyinId', '主人抖音号 sec_uid', '', '主动分享/@ 的目标；留空=不主动发'),
     F('mediaDmWhitelist', '私信回复白名单', '留空=只回主人号', '逗号分隔 sec_uid；安全红线，绝不回陌生人'),
     SL('mediaFeedStartHour', '观看时段-起（时）', 0, 23, '起>止=跨零点；起=止=全天放开，默认 10', 1, 10),
     SL('mediaFeedEndHour', '观看时段-止（时）', 0, 23, '默认 23', 1, 23),
@@ -571,11 +571,11 @@ window.YYPages.fun = simplePage([
     )
 ]);
 
-/* RAG 知识库页：bot 侧开关 + 检索参数 + 重排/召回模式（per-request 传给 RAG 服务） */
+/* RAG 知识库页：bot 侧开关 + 检索参数 + 重排/召回模式（per-request 传给 RAG 服务）
+   鉴权 token 是服务端密码，不进后台——bot 从环境变量 RAG_TOKEN 读（见 deploy/部署手册.md §6.3） */
 const RAG_FIELDS = collect([
     SW('ragEnabled', 'RAG 总开关', 'false', '关闭后 bot 完全不调知识库，所有消息走普通对话'),
     F('ragBaseUrl', 'RAG 服务地址', 'http://127.0.0.1:8100', '本机全本地部署走 Tailscale；留空=不启用'),
-    P('ragToken', 'RAG 鉴权 Token', 'dev-token', '与 RAG 服务 .env.b 的 RAG_TOKEN 一致'),
     ST('ragTimeoutMs', '检索超时 (ms)', 200, 10000, '超时算失败，计入熔断；默认 2500', 100, 2500),
     ST('ragTopK', '返回条数', 1, 20, '注入 system 的知识库 chunk 数；默认 5', 1, 5),
     ST('ragMaxChars', '上下文最大字符', 200, 4000, '注入 system 的总字符上限；默认 1500', 100, 1500),

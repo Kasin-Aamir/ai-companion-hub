@@ -61,7 +61,7 @@ public class LocalHttpTtsEngine implements TtsEngine {
     /**
      * 参考音频里说的原话（和 ttsLocalVoice 指向的那段切片绑死）。
      * <p>
-     * 2026-11-02 起与网页端实测参数对齐：参考音频 {@code <LOCAL_PATH>-v5\ref_audio\ref_8s.wav}
+     * 2026-11-02 起与网页端实测参数对齐：参考音频 {@code X:\GPT-SoVITS-v5\ref_audio\ref_8s.wav}
      * 对应的台词就是下面这句。想不改代码就换台词，用后台「本地参考文本」({@code ttsLocalPrompt})
      * 或 {@code tts.local-prompt-text} 覆盖即可。
      */

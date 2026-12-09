@@ -1,7 +1,7 @@
-{
+﻿{
   "meta": {
     "target": "local",
-    "base_url": "http://<TAILSCALE_IP>:8100",
+    "base_url": "http://127.0.0.1:8100",
     "index_version": "000012",
     "embedder": "local-bge",
     "judge": "rule",

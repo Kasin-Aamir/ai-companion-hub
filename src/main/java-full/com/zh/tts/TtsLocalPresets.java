@@ -13,7 +13,7 @@ import java.util.Locale;
  * <p>
  * bot-config.json 的 {@code ttsLocalPresets} 是字符串化 JSON 数组，每项：
  * <pre>{@code
- * {"name":"原撒娇","voice":"<LOCAL_PATH>-v5\\ref_audio\\ref_8s.wav",
+ * {"name":"原撒娇","voice":"X:\\GPT-SoVITS\\ref_audio\\ref_8s.wav",
  *  "prompt":"今天天气不错……","emotions":"happy,veryhappy"}
  * }</pre>
  * {@code emotions} 是可选的逗号分隔情绪标签列表（大小写不敏感）；带 emotions 的预设

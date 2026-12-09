@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class LocalHttpTtsEngineTest {
 
     /** 本机参考音频（Windows 绝对路径，纯英文，2026-11-02 与网页端对齐） */
-    private static final String REF_AUDIO = "<LOCAL_PATH>-v5\\ref_audio\\ref_8s.wav";
+    private static final String REF_AUDIO = "X:\\GPT-SoVITS\\ref_audio\\ref_8s.wav";
 
     /** 网页端实测使用的参考文本（必须与参考音频原话一致） */
     private static final String PROMPT_TEXT =
@@ -179,7 +179,7 @@ class LocalHttpTtsEngineTest {
         TtsLocalPresets.RefPreset picked = TtsLocalPresets.pick(
                 TtsLocalPresets.parse(props.getLocalPresets()), "happy");
         assertNotNull(picked);
-        assertEquals("<LOCAL_PATH>-v5\\ref_audio\\ref_8s.wav", picked.voice());
+        assertEquals("X:\\GPT-SoVITS\\ref_audio\\ref_8s.wav", picked.voice());
         assertEquals("今天天气不错", picked.prompt());
 
         // sad 没命中任何预设 → pick 返回 null → 引擎回落 ttsLocalVoice + ttsLocalPrompt

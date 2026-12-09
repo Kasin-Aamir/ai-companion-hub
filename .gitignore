@@ -110,3 +110,12 @@ deploy/*/*/docker-compose.yml
 blog-site.zip
 .playwright-cli/
 blog-site/v2.zip
+
+# ============ 开源边界：个人 / 内部资料（2026-12-09 补） ============
+# 已跟踪的历史文件（rules/、PLAN.md、.zcode/plans 等）需靠发布白名单排除，gitignore 对它们无效
+job/
+downloads/
+.qoder-input-images/
+.zcode/
+.opensource-backup-*/
+opensource-package/

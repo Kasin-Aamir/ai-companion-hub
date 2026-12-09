@@ -12,7 +12,7 @@
 
 ```
 QQbot 容器（阿里云 1.6G，host 网络；只有 bot / frps）
-   │  RAG_BASE_URL=http://<TAILSCALE_IP>:8100   （Tailscale，本机 IP）
+   │  ragBaseUrl=http://<TAILSCALE_IP>:8100   （Tailscale，本机 IP）
    ▼
 本机 Windows（8 核 / 15.2G）
    ├─ rag.dev_server 单进程：
@@ -20,8 +20,8 @@ QQbot 容器（阿里云 1.6G，host 网络；只有 bot / frps）
    │    └─ ingestion  :8101（只绑 127.0.0.1）
    ├─ MySQL 8.0.34  127.0.0.1:3306 / qqbot_rag_b（ngram FTS 索引 ft_chunk_text）
    ├─ Qdrant 嵌入式  data/rag/qdrant-bge（collection rag_chunks_bge_v1）
-   ├─ embedding     <LOCAL_PATH>/models/bge-small-zh-v1.5-onnx（INT8）
-   └─ reranker      <LOCAL_PATH>/models/bge-reranker-base-onnx（INT8 267M，本地推理）
+   ├─ embedding     /app/data/models/bge-small-zh-v1.5-onnx（INT8）
+   └─ reranker      /app/data/models/bge-reranker-base-onnx（INT8 267M，本地推理）
 ```
 
 - **Qdrant 嵌入式不支持多进程并发** → ingestion 与 retrieval 必须同一进程（`rag.dev_server` 就是这个用途）。
@@ -34,7 +34,7 @@ QQbot 容器（阿里云 1.6G，host 网络；只有 bot / frps）
 
 ```powershell
 # 无窗口启动（服务管家「启动 RAG」也走这条）：
-#   "…\pythonw.exe" "<LOCAL_DIR>\Word\QQbot\rag\scripts\rag-autostart.pyw"
+#   "…\pythonw.exe" "C:\qqbot\rag\scripts\rag-autostart.pyw"
 # 带控制台窗口（调试用）：
 rag\start-home-b.bat        # ASCII-only；崩溃 10s 自动重启；日志 rag\start-home-b.log
 ```
@@ -54,18 +54,21 @@ rag\start-home-b.bat        # ASCII-only；崩溃 10s 自动重启；日志 rag\
 
 ## 3. bot 接入（服务器侧）
 
-`deploy/server/docker-compose.yml` 已同步，部署不覆盖：
+bot 侧 RAG **业务旋钮**走 `bot-config.json`（`RagContextClient` 每次调用热读文件，键名小写）：
 
 ```
-RAG_ENABLED=true
-RAG_BASE_URL=http://<TAILSCALE_IP>:8100   # 本机 Tailscale IP
-RAG_TOKEN=<同 ingestion/retrieval>
-RAG_TIMEOUT_MS=2500
-RAG_CIRCUIT_FAILURES=3
-RAG_CIRCUIT_COOLDOWN_MS=60000
+ragEnabled=true
+ragBaseUrl=http://<TAILSCALE_IP>:8100   # 本机 Tailscale IP
+ragTimeoutMs=2500
+ragCircuitFailures=3
+ragCircuitCooldownMs=60000
 ```
 
-改完要重启 bot 容器才生效。
+改完**无需重启**：admin 后台「RAG 知识库」页保存即生效（或直接改服务器 bot-config.json，下次检索调用即读）。
+
+**鉴权 token（服务端密码）不进 bot-config.json、不进后台**：bot 只从环境变量 `RAG_TOKEN` 读，
+配在 `deploy/server/docker-compose.yml` 的 bot `environment`（须与本机 `rag/.env.b` 的 `RAG_TOKEN` 一致）。
+轮换时改 compose + `.env.b` 两处并重启 bot 容器。
 
 ## 4. 验证与评测
 
@@ -116,7 +119,7 @@ python rag\scripts\ingest_dir.py --dir data\rag\corpus --tenant public `
 
 ## 6. 本地重排
 
-模型 `<LOCAL_PATH>/models/bge-reranker-base-onnx/`：`model.int8.onnx` 267M + tokenizer 同目录
+模型 `/app/data/models/bge-reranker-base-onnx/`：`model.int8.onnx` 267M + tokenizer 同目录
 （XLM-R 系，依赖 `sentencepiece`，已进 requirements）。
 
 ```
@@ -153,8 +156,8 @@ RAG_RERANK_TIMEOUT_MS=1200    # 超时跳过重排保 RRF 顺序，不拖过 bot
 | 检索超时/熔断 | 服务端重排超 1200ms 会自动跳过保 RRF 顺序；若仍超时，压候选数/长度或临时 `RAG_RERANK_PROVIDER=none` |
 | 泛问题返回空 | `min_score=0.38` 语义闸门拦截，属正常行为（懒加载下空结果仅 ~16ms） |
 | 向量丢失 | `qqbot_rag_b` 元数据在，重跑 prepare-corpus + ingest_dir 重建 |
-| Tailscale IP 变 | 改 `.env.b` + 重启 bat + 改 bot `RAG_BASE_URL` 重启容器 |
-| 彻底关闭 RAG | bot 设 `RAG_ENABLED=false` 重启；本机停 bat |
+| Tailscale IP 变 | 改 `.env.b` + 重启 bat + bot 侧改 `ragBaseUrl`（后台热更，无需重启） |
+| 彻底关闭 RAG | bot 后台设 `ragEnabled=false`（热生效）；本机停 bat |
 
 ## 9. 编码与运维坑速查（都真踩过）
 

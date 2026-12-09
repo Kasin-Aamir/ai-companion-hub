@@ -81,7 +81,7 @@ class WishApiClientTest {
 
     @Test
     void normalizeNickname_fallsBackToQqTail() {
-        assertEquals("QQ…0000", WishApiClient.normalizeNickname(null, 100000000L));
+        assertEquals("QQ…6789", WishApiClient.normalizeNickname(null, 123456789L));
         assertEquals("QQ…0001", WishApiClient.normalizeNickname("  ", 1L));
         String longNick = "昵".repeat(20);
         assertEquals("昵".repeat(WishApiClient.NICKNAME_MAX), WishApiClient.normalizeNickname(longNick, 1L));
@@ -107,8 +107,8 @@ class WishApiClientTest {
 
     @Test
     void countKey_containsUserAndDate() {
-        String key = WishApiClient.countKey(100000000L, LocalDate.of(2026, 11, 7));
-        assertTrue(key.startsWith("bot:state:blog:wish:100000000:"));
+        String key = WishApiClient.countKey(123456789L, LocalDate.of(2026, 11, 7));
+        assertTrue(key.startsWith("bot:state:blog:wish:123456789:"));
         assertTrue(key.endsWith("20261107"));
     }
 

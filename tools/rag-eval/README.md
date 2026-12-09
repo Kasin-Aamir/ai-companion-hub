@@ -4,7 +4,9 @@ QQbot 仓库内的 RAG 离线评测子系统。它不参与线上对话，只以
 `rag-retrieval`，跑完输出可对比的报告。
 
 - 状态：**已跑通**（本地 BGE + MySQL + Qdrant 真实链路；线上形态已复跑，见下方基线）。
-- 数据集：50 题（40 条问答 + 10 条权限负样本）。
+- 数据集：**65 题** = 55 条问答（`qa_v1.jsonl`）+ 10 条权限负样本（`permissions_v1.jsonl`）。
+  - 问答 55 条：fact 20 / multi 10 / abstain 10 / exact 15（Q041–Q055，2026-12-05 补）。
+  - 早期基线是 50 题（40 问答 + 10 权限）时测的；补题后的消融用 65 题口径，两套数字不要混用。
 - judge：规则判定（离线）或千帆 GLM（需环境变量）；**key 不写入仓库**。
 
 ## 快速开始
@@ -40,7 +42,7 @@ python -m runner.selftest
 
 | 指标 | 值 |
 |---|---|
-| 用例 | 50（fact 20 / multi 10 / abstain 10 / permission 10） |
+| 用例 | 50（fact 20 / multi 10 / abstain 10 / permission 10）——早期基线口径，现题库为 65 |
 | Recall@1 | 0.883 |
 | Recall@5 | 0.933 |
 | MRR | 0.967 |
@@ -75,10 +77,10 @@ python -m runner.selftest
 | nDCG@10 | 0.916 | 0.916 | 0.167 |
 | P95 | 819ms | 624ms | 745ms |
 
-结论：both 与 vector 指标完全一致，FTS 独有 gold 命中为 0——现有 50 题测不出 RRF 融合的增益，
+结论：both 与 vector 指标完全一致，FTS 独有 gold 命中为 0——当时的 50 题测不出 RRF 融合的增益，
 但题集对专名/精确 token 覆盖不足，**不能据此关掉 FTS**。逐题明细见三组报告。
 
-**精确串消融（2026-12-05，55 题 = 40 原题 + 15 精确串题，index_version=000057）**
+**精确串消融（2026-12-05，65 题 = 问答 55（40 原题 + 15 精确串题）+ 权限 10，index_version=000057）**
 
 补了 15 道精确串题（Q041-Q055，category=exact）：query 含专有名词/配置键/表名/IP:port，
 FTS ngram 能精确命中，向量可能语义漂移。同一库、同一重排配置，只变 recall_mode：
@@ -91,11 +93,11 @@ FTS ngram 能精确命中，向量可能语义漂移。同一库、同一重排�
 | HitRate@5 | 0.978 | 0.956 | 0.444 |
 | P95 | 24ms | 18ms | 8ms |
 
-结论：精确串题上 FTS 带来真实增益。Q051（Tailscale `<TAILSCALE_IP>:8100`）向量路完全漏掉、
+结论：精确串题上 FTS 带来真实增益。Q051（Tailscale `127.0.0.1:8100`）向量路完全漏掉、
 FTS 独有命中 gold；8/16 道精确串题 top5 有变化。both > vector（+2.3pp recall@5）。
 保留 FTS——自然语言题零代价，精确串查询不可替代。详见 `reports/e5-exact-ablation-summary.md`。
 
-**重排消融（2026-12-05，55 题，index_version=000057）**
+**重排消融（2026-12-05，65 题，index_version=000057）**
 
 E5（无重排）vs E6（本地 ONNX INT8 重排，12 候选 / 192 token）：
 
@@ -120,7 +122,7 @@ tools/rag-eval/
 ├─ datasets/
 │  ├─ seed/               # 12 篇灌库语料（含 2 篇私有文档）
 │  └─ golden/
-│     ├─ qa_v1.jsonl          # 40 题：事实 20 / 多跳 10 / 拒答 10
+│     ├─ qa_v1.jsonl          # 55 题：事实 20 / 多跳 10 / 拒答 10 / 精确串 15
 │     └─ permissions_v1.jsonl # 10 题：越权负样本
 ├─ runner/
 │  ├─ run.py              # 入口

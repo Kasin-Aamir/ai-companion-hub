@@ -838,3 +838,152 @@ window.YYPages.health = {
       </el-table>
     </div>`
 };
+
+/* ===== Token 消耗页（2026-12-07）：每次 LLM 调用的 token 流水可视化 =====
+   数据源 /api/admin/token/usage；趋势图用 ECharts，主题切换重绘（与 dashboard 同模式）。
+   userId 留空 = 看全局；明细最多 500 条。 */
+window.YYPages.tokenusage = {
+    data() {
+        return { qq: '', days: 7, loading: false, loaded: false, d: null, err: '' };
+    },
+    computed: {
+        sum() { return (this.d && this.d.summary) || {}; },
+        fmtNum() {
+            return n => Number(n || 0).toLocaleString('zh-CN');
+        }
+    },
+    mounted() {
+        this.__unwatchTheme = this.$watch(() => YYState.theme, () => { if (this.loaded) this.renderCharts(); });
+        this.__onResize = () => { if (this.trendChart) this.trendChart.resize(); };
+        window.addEventListener('resize', this.__onResize);
+        if (!this.qq) this.qq = YYState.cfg.masterQq || '';
+        this.load();
+    },
+    unmounted() {
+        if (this.__unwatchTheme) this.__unwatchTheme();
+        window.removeEventListener('resize', this.__onResize);
+        if (this.trendChart) { this.trendChart.dispose(); this.trendChart = null; }
+    },
+    methods: {
+        load() {
+            this.loading = true; this.err = '';
+            const uid = this.qq ? encodeURIComponent(this.qq) : '0';
+            adminFetch('/api/admin/token/usage?userId=' + uid + '&days=' + this.days + '&limit=300')
+                .then(r => r.json()).then(data => {
+                    this.loading = false;
+                    if (!data.success) { this.err = data.msg || '加载失败'; this.loaded = false; return; }
+                    this.d = data.data || {};
+                    this.loaded = true;
+                    this.$nextTick(() => this.renderCharts());
+                }).catch(e => { this.loading = false; this.err = '接口失败：' + e.message; });
+        },
+        renderCharts() {
+            const el = document.getElementById('tokTrendChart');
+            if (!el || !window.echarts || !this.d) return;
+            if (!this.trendChart) this.trendChart = echarts.init(el);
+            const dim = YYUtil.cssVar('--yy-dim'), border = YYUtil.cssVar('--yy-border');
+            const blue = YYUtil.cssVar('--yy-blue'), pink = YYUtil.cssVar('--yy-pink');
+            const daily = this.d.daily || [];
+            // 输出拆两段：可见输出（completion - reasoning）与推理链（reasoning）
+            this.trendChart.setOption({
+                backgroundColor: 'transparent',
+                tooltip: { trigger: 'axis' },
+                legend: { data: ['可见输出', '推理链'], textStyle: { color: dim }, top: 0 },
+                grid: { left: 52, right: 16, top: 32, bottom: 26 },
+                xAxis: { type: 'category', data: daily.map(r => String(r.d).slice(5)),
+                    axisLabel: { color: dim, fontSize: 10 } },
+                yAxis: { type: 'value', minInterval: 1,
+                    axisLabel: { color: dim, fontSize: 10 }, splitLine: { lineStyle: { color: border } } },
+                series: [
+                    { name: '可见输出', type: 'bar', stack: 'tok',
+                      data: daily.map(r => Math.max(0, Number(r.completion || 0) - Number(r.reasoning || 0))),
+                      itemStyle: { color: blue, borderRadius: [2, 2, 0, 0] } },
+                    { name: '推理链', type: 'bar', stack: 'tok',
+                      data: daily.map(r => Number(r.reasoning || 0)),
+                      itemStyle: { color: pink, borderRadius: [2, 2, 0, 0] } }
+                ]
+            }, true);
+        }
+    },
+    template: `
+    <div class="yy-card">
+      <div class="yy-card-title">🪙 Token 消耗</div>
+      <div class="yy-hint">每次大模型调用的输入/输出 token 流水，异步落库不影响聊天速度。留空 QQ 看全局。</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;">
+        <el-input v-model="qq" placeholder="QQ 号（留空 = 全部用户）" style="width:220px;max-width:100%;" @keyup.enter="load"/>
+        <el-select v-model="days" style="width:120px;">
+          <el-option :value="1" label="近 1 天"/><el-option :value="7" label="近 7 天"/>
+          <el-option :value="14" label="近 14 天"/><el-option :value="30" label="近 30 天"/>
+        </el-select>
+        <el-button type="primary" size="small" :loading="loading" @click="load">刷新</el-button>
+      </div>
+      <el-alert v-if="err" type="warning" :closable="false" style="margin-top:10px" :title="err"/>
+    </div>
+    <template v-if="loaded">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin:14px 0;">
+        <div class="dash-stat" style="min-width:140px;"><div class="num">{{ fmtNum(sum.total) }}</div><div class="lab">总 Token</div>
+          <div class="sub">近 {{ days }} 天</div></div>
+        <div class="dash-stat" style="min-width:140px;"><div class="num">{{ fmtNum(sum.prompt) }}</div><div class="lab">输入 Token</div>
+          <div class="sub">其中命中缓存 {{ fmtNum(sum.cached) }}</div></div>
+        <div class="dash-stat" style="min-width:140px;"><div class="num">{{ fmtNum(sum.completion) }}</div><div class="lab">输出 Token</div>
+          <div class="sub">其中推理 {{ fmtNum(sum.reasoning) }}</div></div>
+        <div class="dash-stat" style="min-width:140px;"><div class="num">{{ fmtNum(sum.calls) }}</div><div class="lab">调用次数</div>
+          <div class="sub">失败 {{ fmtNum(sum.failed) }} 次 · 均 {{ sum.avgMs ? Math.round(sum.avgMs) : 0 }}ms</div></div>
+      </div>
+      <div class="yy-card">
+        <div class="yy-card-title">📈 每日 Token 趋势 <small class="yy-hint" style="font-weight:normal;">输出拆分（可见+推理）</small></div>
+        <div id="tokTrendChart" style="min-height:240px;"></div>
+      </div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;">
+        <div class="yy-card" style="flex:1;min-width:260px;">
+          <div class="yy-card-title">🎯 场景分布</div>
+          <el-table :data="d.scenes || []" size="small">
+            <el-table-column prop="name" label="场景"/>
+            <el-table-column prop="calls" label="次数" width="80"/>
+            <el-table-column prop="tokens" label="Token" width="110"/>
+          </el-table>
+        </div>
+        <div class="yy-card" style="flex:1;min-width:260px;">
+          <div class="yy-card-title">🤖 模型分布</div>
+          <el-table :data="d.models || []" size="small">
+            <el-table-column prop="name" label="模型" show-overflow-tooltip/>
+            <el-table-column prop="calls" label="次数" width="80"/>
+            <el-table-column prop="tokens" label="Token" width="110"/>
+          </el-table>
+        </div>
+      </div>
+      <div class="yy-card" style="margin-top:14px;">
+        <div class="yy-card-title">📜 调用明细 <small class="yy-hint" style="font-weight:normal;">最近 {{ (d.rows || []).length }} 条，按时间倒序</small></div>
+        <el-table :data="d.rows || []" size="small" max-height="480">
+          <el-table-column label="时间" width="150">
+            <template #default="{ row }"><span class="yy-hint">{{ row.createTime ? String(row.createTime).replace('T',' ').slice(0,19) : '—' }}</span></template>
+          </el-table-column>
+          <el-table-column prop="scene" label="场景" width="90"/>
+          <el-table-column prop="model" label="模型" width="150" show-overflow-tooltip/>
+          <el-table-column label="输入" width="80">
+            <template #default="{ row }">{{ row.promptTokens }}
+              <div class="yy-hint" style="font-size:11px;">缓存 {{ row.cachedTokens || 0 }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="输出" width="86">
+            <template #default="{ row }">{{ row.completionTokens }}
+              <div class="yy-hint" style="font-size:11px;">推理 {{ row.reasoningTokens || 0 }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column label="可见" width="70">
+            <template #default="{ row }">{{ Math.max(0, (row.completionTokens || 0) - (row.reasoningTokens || 0)) }}</template>
+          </el-table-column>
+          <el-table-column prop="totalTokens" label="总计" width="80"/>
+          <el-table-column prop="durationMs" label="耗时" width="75">
+            <template #default="{ row }">{{ row.durationMs }}ms</template>
+          </el-table-column>
+          <el-table-column label="状态" width="70">
+            <template #default="{ row }"><el-tag :type="row.success ? 'success' : 'danger'" size="small">{{ row.success ? 'OK' : '失败' }}</el-tag></template>
+          </el-table-column>
+          <el-table-column prop="inputPreview" label="用户输入" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.success ? row.inputPreview : (row.errorMessage || row.inputPreview) }}</template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </template>`
+};

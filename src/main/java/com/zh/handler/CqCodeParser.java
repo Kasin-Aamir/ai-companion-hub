@@ -20,6 +20,12 @@ public final class CqCodeParser {
     /** CQ 码形态：[CQ:type,key=value,...]；参数里的 raw JSON 不含 ']'，非贪婪到第一个 ']' 安全 */
     private static final Pattern CQ = Pattern.compile("\\[CQ:([a-zA-Z_]+)((?:,[^\\]]*)?)]");
 
+    /**
+     * 新表情的中文名藏在 raw JSON 的 faceText 里（菜汪 / 大怨种 / 玫瑰 这类，2026-12-07）。
+     * 旧实现只查数字 id 表，新表情的 id 不在表里 → 模型只看到 [表情:314]，完全不知道是什么。
+     */
+    private static final Pattern FACE_TEXT = Pattern.compile("\"faceText\"\\s*:\\s*\"([^\"]+)\"");
+
     /** QQ 经典表情 id → 中文名（OneBot/CQ face id，覆盖常用区间；未收录的回退成 [表情:id]） */
     private static final Map<String, String> FACES = Map.ofEntries(
             Map.entry("0", "惊讶"), Map.entry("1", "撇嘴"), Map.entry("2", "色"), Map.entry("3", "发呆"),
@@ -83,12 +89,22 @@ public final class CqCodeParser {
     private static String render(String type, String params) {
         switch (type) {
             case "face": {
+                // 优先用新表情自带的中文名；没有才回退到旧的数字 id 表
+                String label = faceText(params);
+                if (!label.isEmpty()) {
+                    return "[表情:" + label + "]";
+                }
                 String id = param(params, "id");
                 String name = FACES.get(id);
                 return name != null ? "[表情:" + name + "]" : "[表情" + (id.isEmpty() ? "" : ":" + id) + "]";
             }
-            case "mface":
-                return "[表情包]";
+            case "mface": {
+                String label = faceText(params);
+                if (label.isEmpty()) {
+                    label = param(params, "text");
+                }
+                return label.isEmpty() ? "[表情包]" : "[表情包:" + label + "]";
+            }
             case "image":
                 return "[图片]";
             case "record":
@@ -115,7 +131,7 @@ public final class CqCodeParser {
         }
     }
 
-    /** 取 CQ 参数（只用于 face.id / at.qq，够用；不解析嵌套 JSON） */
+    /** 取 CQ 参数（只用于 face.id / at.qq / mface.text，够用；不解析嵌套 JSON） */
     private static String param(String params, String key) {
         if (params == null || params.isEmpty()) {
             return "";
@@ -127,5 +143,14 @@ public final class CqCodeParser {
             }
         }
         return "";
+    }
+
+    /** 从 raw JSON 里取 faceText（新表情的中文名） */
+    private static String faceText(String params) {
+        if (params == null || params.isEmpty()) {
+            return "";
+        }
+        Matcher m = FACE_TEXT.matcher(params);
+        return m.find() ? m.group(1) : "";
     }
 }

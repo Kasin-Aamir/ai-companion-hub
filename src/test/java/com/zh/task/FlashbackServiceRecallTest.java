@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
 class FlashbackServiceRecallTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 6);
-    private static final long UID = 100000000L;
+    private static final long UID = 123456789L;
 
     private static ChatLog log(String role, String content, LocalDate day) {
         ChatLog l = new ChatLog();

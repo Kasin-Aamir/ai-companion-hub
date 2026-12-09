@@ -133,6 +133,15 @@ public class ResponseParser {
             // P5：语音参数先取出（纯内存，不涉外部依赖，失败也只丢参数不影响正文）
             com.zh.tts.TtsParam ttsParam = com.zh.tts.TtsParam.fromMeta(meta.getTts());
 
+            // 2026-12-07 supersede：先取本轮「编号 → id」映射再归档。
+            // 顺序不能反——saveMemories 会清检索缓存，之后就拿不到编号映射了。
+            // 先归档后写入：旧记忆已被推翻，新记忆紧接着补上，避免两条并存的窗口期。
+            int archived = 0;
+            if (meta.getSupersede() != null && !meta.getSupersede().isEmpty()) {
+                archived = memoryService.archiveByOrdinals(
+                        userId, meta.getSupersede(), memoryService.recentMemoryIds(userId));
+            }
+
             int saved = 0;
             if (meta.getRemember() != null && !meta.getRemember().isEmpty()) {
                 saved = memoryService.saveMemories(userId, meta.getRemember());
@@ -151,7 +160,7 @@ public class ResponseParser {
                     stateManager.updateMood(userId, sd.getMoodToday());
                 }
             }
-            log.info("🧩 BOT_META 已应用 userId={} 新记忆 {} 条 tts={}", userId, saved, ttsParam);
+            log.info("🧩 BOT_META 已应用 userId={} 新记忆 {} 条 作废 {} 条 tts={}", userId, saved, archived, ttsParam);
 
             return ttsParam;
         } catch (Exception e) {

@@ -314,7 +314,7 @@
         </div>
         <div class="form-group">
             <label>参考音频路径 <span style="color:#7c7f93;font-weight:normal;">(ttsLocalVoice，GPT-SoVITS 的 ref_audio_path，绝对路径)</span></label>
-            <input type="text" id="ttsLocalVoice" placeholder="如 <LOCAL_PATH>\output\ref.wav">
+            <input type="text" id="ttsLocalVoice" placeholder="如 X:\GPT-SoVITS\output\ref.wav">
         </div>
         <div class="form-group">
             <label>本地参考文本 <span style="color:#7c7f93;font-weight:normal;">(ttsLocalPrompt，必须与参考音频里说的原话一致，GPT-SoVITS 的 prompt_text)</span></label>
@@ -445,7 +445,7 @@
         </div>
         <div class="form-group">
             <label>agent 鉴权 Token <span style="color:#7c7f93;font-weight:normal;">(mediaAgentToken：与 media-agent config.json 的 token 一致；留空=不校验仅限同机调试)</span></label>
-            <input type="text" id="mediaAgentToken" placeholder="<MEDIA_AGENT_TOKEN>">
+            <input type="text" id="mediaAgentToken" placeholder="与 media-agent config.json 的 token 一致">
         </div>
         <div class="form-group">
             <label>主人抖音号 sec_uid <span style="color:#7c7f93;font-weight:normal;">(mediaMasterDouyinId：主动分享/@ 的目标；留空=不主动发)</span></label>

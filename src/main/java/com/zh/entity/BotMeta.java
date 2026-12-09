@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * 大模型按 BOT_META 约定输出的元数据块根对象
- * 对应格式：<!--BOT_META {"remember":[...],"state_delta":{"affection":2,"extreme":null,"mood_today":"开心"},"tts":{...}} -->
+ * 对应格式：<!--BOT_META {"remember":[...],"supersede":[1],"state_delta":{...},"tts":{...}} -->
  */
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -16,6 +16,13 @@ public class BotMeta {
 
     /** 本轮新提取的长期记忆（可空数组） */
     private List<MemoryItem> remember;
+
+    /**
+     * 本轮要作废的历史记忆序号（2026-12-07）：
+     * 1-based，对应 Prompt 里【历史记忆】列表的编号；软删（archived=1）保留痕迹，不物理删除。
+     * 只在本轮信息明确推翻某条旧记忆时填（如"以前说喜欢猫，现在说不喜欢了"）。
+     */
+    private List<Integer> supersede;
 
     /** 状态增量（可空对象） */
     @JsonProperty("state_delta")

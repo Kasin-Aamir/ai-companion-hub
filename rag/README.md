@@ -19,7 +19,7 @@ rag.dev_server 单进程
 
 ```
 QQbot 容器（阿里云 1.6G）
-   │  Tailscale  RAG_BASE_URL=http://<TAILSCALE_IP>:8100
+   │  Tailscale  ragBaseUrl=http://<TAILSCALE_IP>:8100
    ▼
 本机 Windows（8 核 / 15.2G）
    ├─ rag.dev_server：retrieval 8100（X-RAG-Token）+ ingestion 8101（仅 127.0.0.1）
@@ -116,7 +116,7 @@ chat / knowledge / command 三类例句 embed 成质心，查询向量比余弦�
 对外 `score` 字段 = **最终排序依据**（重排分优先，其次向量分，最后 RRF 分）。
 sqlite（本机单测）没有 MATCH...AGAINST，FTS 路自动退化为空，等同 vector-only。
 
-> 延迟约束：bot 侧 `RAG_TIMEOUT_MS=2500` 是硬线。重排在服务端另有独立预算
+> 延迟约束：bot 侧 `ragTimeoutMs`（默认 2500）是硬线。重排在服务端另有独立预算
 > `RAG_RERANK_TIMEOUT_MS=1200`（2026-12-04）：跑超时就丢结果、按 RRF 顺序立即返回，
 > 慢重排不会再拖过 bot 超时导致整条 RAG 熔断；后台超时的那次任务跑完即弃，
 > 在途期间新请求直接跳过重排，不排队堆积。20 候选 / 256 token 实测 1.5~3.3s，
@@ -187,7 +187,7 @@ sqlite（本机单测）没有 MATCH...AGAINST，FTS 路自动退化为空，等
 | `RAG_QDRANT_PATH` | `data/rag/qdrant` | 本地嵌入式目录（线上用 `data/rag/qdrant-bge`） |
 | `RAG_QDRANT_COLLECTION` | `rag_chunks` | 换 embedding 时换 collection（线上 `rag_chunks_bge_v1`） |
 | `RAG_EMBED_PROVIDER` | `auto` | `auto/local/hash/zhipu` |
-| `RAG_EMBED_MODEL_PATH` | `<LOCAL_PATH>/models/bge-small-zh-v1.5` | 本地模型目录（统一放 E 盘，可用 RAG_MODELS_DIR 覆盖） |
+| `RAG_EMBED_MODEL_PATH` | `/app/data/models/bge-small-zh-v1.5` | 本地模型目录（统一放 E 盘，可用 RAG_MODELS_DIR 覆盖） |
 | `RAG_TOKEN` | 空 | 共享令牌；生产必须设置 |
 | `RAG_MIN_SCORE` | `0.38` | 向量相似度下限 |
 | `RAG_LEXICAL_MIN` | `0.18` | 查询词覆盖率下限（低于此且相似度 <0.62 则丢弃） |
@@ -197,7 +197,9 @@ sqlite（本机单测）没有 MATCH...AGAINST，FTS 路自动退化为空，等
 ## 部署
 
 当前线上 = **全本地**（2026-12-03 起）：本机单进程跑 MySQL + Qdrant 嵌入式 + ONNX embedding + 本地重排，
-服务器只留 bot 走 Tailscale `RAG_BASE_URL=http://<TAILSCALE_IP>:8100`。
+服务器只留 bot 走 Tailscale（`bot-config.json` 的 `ragBaseUrl=http://<TAILSCALE_IP>:8100`，
+admin 后台「RAG 知识库」页热更，2026-12-06 起；旧版 `RAG_*` 环境变量方案已废弃）。
+bot 侧 10 个 `rag*` 键的完整口径见 `PROJECT_STRUCTURE.md` §7，部署步骤见 `deploy/部署手册.md` §6.3。
 完整运维（启动/自启/备份/故障/回滚）见 `DEPLOY.md`；历史方案 A（服务器单机）与旧方案 B（服务器存向量）
 已废弃，实录看 git 历史。
 

@@ -54,7 +54,7 @@ public final class BlogFeed {
         StringBuilder sb = new StringBuilder(2048);
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
           .append("<rss version=\"2.0\">\n<channel>\n")
-          .append("<title>").append(escapeXml("LINGHEAR LAB · 幽幽的博客")).append("</title>\n")
+          .append("<title>").append(escapeXml("QQBOT LAB · 幽幽的博客")).append("</title>\n")
           .append("<link>").append(escapeXml(site)).append("/</link>\n")
           .append("<description>").append(escapeXml("赛博女仆幽幽主人的技术日志与日常")).append("</description>\n")
           .append("<language>zh-cn</language>\n")

@@ -32,7 +32,7 @@ class GroupChatGateTest {
     @DisplayName("被 @ 点名必回应")
     void atMentionAlwaysPasses() {
         bot.setGroupProactiveChance(0);
-        assertTrue(gate().shouldReply(ChatSession.ofGroup(666L, 123L), "[CQ:at,qq=100000001] 在吗"));
+        assertTrue(gate().shouldReply(ChatSession.ofGroup(666L, 123L), "[CQ:at,qq=123456789] 在吗"));
     }
 
     @Test

@@ -43,6 +43,20 @@ public interface BotMemoryMapper extends BaseMapper<BotMemory> {
     int archiveDepleted();
 
     /**
+     * 按 id 批量归档（2026-12-07，BOT_META.supersede）：
+     * 模型判定某条旧记忆被本轮信息推翻时软删，保留痕迹不物理删除。
+     * 带 user_id 条件，防止跨用户误伤（ids 来自本轮该用户的检索结果）。
+     * 注意：不能叫 archiveByIds——下面容量保护已有一个同名方法，
+     * MyBatis 的 statement id 是「类全名.方法名」，重载会被忽略并报 "is ignored"。
+     */
+    @Update("<script>"
+            + "UPDATE bot_memory SET archived = 1 "
+            + "WHERE user_id = #{userId} AND archived = 0 AND id IN "
+            + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>"
+            + "</script>")
+    int archiveSuperseded(@Param("userId") long userId, @Param("ids") List<Long> ids);
+
+    /**
      * 原子写入（2026-12-02 幂等改造）：INSERT ... WHERE NOT EXISTS 把"查重 + 插入"合成一步。
      * 原实现先 selectCount 再 insert，两步之间有竞态——重复消息进 4 线程消息池后可能并发
      * 走到此处，两边都查到 0 然后都插。单条 SQL 内的判断与写入对同行数据是原子的。

@@ -48,7 +48,7 @@
 {"qid":"Q048","category":"exact","question":"EXTREME_PRAISE 正向暴击每天限几次？","gold_doc_ids":["doc-1c0d632a80","doc-e22625a95c"],"must_include":["1"],"expect_abstain":false,"tenant":"public"}
 {"qid":"Q049","category":"exact","question":"记忆综合分公式里 weight 和 importance 怎么算的？","gold_doc_ids":["doc-f567e142f0"],"must_include":["weight","importance"],"expect_abstain":false,"tenant":"public"}
 {"qid":"Q050","category":"exact","question":"journalctl -u napcat 看什么日志？","gold_doc_ids":["doc-d968b2db4a"],"must_include":["napcat"],"expect_abstain":false,"tenant":"public"}
-{"qid":"Q051","category":"exact","question":"Tailscale 地址 <TAILSCALE_IP>:8100 是干什么的？","gold_doc_ids":["doc-835f4ed4d1"],"must_include":["8100"],"expect_abstain":false,"tenant":"public"}
+{"qid":"Q051","category":"exact","question":"Tailscale 地址 127.0.0.1:8100 是干什么的？","gold_doc_ids":["doc-835f4ed4d1"],"must_include":["8100"],"expect_abstain":false,"tenant":"public"}
 {"qid":"Q052","category":"exact","question":"napcat.service 用什么方式管理？","gold_doc_ids":["doc-d968b2db4a"],"must_include":["systemd"],"expect_abstain":false,"tenant":"public"}
 {"qid":"Q053","category":"exact","question":"bot_memory 表加了 weight 列之后排序怎么变？","gold_doc_ids":["doc-263b01183b"],"must_include":["weight"],"expect_abstain":false,"tenant":"public"}
 {"qid":"Q054","category":"exact","question":"SoVITS 端口 9880 被哪个计划任务拉起？","gold_doc_ids":["doc-21ee7ec527"],"must_include":["9880"],"expect_abstain":false,"tenant":"public"}

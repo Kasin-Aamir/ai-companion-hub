@@ -159,7 +159,6 @@ const ACC_BASE = collect([
     F('blockedQq', '屏蔽 QQ 号', '不响应的小号，留空不屏蔽'),
     SW('groupChatEnabled', '群聊功能', 'true', '关闭后只响应私聊'),
     F('groupTriggerKeywords', '群聊唤醒词', '逗号分隔，如：幽幽,小幽,大肥鱼；被 @ 无条件回应'),
-    ST('groupProactiveChance', '群聊随机接茬概率 (%)', 0, 100, '未命中 @/唤醒词时的开口概率，默认 20', 1, 20),
     SW('napcatFileProtocol', 'NapCat 共享文件系统', '本机/同容器开（发图语音走 file:// 省内存）；bot 与 NapCat 异容器且未共享目录必须关'),
     F('selfieRequestKeywords', '自拍触发关键词', '逗号分隔，默认：自拍,照片,看看你,你的样子...'),
     S('persona', '当前人设', [

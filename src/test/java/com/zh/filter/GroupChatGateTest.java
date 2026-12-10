@@ -10,8 +10,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 群聊拦截闸门单测（：纯逻辑必配单测，2026-11-05 补齐）。
- * 不依赖 Spring/Redis，随机接茬概率用注入配置的边界值（0/100）做确定性验证。
+ * 群聊拦截闸门单测（纯逻辑必配单测，2026-11-05 补齐）。
+ * 不依赖 Spring/Redis：私聊放行、@ 点名、唤醒词命中、未命中一律拦截。
  */
 class GroupChatGateTest {
 
@@ -24,14 +24,12 @@ class GroupChatGateTest {
     @Test
     @DisplayName("私聊永远放行，不看关键词")
     void privateAlwaysPasses() {
-        bot.setGroupProactiveChance(0); // 概率归零也不该拦私聊
         assertTrue(gate().shouldReply(ChatSession.ofPrivate(123L), "随便聊聊"));
     }
 
     @Test
     @DisplayName("被 @ 点名必回应")
     void atMentionAlwaysPasses() {
-        bot.setGroupProactiveChance(0);
         assertTrue(gate().shouldReply(ChatSession.ofGroup(666L, 123L), "[CQ:at,qq=123456789] 在吗"));
     }
 
@@ -47,23 +45,13 @@ class GroupChatGateTest {
     @DisplayName("唤醒词空白串不算命中")
     void blankKeywordIgnored() {
         bot.setGroupTriggerKeywords(List.of("  ", ""));
-        bot.setGroupProactiveChance(0);
         assertFalse(gate().shouldReply(ChatSession.ofGroup(666L, 123L), "  "));
     }
 
     @Test
-    @DisplayName("概率 100% 时未命中也放行")
-    void chance100AlwaysPasses() {
+    @DisplayName("既没 @ 也没命中唤醒词时一律拦截")
+    void unmatchedGroupMessageBlocked() {
         bot.setGroupTriggerKeywords(List.of("幽幽"));
-        bot.setGroupProactiveChance(100);
-        assertTrue(gate().shouldReply(ChatSession.ofGroup(666L, 123L), "今天天气真不错"));
-    }
-
-    @Test
-    @DisplayName("概率 0% 时未命中一律拦截")
-    void chance0AlwaysBlocks() {
-        bot.setGroupTriggerKeywords(List.of("幽幽"));
-        bot.setGroupProactiveChance(0);
         assertFalse(gate().shouldReply(ChatSession.ofGroup(666L, 123L), "今天天气真不错"));
     }
 }

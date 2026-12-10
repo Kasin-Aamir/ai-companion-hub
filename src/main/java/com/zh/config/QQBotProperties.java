@@ -255,9 +255,6 @@ public class QQBotProperties {
     /** 主人请求自拍的关键词（逗号分隔，命中即触发自拍链路） */
     private String selfieRequestKeywords = "自拍,照片,看看你,你的样子,发张图,发个图,长什么样,美照";
 
-    /** 群聊随机接茬概率（百分比 0-100，未命中 @/唤醒词时仍有此概率开口） */
-    private int groupProactiveChance = 20;
-
     // ===== 大内存优化（2026-11-05）：base64 → file:// =====
     /**
      * NapCat 与本程序共享文件系统时置 true：发图/发语音直接给 NapCat file:// 路径，

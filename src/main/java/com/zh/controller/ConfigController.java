@@ -228,7 +228,7 @@ public class ConfigController {
             botProperties.setGroupTriggerKeywords(java.util.Arrays.stream(config.get("groupTriggerKeywords").split("[,，]"))
                     .map(String::trim).filter(s -> !s.isEmpty()).toList());
         }
-        // 搜图 API / 自拍关键词 / 群聊随机接茬概率（：外部地址可配，2026-11-05 迁入）
+        // 搜图 API / 自拍关键词（：外部地址可配，2026-11-05 迁入）
         if (config.containsKey("imageSearchApiUrl") && !config.get("imageSearchApiUrl").isBlank()) {
             botProperties.setImageSearchApiUrl(config.get("imageSearchApiUrl").trim());
         }
@@ -241,7 +241,6 @@ public class ConfigController {
         if (config.containsKey("selfieRequestKeywords") && !config.get("selfieRequestKeywords").isBlank()) {
             botProperties.setSelfieRequestKeywords(config.get("selfieRequestKeywords").trim());
         }
-        applyInt(config, "groupProactiveChance", botProperties::setGroupProactiveChance);
         // NapCat 共享文件系统（发图/语音走 file://，省 base64 内存拷贝）；异容器部署须关
         if (config.containsKey("napcatFileProtocol") && !config.get("napcatFileProtocol").isBlank()) {
             botProperties.setNapcatFileProtocol(Boolean.parseBoolean(config.get("napcatFileProtocol").trim()));

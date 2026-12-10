@@ -16,7 +16,7 @@ flowchart TB
 
   subgraph ORCH["编排层（策略与人设）"]
     MH["MessageHandler<br/>统一消息入口"]
-    GATE["GroupChatGate / 唤醒 / 插话"]
+    GATE["GroupChatGate / @ 点名 / 唤醒词"]
     SWF["SensitiveWordFilter"]
     PA["PromptAssembler<br/>提示词拼装"]
     RP["ResponseParser / ReplyTagParser<br/>分条 · 情绪 · 图片标签"]
@@ -94,7 +94,7 @@ sequenceDiagram
   C->>H: 入站消息（统一 ChatSession）
   H->>H: DedupGuard 幂等判定
   H->>G: 群聊是否需要回应？
-  G-->>H: 唤醒 / 概率插话 / 静默时段
+  G-->>H: 唤醒词命中 / 静默时段
   H->>M: 读取记忆 + 历史
   H->>R: 分类器闸门（闲聊则跳过）
   R-->>H: 检索片段（失败/超时降级为空）
@@ -147,7 +147,7 @@ flowchart LR
 | 用途 | 说明 |
 |---|---|
 | 会话历史 | 按会话裁剪的近期消息 |
-| 限频 | 主动消息日上限、群聊插话间隔 |
+| 限频 | 主动消息日上限、群聊发言限频（3 次 / 60s） |
 | 去重 | `DedupGuard` 的幂等键，带 TTL |
 | 状态 | 好感度、情绪、静默时段、在线标记 |
 

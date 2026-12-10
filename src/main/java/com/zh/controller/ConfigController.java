@@ -427,6 +427,32 @@ public class ConfigController {
                     ? "" : config.get("greetingSchedule").trim());
         }
 
+        if (config.containsKey("githubRepo")) {
+            botProperties.setGithubRepo(config.get("githubRepo") == null
+                    ? "" : config.get("githubRepo").trim());
+        }
+        if (config.containsKey("githubToken")) {
+            botProperties.setGithubToken(config.get("githubToken") == null
+                    ? "" : config.get("githubToken").trim());
+        }
+
+        if (config.containsKey("ghRelayUrl")) {
+            botProperties.setGhRelayUrl(config.get("ghRelayUrl") == null
+                    ? "" : config.get("ghRelayUrl").trim());
+        }
+        if (config.containsKey("ghRelayKey")) {
+            botProperties.setGhRelayKey(config.get("ghRelayKey") == null
+                    ? "" : config.get("ghRelayKey").trim());
+        }
+        if (config.containsKey("ghRelayFallbackUrl")) {
+            botProperties.setGhRelayFallbackUrl(config.get("ghRelayFallbackUrl") == null
+                    ? "" : config.get("ghRelayFallbackUrl").trim());
+        }
+        if (config.containsKey("ghRelayFallbackKey")) {
+            botProperties.setGhRelayFallbackKey(config.get("ghRelayFallbackKey") == null
+                    ? "" : config.get("ghRelayFallbackKey").trim());
+        }
+
     }
 
     private void applyInt(Map<String, String> config, String key, java.util.function.IntConsumer setter) {

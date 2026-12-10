@@ -194,4 +194,15 @@ public class QQBotProperties {
 
     private String greetingSchedule = "";
 
+    private String githubRepo = "Kasin-Aamir/ai-companion-hub";
+
+    private String githubToken = "";
+
+    private String ghRelayUrl = "";
+
+    private String ghRelayKey = "";
+
+    private String ghRelayFallbackUrl = "";
+
+    private String ghRelayFallbackKey = "";
 }

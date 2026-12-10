@@ -456,6 +456,34 @@ public class ConfigController {
                     ? "" : config.get("greetingSchedule").trim());
         }
 
+        // 后台 GitHub 反馈入口（2026-12-10）：仓库与 Token 热生效；Token 只落服务端不回传前端
+        if (config.containsKey("githubRepo")) {
+            botProperties.setGithubRepo(config.get("githubRepo") == null
+                    ? "" : config.get("githubRepo").trim());
+        }
+        if (config.containsKey("githubToken")) {
+            botProperties.setGithubToken(config.get("githubToken") == null
+                    ? "" : config.get("githubToken").trim());
+        }
+
+        // 反馈中转（2026-12-10）：主/备中转地址 + 鉴权 key；key 是服务端密码，不回传前端
+        if (config.containsKey("ghRelayUrl")) {
+            botProperties.setGhRelayUrl(config.get("ghRelayUrl") == null
+                    ? "" : config.get("ghRelayUrl").trim());
+        }
+        if (config.containsKey("ghRelayKey")) {
+            botProperties.setGhRelayKey(config.get("ghRelayKey") == null
+                    ? "" : config.get("ghRelayKey").trim());
+        }
+        if (config.containsKey("ghRelayFallbackUrl")) {
+            botProperties.setGhRelayFallbackUrl(config.get("ghRelayFallbackUrl") == null
+                    ? "" : config.get("ghRelayFallbackUrl").trim());
+        }
+        if (config.containsKey("ghRelayFallbackKey")) {
+            botProperties.setGhRelayFallbackKey(config.get("ghRelayFallbackKey") == null
+                    ? "" : config.get("ghRelayFallbackKey").trim());
+        }
+
     }
 
     private void applyInt(Map<String, String> config, String key, java.util.function.IntConsumer setter) {

@@ -77,7 +77,7 @@ bot (RagContextClient) ── 超时/故障 60s 熔断 → 退回纯对话
 | 生图 | ComfyUI 工作流（需自备角色 LoRA，本仓库不含模型权重），超时或不可用时回退库存图 |
 | RAG | 文档入库、混合检索、重排、检索闸门与熔断降级 |
 | 许愿 | 「许愿 xxx」发到你的博客许愿墙 API（地址可配，失败自动降级为聊天） |
-| 后台 | `/admin.html` 全量配置热更新、记忆管理、画廊、Token 用量统计 |
+| 后台 | `/admin.html` 全量配置热更新、记忆管理、画廊、Token 用量统计、GitHub 反馈入口（全程匿名投递，机器人代发 Issue，不用登录 GitHub，见 `docs/FEEDBACK.md`） |
 
 ## 目录结构
 
@@ -99,10 +99,10 @@ sql/          建表脚本
 deploy/       部署物料（Dockerfile、compose、安装脚本）
 tools/        RAG 评测等辅助工具
 data/         ComfyUI 工作流与运行时数据
-docs/         架构说明（ARCHITECTURE.md）与接口文档（API.md）
+docs/         架构说明（ARCHITECTURE.md）、接口文档（API.md）、反馈入口（FEEDBACK.md）
 ```
 
-架构分层、消息主链路与 RAG 链路见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)；HTTP 与 WebSocket 接口见 [`docs/API.md`](docs/API.md)。
+架构分层、消息主链路与 RAG 链路见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)；HTTP 与 WebSocket 接口见 [`docs/API.md`](docs/API.md)；反馈入口的用法与配置见 [`docs/FEEDBACK.md`](docs/FEEDBACK.md)。
 
 ## 本地跑起来
 

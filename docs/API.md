@@ -36,6 +36,8 @@
 | GET | `/api/admin/token/usage` | `userId?`（默认 0）、`days?`（默认 7，限 1-90）、`limit?`（默认 200，限 10-500） | LLM Token 消耗流水 |
 | POST | `/api/admin/tts/preview` | `text`、`emotion?` | 试听合成，直接返回音频字节 |
 | GET | `/api/admin/tts/presets/check` | — | 校验本地预设音色映射是否可用 |
+| GET | `/api/admin/feedback/status` | — | 反馈入口状态：`configured`（可代发）、`repo`、`hourlyRemaining` |
+| POST | `/api/admin/feedback/submit` | body：`{category, title, body, includeEnv?}` | 机器人代发 GitHub Issue：代发服务主备 → 本机 Token 兜底 → 预填链接 |
 
 > 注意：`/save` 是全量覆盖写。只改部分键时，务必先 `load` 取最新全量，合并后再 `save`，否则会清掉其他键。
 

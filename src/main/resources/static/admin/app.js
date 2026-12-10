@@ -34,7 +34,8 @@
                     { title: '知 识', items: [{ k: 'rag', l: '📚 RAG 知识库' }] },
                     { title: '社 交', items: [{ k: 'zone', l: '🌤️ 动态' }, { k: 'wechat', l: '💬 微信' }, { k: 'media', l: '📱 抖音' }] },
                     { title: '创 作', items: [{ k: 'pet', l: '🐾 桌宠' }, { k: 'imagegen', l: '🎨 生图' }, { k: 'fun', l: '🎉 趣味' }] },
-                    { title: '数 据', items: [{ k: 'memory', l: '🌌 记忆星云' }, { k: 'tokenusage', l: '🪙 Token 消耗' }, { k: 'health', l: '🩺 体检' }] }
+                    { title: '数 据', items: [{ k: 'memory', l: '🌌 记忆星云' }, { k: 'tokenusage', l: '🪙 Token 消耗' }, { k: 'health', l: '🩺 体检' }] },
+                    { title: '关 于', items: [{ k: 'feedback', l: '📮 反馈' }] }
                 ];
             },
             pageTitle() {

@@ -320,5 +320,23 @@ public class QQBotProperties {
     private String greetingSchedule = "";
 
 
+    // ===== 后台 GitHub 反馈入口（部署者一键反馈到项目 Issue，2026-12-10）=====
+    /** 反馈目标仓库（owner/repo）；默认项目主仓，可改成自己的仓 */
+    private String githubRepo = "Kasin-Aamir/ai-companion-hub";
 
+    /** GitHub Token（需能在这个仓库开 Issue 的 PAT）；仅服务端持有不回传前端，留空=退化为预填链接模式 */
+    private String githubToken = "";
+
+    // ===== 反馈中转（2026-12-10）：经自有服务器 gh-relay 中转建 Issue，bot 侧不持有 GitHub Token =====
+    /** 主中转服务地址（如 https://gh-relay.example.com；配置了中转则优先于 githubToken 直投） */
+    private String ghRelayUrl = "";
+
+    /** 主中转鉴权 key（X-Relay-Key；服务端密码不回传前端） */
+    private String ghRelayKey = "";
+
+    /** 备用中转服务地址（主中转失败时自动切换；空 = 无备用链路） */
+    private String ghRelayFallbackUrl = "";
+
+    /** 备用中转鉴权 key */
+    private String ghRelayFallbackKey = "";
 }

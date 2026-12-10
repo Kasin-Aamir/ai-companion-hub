@@ -987,3 +987,122 @@ window.YYPages.tokenusage = {
       </div>
     </template>`
 };
+
+/* ===== 反馈页（2026-12-10）：后台填表，机器人代发 GitHub Issues =====
+   提交走服务器中转：内容发到中转服务，由它用自己的 Token 建 Issue，提交的人不需要任何凭证；
+   没配中转则本机直投兜底；都不通时给预填链接。密钥只存 bot-config.json，不回传前端。 */
+(function () {
+    const FB_CFG_FIELDS = [
+        { k: 'githubRepo', l: '反馈目标仓库', ph: 'owner/repo，默认 Kasin-Aamir/ai-companion-hub', h: '反馈会开到这个仓库的 Issues；改成自己的仓亦可' },
+        { k: 'ghRelayUrl', l: '代发服务地址', ph: '交付版已预置，通常不用改', h: '提交内容发到这里，由它代发 Issue；留空则走本机直投或预填链接', t: 'text' },
+        { k: 'ghRelayKey', l: '代发服务 Key', ph: '交付版已预置，通常不用改', h: '访问代发服务的凭证；只存服务端，不回传浏览器', t: 'password' },
+        { k: 'ghRelayFallbackUrl', l: '备用代发地址', ph: '主链路失败时自动切换（可选）', h: '留空 = 无备用链路', t: 'text' },
+        { k: 'ghRelayFallbackKey', l: '备用代发 Key', ph: '备用链路的凭证（可选）', h: '只存服务端，不回传浏览器', t: 'password' },
+        { k: 'githubToken', l: 'GitHub Token（可选）', ph: '自建裸部署才需要填', h: '没有代发服务时的兜底；交付版不用填；只存服务端', t: 'password' }
+    ];
+    for (const f of FB_CFG_FIELDS) if (!window.YYConfigKeys.includes(f.k)) window.YYConfigKeys.push(f.k);
+
+    window.YYPages.feedback = {
+        data() {
+            return {
+                cfgFields: FB_CFG_FIELDS,
+                status: null,
+                category: 'bug',
+                title: '',
+                body: '',
+                includeEnv: true,
+                sending: false,
+                result: null   // { ok, url, msg }
+            };
+        },
+        mounted() { this.loadStatus(); },
+        methods: {
+            loadStatus() {
+                adminFetch('/api/admin/feedback/status').then(r => r.json()).then(d => {
+                    this.status = d;
+                }).catch(() => { this.status = { configured: false, repo: '' }; });
+            },
+            async submit() {
+                if (this.title.trim().length < 6) {
+                    ElementPlus.ElMessage.warning('标题至少 6 个字：写清楚是什么问题，别只写「报错」「1」');
+                    return;
+                }
+                if (this.body.trim().length < 30) {
+                    ElementPlus.ElMessage.warning('正文至少 30 个字：说清做了什么、期望什么、实际发生什么，否则没法处理');
+                    return;
+                }
+                this.sending = true;
+                try {
+                    const d = await adminFetch('/api/admin/feedback/submit', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ category: this.category, title: this.title, body: this.body, includeEnv: this.includeEnv })
+                    }).then(r => r.json());
+                    if (d.success) {
+                        this.result = { ok: true, url: d.url, msg: d.msg || 'Issue 已创建' };
+                        ElementPlus.ElMessage.success('反馈已提交，感谢！');
+                        this.title = '';
+                        this.body = '';
+                        this.loadStatus();
+                    } else if (d.fallback && d.url) {
+                        try {
+                            await ElementPlus.ElMessageBox.confirm(
+                                '已为你预填好标题与正文——打开 GitHub 登录后点「Submit new issue」即可完成。',
+                                '需要你点一下', { confirmButtonText: '打开 GitHub', cancelButtonText: '取消', type: 'warning' }
+                            );
+                            window.open(d.url, '_blank');
+                            this.result = { ok: true, url: d.url, msg: '已在 GitHub 预填，点 Submit 即完成' };
+                        } catch (_) { /* 用户取消 */ }
+                    } else {
+                        this.result = null;
+                        ElementPlus.ElMessage.error(d.msg || '提交失败');
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('提交失败：' + e.message);
+                } finally {
+                    this.sending = false;
+                }
+            }
+        },
+        template: `
+    <div class="yy-card">
+      <div class="yy-card-title">📮 反馈</div>
+      <div class="yy-hint">把问题或建议直接提交到项目的 GitHub Issues，不用再去 GitHub 手动新建。<b>全程匿名</b>：不记录 IP、浏览器、账号。<b>请说清楚再投</b>：只写「报错」「1」这类没有信息量的条目，投了也没法处理。安全漏洞请勿走这里（见仓库 SECURITY.md）。</div>
+      <el-alert v-if="status" :type="status.configured ? 'success' : 'warning'" :closable="false" style="margin-top:10px"
+        :title="status.configured
+          ? ('✅ 可以直接提交 → ' + status.repo + '（本小时还可提交 ' + status.hourlyRemaining + ' 条）')
+          : '⚠️ 暂时无法直接提交：点提交会给你一个预填链接，打开 GitHub 登录后点一下即可'"/>
+      <el-form label-width="92px" label-position="left" style="margin-top:12px;max-width:760px;">
+        <el-form-item label="类型">
+          <el-select v-model="category" style="width:230px;">
+            <el-option value="bug" label="🐞 Bug / 异常"/>
+            <el-option value="suggestion" label="💡 功能建议"/>
+            <el-option value="usage" label="❓ 使用问题"/>
+            <el-option value="other" label="💬 其他"/>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="一句话标题">
+          <el-input v-model="title" maxlength="100" show-word-limit placeholder="如：语音消息偶发发送失败（至少 6 个字）"/>
+        </el-form-item>
+        <el-form-item label="详细描述">
+          <el-input v-model="body" type="textarea" :rows="6" maxlength="8000" show-word-limit
+            placeholder="做了什么操作、期望什么、实际发生什么；有报错就贴报错原文。至少 30 个字，说清楚才能处理"/>
+        </el-form-item>
+        <el-form-item label="环境信息">
+          <el-switch v-model="includeEnv"/>
+          <span class="yy-hint" style="margin-left:10px;">附带 Java 版本 / 系统 / 已运行时长（不含密钥与内网地址），方便定位</span>
+        </el-form-item>
+      </el-form>
+      <el-button type="primary" :loading="sending" @click="submit">提交反馈</el-button>
+      <el-alert v-if="result && result.ok && result.url" type="success" :closable="false" style="margin-top:12px">
+        <template #title>
+          {{ result.msg }}　<el-link :href="result.url" target="_blank" style="vertical-align:baseline;">{{ result.url }}</el-link>
+        </template>
+      </el-alert>
+    </div>
+    <div class="yy-card" style="margin-top:14px;">
+      <div class="yy-card-title">⚙️ 代发配置（交付版已预置，通常不用改）</div>
+      <div class="yy-hint" style="margin-bottom:10px;">反馈默认由代发服务提交，这里什么都不用填。只有自己从源码裸跑、没有代发服务时，才需要填 GitHub Token 兜底。改完点右上角「保存并应用」。</div>
+      <yy-form :fields="cfgFields"/>
+    </div>`
+    };
+})();

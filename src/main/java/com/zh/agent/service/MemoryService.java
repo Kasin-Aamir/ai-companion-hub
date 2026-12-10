@@ -36,7 +36,7 @@ public class MemoryService {
     private final BotMemoryMapper memoryMapper;
     private final QQBotProperties bot;
 
-    /** 召回强化异步线程池（bot-io-*，2026-11-05：不占 ForkJoinPool.commonPool）；@Resource 按名注入避开双 ExecutorService 歧义 */
+    /** 召回强化异步线程池（bot-io-*不占 ForkJoinPool.commonPool）；@Resource 按名注入避开双 ExecutorService 歧义 */
     @jakarta.annotation.Resource(name = "ioExecutor")
     private java.util.concurrent.ExecutorService ioExecutor;
 
@@ -84,7 +84,7 @@ public class MemoryService {
         }
         String tags = normalizeTags(item.getTags());
 
-        // 去重（2026-12-02 幂等改造）：原子 INSERT...WHERE NOT EXISTS，见 BotMemoryMapper.insertIfAbsent。
+        // 去重 幂等改造）：原子 INSERT...WHERE NOT EXISTS，见 BotMemoryMapper.insertIfAbsent。
         // 旧实现 selectCount + insert 两步非原子，重复消息并发进 4 线程池时会双双入库。
         BotMemory m = new BotMemory();
         m.setUserId(userId);
@@ -122,7 +122,7 @@ public class MemoryService {
     }
 
     /**
-     * 按 Prompt 里的记忆编号作废旧记忆（2026-12-07，BOT_META.supersede）。
+     * 按 Prompt 里的记忆编号作废旧记忆，BOT_META.supersede）。
      * <p>
      * 软删语义：archived=1，不物理删除，痕迹留在表里（与容量挤出、衰减归零共用同一标记，
      * 因此后台无法区分"被取代"和"被挤出"——需要区分时再加 archive_reason 列）。
@@ -167,7 +167,7 @@ public class MemoryService {
 
     /** 拼接为 Prompt 片段；无记忆返回空串（调用方可整段省略） */
     public String retrieveMemoriesPrompt(long userId, String recentInput) {
-        // 2026-12-02 性能修复：这是每条消息里最贵的一次 DB 操作
+        //  这是每条消息里最贵的一次 DB 操作
         //（最多 8 个关键词 × content/tags = 16 个 LIKE '%x%' OR，索引全废 + ORDER BY 里算 DATEDIFF 必 filesort）。
         // 同一用户 60s 内复用上一次结果；saveMemory / decayMemories / archiveByOrdinals 会主动失效。
         long now = System.currentTimeMillis();
@@ -211,13 +211,13 @@ public class MemoryService {
         if (list.isEmpty()) return new BuiltPrompt("", List.of());
         StringBuilder sb = new StringBuilder("【历史记忆】以下是你们过去的重要记忆，可自然引用，不要逐条复读；\n"
                 + "已经反复提过的事不要再主动提起（尤其是旧承诺、旧抱怨），除非对方先提到；同一条记忆不要连续多轮引用。\n");
-        // ids 必须与编号严格同序：下标 i 对应第 i+1 条，供 supersede 定位（2026-12-07）。
-        // 这里绝不能用 stream().filter(非空) —— 会打乱下标，导致作废错条。
+        // ids 必须与编号严格同序：下标 i 对应第 i+1 条，供 supersede 定位。
+        // 这里绝不能用 stream.filter(非空) —— 会打乱下标，导致作废错条。
         List<Long> ids = new ArrayList<>(list.size());
         int i = 1;
         for (BotMemory m : list) {
             String content = m.getContent() == null ? "" : m.getContent();
-            // 2026-11-16 压降：单条记忆最多 80 字（原来整条塞进 prompt，长记忆很吃 token）
+            //  单条记忆最多 80 字
             if (content.length() > 80) {
                 content = content.substring(0, 80) + "…";
             }
@@ -232,7 +232,7 @@ public class MemoryService {
         return new BuiltPrompt(sb.toString(), ids);
     }
 
-    /* ==================== 用进废退（P2，）==================== */
+    /* ==================== 用进废退（P2）==================== */
 
     /**
      * 关键词召回强化：一条批量 UPDATE（LEAST 封顶 memoryWeightMax + 刷新 last_access_time），异步执行。
@@ -261,7 +261,7 @@ public class MemoryService {
     }
 
     /**
-     * 每日衰减（ActiveChatTask 每日 4:00 调用，）：
+     * 每日衰减（ActiveChatTask 每日 4:00 调用）：
      * memoryDecayDays 天未访问的记忆 weight - memoryDecay（兜底 0）；归零后归档不物理删除。
      * 异常由调用方捕获后跳过当日，次日继续。
      */
@@ -413,8 +413,8 @@ public class MemoryService {
                 .orderByAsc(BotMemory::getImportance)
                 .orderByAsc(BotMemory::getCreatedAt)
                 .last("LIMIT 50"));
-        // 2026-12-02 修复：原实现 forEach + updateById，50 条 = 50 次单行 UPDATE（跑在消息线程上）。
-        // 合并成一条 IN 更新；id 为空时直接跳过，避免拼出 WHERE id IN () 的非法 SQL。
+        //  原实现 forEach + updateById，50 条 = 50 次单行 UPDATE（跑在消息线程上）。
+        // 合并成一条 IN 更新；id 为空时直接跳过，避免拼出 WHERE id IN  的非法 SQL。
         List<Long> ids = victims.stream().map(BotMemory::getId).filter(Objects::nonNull).toList();
         if (ids.isEmpty()) {
             return;

@@ -36,7 +36,7 @@ public class RedisThrottleStore implements ThrottleStore {
     @Override
     public boolean tryAcquireGroupQuota(long groupId) {
         String key = "limit:group:" + groupId;
-        // 2026-11-05 原子化：INCR 与 EXPIRE 合一 Lua，杜绝"INCR 后崩溃留下无 TTL 键"导致
+        //  原子化：INCR 与 EXPIRE 合一 Lua，杜绝"INCR 后崩溃留下无 TTL 键"导致
         // 群配额永久锁死；TTL=-1 的历史遗留键也会被自愈补上过期
         Long count = redis.execute(LUA_INCR_WITH_TTL, java.util.List.of(key), String.valueOf(GROUP_WINDOW_SECONDS));
         return count == null || count <= GROUP_LIMIT;
@@ -85,7 +85,7 @@ public class RedisThrottleStore implements ThrottleStore {
     /* ---------- 私有工具 ---------- */
 
     /**
-     * 读计数（2026-12-02 加固）：键被外部写成非数字时 Integer.parseInt 会抛
+     * 读计数 加固）：键被外部写成非数字时 Integer.parseInt 会抛
      * NumberFormatException。疲劳度那边有 catch，但闸门日上限路径没兜住会把
      * 主动消息整体打成异常，这里统一按 0 处理。
      */
@@ -115,7 +115,7 @@ public class RedisThrottleStore implements ThrottleStore {
     }
 
     /** 自增 +1；当日首次（返回 1）时设置次日 0 点过期（原 ProactiveGate 语义）。
-     *  2026-11-05 原子化：INCR+EXPIRE 合一 Lua，中途崩溃不再留下无 TTL 键；TTL=-1 自愈。 */
+     *   原子化：INCR+EXPIRE 合一 Lua，中途崩溃不再留下无 TTL 键；TTL=-1 自愈。 */
     private void incrementWithMidnightExpiry(String key) {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime midnight = now.toLocalDate().plusDays(1).atStartOfDay();

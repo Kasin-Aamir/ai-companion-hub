@@ -8,8 +8,8 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * 探活在线判定纯函数 + 发送出口账号离线闸门单测。
  * <p>
- * 背景（2026-11-10 风控假在线修复）：账号被风控踢下线时 NapCat 的 WS 依然连着，
- * 旧逻辑只看 isOpen() 导致消息照发、全部静默丢失。现在探活 get_status 的
+ * 背景 风控假在线修复）：账号被风控踢下线时 NapCat 的 WS 依然连着，
+ * 旧逻辑只看 isOpen 导致消息照发、全部静默丢失。现在探活 get_status 的
  * retcode / data.online 判定账号在线状态，离线期间发送出口统一拒发。
  */
 class NapCatClientProbeTest {

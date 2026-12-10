@@ -24,7 +24,7 @@ import java.util.TreeMap;
  * 就近回退：精确 N 天前可能没消息（库年轻/断聊），从 N 天前起向后找 7 天窗口内
  * 最近一个有消息的日子（`FlashbackPicker.nearestActiveDay`）；两档解析到同一天自动去重。
  * <p>
- * 降级死命令：开关关 / 天数列表空 / 窗口内全无素材 / 查询异常 → 返回 null，
+ * 降级约定：开关关 / 天数列表空 / 窗口内全无素材 / 查询异常 → 返回 null，
  * 调用方不消费消息、自然回落 LLM；绝不阻塞聊天主流程（仿 GamificationService）。
  */
 @Slf4j

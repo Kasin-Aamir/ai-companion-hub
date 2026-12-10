@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * CqCodeParser 纯函数单测（2026-11-16）：
+ * CqCodeParser 纯函数单测：
  * QQ 表情不再以 [CQ:face,...] 原文喂给模型，而是转成好读的中文标签。
  */
 class CqCodeParserTest {

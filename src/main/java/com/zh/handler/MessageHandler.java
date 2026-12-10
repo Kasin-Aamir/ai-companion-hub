@@ -63,7 +63,7 @@ public class MessageHandler {
     private final ExecutorService mediaExecutor;
 
 
-    // 🚨 新增：专门用来发网络请求的客户端
+    // 🚨 专门用来发网络请求的客户端
     private final OkHttpClient httpClient = new OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
@@ -74,9 +74,7 @@ public class MessageHandler {
     /** 消息处理线程数（LLM 调用是阻塞的，4 条并发已能压满单实例的 API 配额） */
     private static final int MSG_WORKER_THREADS = 4;
     /**
-     * 消息排队上限（2026-12-02 修复）：原来用 {@code Executors.newFixedThreadPool}，
-     * 内部是<b>无界</b> LinkedBlockingQueue。LLM 慢响应/断线重连消息洪峰时任务无限堆积，
-     * 表现为延迟越来越长 + 堆内存只涨不降，最后 OOM。改为有界队列 + 显式丢弃。
+     * 消息排队上限：有界队列 + 显式丢弃，避免慢响应或消息洪峰导致任务无限堆积。
      */
     private static final int MSG_QUEUE_CAPACITY = 200;
     private static final java.util.concurrent.atomic.AtomicInteger MSG_WORKER_SEQ = new java.util.concurrent.atomic.AtomicInteger();
@@ -91,10 +89,10 @@ public class MessageHandler {
             new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
     private static final String[] DEFAULT_REPLIES = {"嗯？", "咋啦？", "在呢，干嘛？"};
     private static final long POKE_COOLDOWN_MS = 10_000;
-    /** 网络图片下载上限（2026-12-02：与 AIService.MAX_IMAGE_BYTES 同口径） */
+    /** 网络图片下载上限：与 AIService.MAX_IMAGE_BYTES 同口径） */
     private static final long MAX_DOWNLOAD_IMAGE_BYTES = 5L * 1024 * 1024;
     private final ConcurrentHashMap<Long, Long> lastPokeAt = new ConcurrentHashMap<>();
-    // 趣味小指令（）："今天吃什么"重摇记账 [epochDay, attempt]，按人一条、跨天自动归零
+    // 趣味小指令："今天吃什么"重摇记账 [epochDay, attempt]，按人一条、跨天自动归零
     private final ConcurrentHashMap<Long, long[]> foodPickState = new ConcurrentHashMap<>();
 
     public MessageHandler(AIService aiService, QQBotProperties bot, QQMessageSender sender,
@@ -147,7 +145,7 @@ public class MessageHandler {
     }
 
     /**
-     * 启动清扫（2026-11-05）：napcatFileProtocol 下语音/网图临时文件用后不即时删
+     * 启动清扫：napcatFileProtocol 下语音/网图临时文件用后不即时删
      * （NapCat 收到 WS 帧后才异步读文件，立即删会读空），这里清掉 >24h 的旧文件。
      */
     @jakarta.annotation.PostConstruct
@@ -186,7 +184,7 @@ public class MessageHandler {
             "leg_poke", "（系统提示：主人戳了戳你的小腿，请给出跳起来瞪他的反应）");
 
     /**
-     * 桌宠分区触摸（摸头/戳脸/挠痒痒，）：走与戳一戳相同的冷却与 AI 链路，
+     * 桌宠分区触摸（摸头/戳脸/挠痒痒）：走与戳一戳相同的冷却与 AI 链路，
      * 好感度/记忆照常经 BOT_META 结算。
      */
     public void reactToTouch(long userId, String action) {
@@ -199,7 +197,7 @@ public class MessageHandler {
     }
 
     /**
-     * 戳一戳反应（NapCat notice 与桌宠 WS poke 共用入口，）。
+     * 戳一戳反应（NapCat notice 与桌宠 WS poke 共用入口）。
      *
      * @param groupId  群号，0 表示私聊
      * @param targetId 被戳者；selfQq>0 时必须等于 bot 自己才反应
@@ -220,7 +218,7 @@ public class MessageHandler {
     }
 
     /**
-     * 戳一戳/触摸冷却判定（2026-12-02 修复真 Bug）。
+     * 戳一戳/触摸冷却判定 修复真 Bug）。
      * <p>
      * 原实现是「先 put(now) 再判断冷却」——每一次被抑制的戳都会把时间戳刷成 now，
      * 于是用户只要每 &lt;10s 戳一次，就永远满足「距上次不足 10s」，一条回复都拿不到。
@@ -236,7 +234,7 @@ public class MessageHandler {
     private static final int USER_MAP_SOFT_CAP = 5_000;
 
     /**
-     * 冷却窗口原子判定（2026-12-02）：冷却期内保留旧时间戳，只有真正放行的那次才写入 now。
+     * 冷却窗口原子判定：冷却期内保留旧时间戳，只有真正放行的那次才写入 now。
      * <p>
      * 用 {@code merge} 而不是 get+put，避免两个线程同时通过判定。
      *
@@ -256,13 +254,13 @@ public class MessageHandler {
     // ===== 说说=====
 
     /**
-     * 「发说说/发动态/发朋友圈」指令形态：发/发个/发条 + 说说/动态（QQ空间）或 朋友圈（微信，）
+     * 「发说说/发动态/发朋友圈」指令形态：发/发个/发条 + 说说/动态（QQ空间）或 朋友圈（微信）
      */
     private static final java.util.regex.Pattern QZONE_CMD =
             java.util.regex.Pattern.compile("^发(个|条)?(说说|动态|朋友圈)");
 
     /**
-     * 主人指令「发说说/发动态/发朋友圈 xxx」：xxx 为空则让她自己现写一条。
+     * 用户指令「发说说/发动态/发朋友圈 xxx」：xxx 为空则让她自己现写一条。
      * 显式指令不过闸（不算自决，不受日上限约束），但受各自总开关约束。
      * 命中指令返回 true（本次消息已被消费，不再走 AI 聊天回复）。
      */
@@ -294,13 +292,13 @@ public class MessageHandler {
         }
 
         if (isMoment) {
-            // 朋友圈：MomentPoster 内部处理感知闭环；主人指令路径不过闸
+            // 朋友圈：MomentPoster 内部处理感知闭环；用户指令路径不过闸
             boolean ok = momentPoster.post(toPost, com.zh.wechat.MomentPoster.VIA_MASTER);
             sender.sendPrivate(userId, ok ? "发好啦，快去看✨" : "呜……那边没发出去，失败了");
             return true;
         }
-        //  定稿：主人指令发说说同样默认配实时自拍（生图失败降级纯文字）；不过闸。
-        // 2026-11-05 加固：生图 30~150s 绝不能占消息 worker（4 线程池会被占死）——
+        // 用户指令发说说同样默认配实时自拍（生图失败降级纯文字）；不过闸。
+        //  生图 30~150s 绝不能占消息 worker（4 线程池会被占死）——
         // 先回执，"生图→发表→回执"整链移交 mediaExecutor（与聊天自拍同池排队）。
         sender.sendPrivate(userId, "收到，在发了，稍等哈✨");
         String postText = toPost;
@@ -309,7 +307,7 @@ public class MessageHandler {
             boolean ok = qzonePoster.post(postText, shot);
             galleryService.saveGenerated(shot);
             if (ok) {
-                // 感知闭环：让她记得自己按主人指令发了这条说说
+                // 感知闭环：让她记得自己按用户指令发了这条说说
                 qzoneAwareness.onPosted(userId, postText, "主人指令");
             }
             sender.sendPrivate(userId, ok ? "发好啦，快去看✨" : "呜……那边没发出去，失败了");
@@ -331,7 +329,7 @@ public class MessageHandler {
     private static final Pattern REMINDER_LIST = Pattern.compile("提醒(列表|清单)|(有哪些|都定了什么|都有什么)提醒");
 
     /**
-     * 主人指令：日程提醒的建/取消/查。命中返回 true（消息已消费，不走 AI 聊天）；
+     * 用户指令：日程提醒的建/取消/查。命中返回 true（消息已消费，不走 AI 聊天）；
      * 未命中返回 false 自然回落 LLM。
      */
     private boolean handleReminderCommand(ChatSession session, long userId, String rawMessage) {
@@ -400,14 +398,14 @@ public class MessageHandler {
         return true;
     }
 
-    // ===== 趣味小指令：今日运势 / 今天吃什么（）=====
+    // ===== 趣味小指令：今日运势 / 今天吃什么=====
 
     private static final Pattern FORTUNE_CMD = Pattern.compile("今日运势|今天运势|运势签|抽个签");
     private static final Pattern FOOD_CMD = Pattern.compile("吃什么|吃啥|喝什么|喝啥");
     /** 重摇短语：只对当天已抽过"吃什么"的人、且消息很短时生效（防"交换/换衣服"误伤） */
     private static final Pattern FOOD_REROLL_CMD = Pattern.compile("^换(一个|个别的?|一家|别的)|再想想|不要这个");
     private static final Pattern DICE_CMD = Pattern.compile("掷骰子|扔骰子|骰子");
-    /** 骰子面数（2026-12-02：提到静态常量，原来每次调用都 Pattern.compile） */
+    /** 骰子面数正则（静态常量，避免重复编译） */
     private static final Pattern DICE_SIDES = Pattern.compile("(\\d{1,3})");
     private static final Pattern RPS_CMD = Pattern.compile("石头剪刀布|猜拳");
     /** 从原文提取用户出的拳；如「出石头」「剪刀！」 */
@@ -415,7 +413,7 @@ public class MessageHandler {
     private static final Pattern COIN_CMD = Pattern.compile("抛硬币|掷硬币|翻硬币|硬币");
     private static final Pattern CHOOSE_CMD = Pattern.compile("帮我选|选哪个|选啥|怎么选|选一个|选择困难|好纠结");
     private static final Pattern WORDCLOUD_CMD = Pattern.compile("词云|高频词|聊得最多的|我们聊过什么词");
-    /** CQ 码里的图片 url（2026-12-02：提到静态常量，原来每条图片消息都 Pattern.compile） */
+    /** CQ 码里的图片 url 正则（静态常量，避免重复编译） */
     private static final Pattern CQ_URL_PATTERN = Pattern.compile("url=([^,\\]]+)");
     /** 搜图接口返回体里的 "img":"..." 字段 */
     private static final Pattern IMG_JSON_PATTERN = Pattern.compile("\"img\":\"(.*?)\"");
@@ -423,9 +421,9 @@ public class MessageHandler {
     private final Random gameRandom = new Random();
 
     /**
-     * 趣味小指令（）：今日运势 / 今天吃什么 / 掷骰子 / 石头剪刀布 / 抛硬币 / 帮我选 / 词云。
+     * 趣味小指令：今日运势 / 今天吃什么 / 掷骰子 / 石头剪刀布 / 抛硬币 / 帮我选 / 词云。
      * 命中返回 true（消息已消费，不走 AI 聊天）。
-     * 降级死命令：fortuneEnabled=false 或吃食名单未配 → 返回 false 不消费，自然回落 LLM。
+     * 降级约定：fortuneEnabled=false 或餐厅名单未配 → 返回 false 不消费，自然回落 LLM。
      * 运势/吃什么：纯函数 seed=userId+日期 → 同一人同天问几遍答案恒定；"换一个/再想想"只对当天
      * 已抽过的人生效，重摇换一家（attempt+1）。骰子/猜拳/硬币/帮我选：每次现摇，走 FunGames 纯函数。
      * 词云：WordCloudService 近 7 天 chat_log 聚合，素材不足/异常回落。
@@ -447,8 +445,7 @@ public class MessageHandler {
             java.util.regex.Matcher sm = DICE_SIDES.matcher(trimmed);
             if (sm.find()) sides = Integer.parseInt(sm.group(1));
             int v = com.zh.agent.component.FunGames.rollDice(gameRandom, sides);
-            // 2026-12-02 修复：显示面数必须与 rollDice 实际面数一致（<2 面 rollDice 内部按 6 面掷），
-            // 原来显示 min(max(sides,2),100) 会导致「骰子1」显示 d2 却掷出 1~6。
+            // 显示面数须与 rollDice 实际面数一致（<2 面按 6 面掷）
             int shown = sides < 2 ? 6 : Math.min(sides, 100);
             sendBySession(session, userId, "🎲 d" + shown + " → 掷出了 " + v + " 点！");
             return true;
@@ -501,7 +498,7 @@ public class MessageHandler {
             int attempt = attemptOf(userId, today);
             String food = com.zh.agent.component.FoodPicker.pick(bot.getFoodList(), userId, today, attempt);
             if (food == null) return false; // 名单没配：不消费，回落 AI
-            // 2026-12-02 修复：首次提问也必须记账。原来只有 reroll 分支才 put，导致 state 恒为 null，
+            //  首次提问也必须记账。导致 state 恒为 null，
             // 上面的 reroll 判定（要求 state != null）永远不成立 —— 「换一个」这个功能实际是死的。
             if (foodPickState.size() > USER_MAP_SOFT_CAP) {
                 foodPickState.clear();
@@ -519,7 +516,7 @@ public class MessageHandler {
         return (v != null && v[0] == today.toEpochDay()) ? (int) v[1] : 0;
     }
 
-    // ===== 回忆杀（ 时光回忆）=====
+    // ===== 回忆杀（时光回忆）=====
 
     private static final Pattern FLASHBACK_CMD =
             Pattern.compile("回忆杀|那年今日|一年前的今天|时光机|我们以前聊过什么|以前的我们");
@@ -530,7 +527,7 @@ public class MessageHandler {
 
     /** 冷却判定：冷却内返回 true（已消费、回轻提示不查库）；放行则刷新记账 */
     private boolean flashbackOnCooldown(long userId) {
-        // 2026-12-02 修复：原实现同样是「先 put 再判」，连续追问会把冷却时间戳一路刷新，
+        //  原实现同样是「先 put 再判」，连续追问会把冷却时间戳一路刷新，
         // 结果每 10 秒问一次的用户永远被拦在冷却里。改走统一的原子判定。
         return !cooldownPassed(lastFlashbackAt, userId, FLASHBACK_COOLDOWN_MS);
     }
@@ -538,7 +535,7 @@ public class MessageHandler {
     /** 重摇记账（同  foodPickState 模式）：[epochDay, attempt]，跨天自动归零 */
     private final ConcurrentHashMap<Long, long[]> flashbackPickState = new ConcurrentHashMap<>();
 
-    /** 重摇短语：只对当天已翻过回忆的人、且消息很短时生效（防"再来点吃的"误伤——吃食走  自己的重摇） */
+    /** 重摇短语：只对当天已翻过回忆的人、且消息很短时生效（防"再来点吃的"误伤——食物指令重摇走 FoodPicker 自身逻辑） */
     private static final Pattern FLASHBACK_REROLL_CMD = Pattern.compile("再来点|换一批|再翻翻|还有吗");
 
     private int flashbackAttemptOf(long userId, java.time.LocalDate today) {
@@ -547,9 +544,9 @@ public class MessageHandler {
     }
 
     /**
-     * 回忆杀（）：「回忆杀/那年今日/时光机」→ 从历史聊天挖 N 天前的旧消息；
+     * 回忆杀：「回忆杀/那年今日/时光机」→ 从历史聊天挖 N 天前的旧消息；
      * 「再来点/换一批」（限短消息且当天翻过）→ 同天重摇换一批（attempt+1）。
-     * 开关关 / 天数没配 / 没挖到素材 → 返回 false 不消费，自然回落 LLM（降级死命令）；
+     * 开关关 / 天数没配 / 没挖到素材 → 返回 false 不消费，自然回落 LLM（降级约定）；
      * 冷却内消费消息回轻提示（不再打库）。
      */
     private boolean handleFlashbackCommand(ChatSession session, long userId, String rawMessage) {
@@ -577,12 +574,12 @@ public class MessageHandler {
         return true;
     }
 
-    // ===== 认识多久（ 回忆杀家族）=====
+    // ===== 认识多久（回忆杀家族）=====
 
     private static final Pattern FRIENDSHIP_CMD =
             Pattern.compile("认识多久|认识几天|认识多长时间|第一次聊天|第一次说话");
 
-    /** 「我们认识多久了」→ chat_log 最早一条算相识天数；开关关/无记录不消费，回落 LLM；与回忆杀共用冷却 */
+    /** 「我们认识多久了」→ chat_log 回落 LLM；与回忆杀共用冷却 */
     private boolean handleFriendshipCommand(ChatSession session, long userId, String rawMessage) {
         if (!flashbackService.available()) return false;
         String trimmed = rawMessage == null ? "" : rawMessage.trim();
@@ -612,14 +609,14 @@ public class MessageHandler {
 
     /**
      * 「许愿 xxx」→ 博客许愿墙 API（B2）。
-     * 限频：发提示并消费消息（防连点刷屏）；接口失败：不消费回落 LLM（降级死命令，T3 上线前=没这功能）。
+     * 限频：发提示并消费消息（防连点刷屏）；接口失败：不消费回落 LLM（降级约定，T3 上线前无此功能）。
      */
     private boolean handleWishCommand(ChatSession session, long userId, String rawMessage, String qqNickname) {
         if (!bot.isBlogWishEnabled()) return false;
         com.zh.agent.service.WishApiClient.WishInput input =
                 com.zh.agent.service.WishApiClient.parseInput(rawMessage);
         if (input == null) {
-            // 光杆「许愿」（无内容）：发格式提示并消费，不静默落 LLM（2026-11-07 B5 真机教训）；
+            // 光杆「许愿」（无内容）：发格式提示并消费，不静默落 LLM B5 真机教训）；
             // 前置聊天里的"想许愿"等仍不消费，自然回落 LLM。
             if (com.zh.agent.service.WishApiClient.isBareWish(rawMessage)) {
                 sendBySession(session, userId, com.zh.agent.service.WishApiClient.renderHintReply(
@@ -692,7 +689,7 @@ public class MessageHandler {
     }
 
     private long bumpReplyEpoch(ChatSession session) {
-        // 上限保护（2026-11-05）：epoch 只用于打断判定，清零最多损失一轮"过期回复不发送"精度
+        // 上限保护：epoch 只用于打断判定，清零最多损失一轮"过期回复不发送"精度
         if (replyEpochs.size() > 10_000) {
             replyEpochs.clear();
         }
@@ -724,7 +721,7 @@ public class MessageHandler {
             long userId = senderNode.path("user_id").asLong();
             String rawMessage = data.path("raw_message").asText("");
             String nickname = senderNode.path("nickname").asText("Unknown");
-            // OneBot CQ 码 → 可读文本（2026-11-16）：表情 [CQ:face,id=11,raw={...}] 直接喂给模型会读不懂，
+            // OneBot CQ 码 → 可读文本：表情 [CQ:face,id=11,raw={...}] 直接喂给模型会读不懂，
             // 图片/语音同理；这里统一转成 [表情:发怒] / [图片] / [语音]，普通文字与 Unicode emoji 原样保留。
             String userText = CqCodeParser.toPlainText(rawMessage);
             if (userText.isBlank() && !rawMessage.isBlank()) {
@@ -737,12 +734,12 @@ public class MessageHandler {
 
             if (userId == bot.getBlockedQq()) return;
 
-            // 自回环防御（2026-12-02）：NapCat 若开了 reportSelfMessage，自己发的消息会重新进链路；
+            // 自回环防御：NapCat 若开了 reportSelfMessage，自己发的消息会重新进链路；
             // post_type=message_sent 已被上方 "message" 分支挡掉，这里再按 user_id==self_id 显式兜底
             long selfId = data.path("self_id").asLong(0L);
             if (selfId != 0 && userId == selfId) return;
 
-            // 幂等闸（2026-12-02）：Redis SETNX（TTL 5min，跨重启/多实例有效）+ 内存窗口兜底，
+            // 幂等闸：Redis SETNX（TTL 5min，跨重启/多实例有效）+ 内存窗口兜底，
             // 替换原 JVM 5000 条 FIFO（重启即丢、无时间语义）。拦截点保持在所有业务副作用之前，
             // 命中重复直接丢弃——重复回复/好感度/记忆/提醒整条链路都不会触发。
             String msgId = data.path("message_id").asText("");
@@ -759,7 +756,7 @@ public class MessageHandler {
             // 桌宠联动：收到消息 → 桌宠播"注意到"动画；内部吞异常，不影响主流程
             petPushService.onMessage(userId, nickname, isGroupMsg, userText);
 
-            // 主人指令：发说说。命中则直接执行并回执，不再走 AI 聊天回复
+            // 用户指令：发说说。命中则直接执行并回执，不再走 AI 聊天回复
             if (handleQzoneCommand(session, userId, userText)) return;
 
             // 日程提醒（新增）：提醒我/叫我起床 → 存库到点主动消息；未命中自然回落 LLM
@@ -768,13 +765,13 @@ public class MessageHandler {
             // 成就/任务查询（游戏化）：我的成就/今日任务
             if (handleTaskCommand(session, userId, userText)) return;
 
-            // 趣味小指令（）：今日运势/今天吃什么；开关关或名单没配自然回落 LLM
+            // 趣味小指令：今日运势/今天吃什么；开关关或名单没配自然回落 LLM
             if (handleFunCommand(session, userId, userText)) return;
 
-            // 回忆杀（）：回忆杀/那年今日/时光机；没素材或开关关自然回落 LLM
+            // 回忆杀：回忆杀/那年今日/时光机；没素材或开关关自然回落 LLM
             if (handleFlashbackCommand(session, userId, userText)) return;
 
-            // 认识多久（ 回忆杀家族）：我们认识多久了/第一次聊天
+            // 认识多久（回忆杀家族）：我们认识多久了/第一次聊天
             if (handleFriendshipCommand(session, userId, userText)) return;
 
 
@@ -782,7 +779,7 @@ public class MessageHandler {
             if (handleWishCommand(session, userId, userText, nickname)) return;
 
             boolean wantsPhoto = isRequestingPhoto(userText);
-            // 上限保护（2026-11-05）：version 只用于本轮打断判定，清零最多损失一轮打断精度
+            // 上限保护：version 只用于本轮打断判定，清零最多损失一轮打断精度
             if (userVersions.size() > 10_000) {
                 userVersions.clear();
             }
@@ -834,9 +831,9 @@ public class MessageHandler {
             String cleanText = tags.cleanText();
 
             // 3. 发送分段（段间模拟真人打字停顿，别让几条消息同一瞬间炸出去）
-            // 2026-11-02：语音改为「逐段」由模型决定 —— 哪一段带 [voice] 就发成语音，
+            // 语音改为「逐段」由模型决定 —— 哪一段带 [voice] 就发成语音，
             // 一条回复里可以有多条语音（模型加几个 [voice] 就发几条）。
-            // 旧逻辑 `segments.size() > 1 && !hasAnyImageTag() && random.nextInt(100) < 100`
+            // 旧逻辑 `segments.size > 1 && !hasAnyImageTag && random.nextInt(100) < 100`
             // 有两个硬伤：① 概率项恒为 true；② 情绪标签也算"图标签" → 带 [shy] 就永远发不出语音。
             List<ReplyTagParser.ReplySegment> segments = tags.segments();
             // P5：语音情绪三级回退 —— ① 回复情绪标签 ② mood_today ③ 预设 daily 兜底
@@ -848,9 +845,9 @@ public class MessageHandler {
             List<String> sentParts = new java.util.ArrayList<>();
             // 语音合成是异步且慢（本地 GPT-SoVITS 约 3~12s）。一旦本轮出现语音，
             // 后续分段必须排在它后面执行，否则会出现"文字先到、语音后到"的错序。
-            // null 表示本轮还没有语音，保持原来的同步发送语义不变。
+            // null 表示本轮尚未出现语音，按同步顺序发送。
             java.util.concurrent.CompletableFuture<Void> voiceChain = null;
-            // 投递确认（2026-11-16）：NapCat 掉线时 send/sendVoice 会返回 false，本轮可能一个气泡都没发出去；
+            // 投递确认：NapCat 掉线时 send/sendVoice 会返回 false，本轮可能一个气泡都没发出去；
             // 若如此，把 assistant 从上下文回滚，避免她以为自己说过。
             java.util.concurrent.atomic.AtomicBoolean delivered = new java.util.concurrent.atomic.AtomicBoolean(false);
             java.util.List<String> deliveredParts = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
@@ -896,8 +893,8 @@ public class MessageHandler {
                 }
             }
 
-            // 4. 说说/朋友圈不再由聊天回合触发（2026-11-16 定案）：删掉 [zone]/[moment] 自决发表，
-            // 改由 QzoneSpontaneousTask 在后台随机、且主人安静时才可能发（更像真人想到才发）。
+            // 4. 说说/朋友圈不再由聊天回合触发 定案）：删掉 [zone]/[moment] 自决发表，
+            // 改由 QzoneSpontaneousTask 在后台随机、且用户安静时才可能发（更像真人想到才发）。
             Runnable confirmDelivery = () -> confirmReplyDelivered(session, reply, delivered.get(), deliveredParts, segments.size());
             if (voiceChain == null) {
                 confirmDelivery.run();
@@ -917,8 +914,8 @@ public class MessageHandler {
                 return; // 发完搜图就结束
             }
 
-            // 情况 B：AI 要发自拍（群聊除外）。：优先 ComfyUI + 角色 LoRA 实时生成，
-            // 失败/超时/开关关闭 → 降级回静态库存图（降级死命令，聊天永不因生图卡死）。
+            // 情况 B：AI 要发自拍（群聊除外），优先 ComfyUI + 角色 LoRA 实时生成，
+            // 失败/超时/开关关闭 → 降级回静态库存图（降级约定，聊天永不因生图卡死）。
             // 生图耗时 30~90s，属媒体外呼，挂 mediaExecutor（经 voiceChain 保证在语音之后）。
             if (hasSelfie && !session.isGroup()) {
                 if (!pauseBeforeImage(session, epoch)) {
@@ -928,7 +925,7 @@ public class MessageHandler {
                 String selfieScene = tags.selfieScene();
                 long selfieUserId = session.getUserId();
                 String selfieClean = cleanText;
-                String selfieEmotion = emotion; // 情绪联动：聊天情绪决定照片表情（2026-11-03）
+                String selfieEmotion = emotion; // 情绪联动：聊天情绪决定照片表情
                 Runnable sendSelfie = () -> {
                     byte[] generated = generateSelfie(selfieScene, selfieEmotion);
                     if (generated != null) {
@@ -939,7 +936,7 @@ public class MessageHandler {
                         overwriteMemory(selfieUserId, selfieClean);
                         return;
                     }
-                    log.info("🖼️ 实时生图不可用或失败，回退静态库存自拍（降级死命令）");
+                    log.info("🖼️ 实时生图不可用或失败，回退静态库存自拍（降级约定）");
                     File selfie = findSelfie();
                     if (selfie != null) {
                         sendImage(session, selfie);
@@ -976,7 +973,7 @@ public class MessageHandler {
                                 com.zh.state.HistoryStore.sessionKeyOf(session.getUserId(), session.isGroup(), session.getGroupId()),
                                 "（我刚发了一张表情包）");
                     } else {
-                        log.info("🖼️ 表情包生成不可用或失败，静默放弃（降级死命令）");
+                        log.info("🖼️ 表情包生成不可用或失败，静默放弃（降级约定）");
                     }
                 };
                 submitAfterVoice(voiceChain, sendMeme);
@@ -1127,7 +1124,7 @@ public class MessageHandler {
         try {
             log.info("⬇️ 正在下载网络图片...");
 
-            // 🚨 核心修复：使用 URI 解析出纯正的域名作为 Referer，防止中文报错
+            // 🚨 核心使用 URI 解析出纯正的域名作为 Referer，防止中文报错
             String referer = "";
             try {
                 java.net.URI uri = new java.net.URI(imgUrl);
@@ -1144,8 +1141,8 @@ public class MessageHandler {
 
             try (Response response = httpClient.newCall(request).execute()) {
                 if (response.isSuccessful() && response.body() != null) {
-                    // 2026-12-02 修复：先看 Content-Length，再用有界读兜住 chunked 响应。
-                    // 原实现 body().bytes() 读全量后才判 5MB，超大图会先整个进堆。
+                    //  先看 Content-Length，再用有界读兜住 chunked 响应。
+                    // 原实现 body.bytes 读全量后才判 5MB，超大图会先整个进堆。
                     if (response.body().contentLength() > MAX_DOWNLOAD_IMAGE_BYTES) {
                         log.warn("⚠️ 图片超过 5MB，放弃发送");
                         return false;
@@ -1189,7 +1186,7 @@ public class MessageHandler {
             log.warn("图片文件不存在，跳过发送: {}", image);
             return;
         }
-        // napcatFileProtocol 快速路径（2026-11-05）：文件已在盘上，直接给 NapCat file:// URI
+        // napcatFileProtocol 快速路径：文件已在盘上，直接给 NapCat file:// URI
         if (bot.isNapcatFileProtocol()) {
             sendMessage(session, "[CQ:image,file=" + image.toURI() + "]");
             return;
@@ -1216,13 +1213,13 @@ public class MessageHandler {
     }
 
     /**
-     * file:// 快速路径（2026-11-05）：napcatFileProtocol 开启且文件已落盘时直发 file:// CQ，
+     * file:// 快速路径：napcatFileProtocol 开启且文件已落盘时直发 file:// CQ，
      * 免掉 byte[]→base64→JSON 的 3~4 倍瞬时内存拷贝。未开启/无路径/投递失败返回 false，
      * 调用方回退 base64 老路。
      * <p>
      * 🚨 URI 必须手拼 {@code file:///D:/...}（三斜杠）且用 canonicalPath 消掉 /./ 段：
      * {@link File#toURI} 产出 {@code file:/D:/...}（单斜杠），NapCat 解析不了会静默丢弃
-     * （2026-11-06 实锤：图/语音全部"发送成功"但用户啥也收不到）。
+    * （实测：图/语音均显示"发送成功"但用户未收到任何内容）。
      */
     private boolean sendImageFile(ChatSession session, String filePath) {
         if (!bot.isNapcatFileProtocol() || filePath == null) return false;
@@ -1294,7 +1291,7 @@ public class MessageHandler {
             String fileUri = bot.isNapcatFileProtocol()
                     ? com.zh.client.QQMessageSender.toNapcatFileUri(path) : null;
             if (fileUri != null) {
-                // file:// 快速路径（2026-11-05）：音频已在盘上，直接给 URI，免 base64 拷贝。
+                // file:// 快速路径：音频已在盘上，直接给 URI，免 base64 拷贝。
                 // 注意不能立刻删文件：NapCat 收到 WS 帧后才异步读文件，立即删会读空。
                 // 文件留给启动清扫（audioDir 下 >24h 的旧文件），不占发送路径内存。
                 sent = session.isGroup()
@@ -1364,7 +1361,7 @@ public class MessageHandler {
     }
 
     /**
-     * 给本轮的 assistant 历史记录打上"语音"标记（2026-11-02）。
+     * 给本轮的 assistant 历史记录打上"语音"标记。
      * <p>
      * 目的：让模型下一轮能"知道自己那句话是用语音发的"，避免出现
      * 「上一条刚发过语音，下一条却矢口否认 / 又重复说一遍」的割裂感。
@@ -1380,7 +1377,7 @@ public class MessageHandler {
     }
 
     /**
-     * 自拍生图统一入口（2026-11-05 character-lora-3d 接入）：imageSelfie3dEnabled=true 走
+     * 自拍生图统一入口（character-lora-3d LoRA 接入）：imageSelfie3dEnabled=true 走
      * selfie_3d.json + composeSelfie3D 配方（character-lora-3d LoRA @0.7、无 chibi、结构化头饰、
      * 压精灵耳负面词），false 维持 2D 现役配方。表情包不走此开关（3D 大脸特写必崩）。
      */

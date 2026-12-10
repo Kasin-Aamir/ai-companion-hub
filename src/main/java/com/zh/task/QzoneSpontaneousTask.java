@@ -25,16 +25,16 @@ import java.util.concurrent.TimeUnit;
 /**
  * 说说「自发」任务。
  * <p>
- * 取代原来的定点定时（11:20 / 21:20）和「聊天回合里 [zone] 随聊随发」：
+ * 按安静时长触发，与聊天回合解耦：
  * <ul>
- *   <li><b>不跟聊天绑定</b>：只在主人安静 {@link #QUIET_MINUTES} 分钟后才有资格触发，
+ *   <li><b>不跟聊天绑定</b>：只在用户安静 {@link #QUIET_MINUTES} 分钟后才有资格触发，
  *       不会出现“正聊着突然发说说”；</li>
  *   <li><b>时间不确定</b>：每 7 分钟轻量掷一次骰子（{@link #IMPULSE_PERCENT}% 命中），
  *       命中后再随机延后 0~6 分钟才真正决定发不发——她可能上午发、下午发、深夜发，也可能一整天不发；</li>
  *   <li><b>内容仍然由她自己决定</b>：到点后让模型结合心情和最近发生的事判断，回 NO 就不发；</li>
  *   <li>白天 09:00–23:00 之外、当日额度用完、发表失败都静默跳过。</li>
  * </ul>
- * 降级死命令：任何异常只记日志，不影响聊天主流程。
+ * 降级约定：任何异常只记日志，不影响聊天主流程。
  */
 @Slf4j
 @Component
@@ -46,7 +46,7 @@ public class QzoneSpontaneousTask {
     /** 只说人话的时段 */
     private static final int WAKE_HOUR = 9;
     private static final int SLEEP_HOUR = 23;
-    /** 主人安静多久才有资格触发（分钟）：2026-11-16 从 20 提到 45，避免刚聊完就发 */
+    /** 用户安静多久才有资格触发（分钟）： 从 20 提到 45，避免刚聊完就发 */
     private static final int QUIET_MINUTES = 45;
     /** 冲动命中后的随机延后上限（秒），避免整点发、进一步打散时间 */
     private static final int IMPULSE_JITTER_SECONDS = 360;
@@ -117,7 +117,7 @@ public class QzoneSpontaneousTask {
         }
     }
 
-    /** 主人最近 minutes 分钟内有没有真的说过话（排除 [系统触发] 这类假 user 行） */
+    /** 用户最近 minutes 分钟内有没有真的说过话（排除 [系统触发] 这类假 user 行） */
     private boolean masterQuietFor(long master, int minutes) {
         QueryWrapper<ChatLog> qw = new QueryWrapper<>();
         qw.eq("user_id", master)

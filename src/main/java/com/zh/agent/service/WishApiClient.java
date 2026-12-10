@@ -17,13 +17,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 博客许愿墙客户端（B2 QQ 许愿直达，2026-11-07）：把 QQ 侧「许愿 xxx」投递到博客许愿墙 API。
+ * 博客许愿墙客户端（B2 QQ 许愿直达把 QQ 侧「许愿 xxx」投递到博客许愿墙 API。
  *
- * 契约（2026-11-07 与 BlogWishController 实际实现对齐）：
+ * 契约 与 BlogWishController 实际实现对齐）：
  *   POST {blogWishApiUrl}/wishes   body: {"nickname":"..","content":"..","color":"pink"}
  *   响应: {"success":true,"wish":{...}} / {"success":false,"msg":".."}（只看 success 字段）
  * 只写不读 + 地址可配（④），不直连 blog 表（博客易拆分铁律）。
- * 接口 404/失败 → 指令不消费回落 LLM（降级死命令，T3 上线前行为=没这功能）。
+ * 接口 404/失败 → 指令不消费回落 LLM（降级约定，T3 上线前无此功能）。
  * 防刷：Redis bot:state:blog:wish:{userId}:{yyyyMMdd} 日计数（纯逻辑单测覆盖判定）。
  */
 @Slf4j
@@ -67,7 +67,7 @@ public class WishApiClient {
     /** 提交结果三态 */
     public enum ResultKind { OK, LIMIT, FAIL }
 
-    /** wish() 的结果（kind + 附加 wishId，接口给就带） */
+    /** wish 的结果（kind + 附加 wishId，接口给就带） */
     public record WishResult(ResultKind kind, Integer wishId) {
     }
 
@@ -92,7 +92,7 @@ public class WishApiClient {
     }
 
     /**
-     * POST 许愿到许愿墙 API；接口任何失败返回 FAIL（死命令：不投递不报错）。
+     * POST 许愿到许愿墙 API；接口任何失败返回 FAIL（约定：不投递不报错）。
      */
     ResultKind postWish(String nickname, String content) {
         String url = normalizeBase(bot.getBlogWishApiUrl()) + "/wishes";
@@ -198,7 +198,7 @@ public class WishApiClient {
 
     /**
      * 光杆许愿指令（纯函数，单测覆盖）：消息只有「许愿」二字（后面顶多跟空白/标点）。
-     * 2026-11-07 B5 真机教训：光杆许愿静默回落 LLM，幽幽胡说"帮你许愿"却不贴墙——
+     *  B5 真机教训：光杆许愿静默回落 LLM，机器人胡说"帮你许愿"却不贴墙——
      * 改为发格式提示并消费消息。前置聊天里的"想许愿"不算（必须以「许愿」开头）。
      */
     public static boolean isBareWish(String raw) {

@@ -1,5 +1,5 @@
 /* ============================================================
- * 幽幽后台 - 数据页：记忆星云 / 成就任务 / 好感度曲线 / 生图画廊
+ * 机器人后台 - 数据页：记忆星云 / 成就任务 / 好感度曲线 / 生图画廊
  * 星云与曲线用 ECharts（本页内生命周期管理实例），主题切换时重绘
  * ============================================================ */
 
@@ -798,7 +798,7 @@ window.YYPages.stub = {
     template: `<div class="yy-card"><el-empty description="页面建设中"/></div>`
 };
 
-/* 服务体检页（§15.5，2026-11-06）：五个依赖死活一览，接口永不 500 */
+/* 服务体检页（§15.5五个依赖死活一览，接口永不 500 */
 window.YYPages.health = {
     data() {
         return { loading: false, ran: false, ok: true, totalMs: 0, rows: null };
@@ -839,7 +839,7 @@ window.YYPages.health = {
     </div>`
 };
 
-/* ===== Token 消耗页（2026-12-07）：每次 LLM 调用的 token 流水可视化 =====
+/* ===== Token 消耗页：每次 LLM 调用的 token 流水可视化 =====
    数据源 /api/admin/token/usage；趋势图用 ECharts，主题切换重绘（与 dashboard 同模式）。
    userId 留空 = 看全局；明细最多 500 条。 */
 window.YYPages.tokenusage = {
@@ -988,7 +988,7 @@ window.YYPages.tokenusage = {
     </template>`
 };
 
-/* ===== 反馈页（2026-12-10）：后台填表，机器人代发 GitHub Issues =====
+/* ===== 反馈页：后台填表，机器人代发 GitHub Issues =====
    提交走服务器中转：内容发到中转服务，由它用自己的 Token 建 Issue，提交的人不需要任何凭证；
    没配中转则本机直投兜底；都不通时给预填链接。密钥只存 bot-config.json，不回传前端。 */
 (function () {

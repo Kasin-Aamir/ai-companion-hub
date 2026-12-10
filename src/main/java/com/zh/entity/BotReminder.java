@@ -8,7 +8,7 @@ import lombok.Data;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
-/** 日程提醒表 bot_reminder（主人说"明早八点叫我起床"→ 到点主动消息） */
+/** 日程提醒表 bot_reminder（用户说"明早八点叫我起床"→ 到点主动消息） */
 @Data
 @TableName("bot_reminder")
 public class BotReminder implements Serializable {
@@ -17,7 +17,7 @@ public class BotReminder implements Serializable {
 
     /* status 合法值 */
     public static final String STATUS_PENDING = "PENDING";
-    /** 抢占中（2026-12-02 幂等改造）：CAS 抢到 PENDING→SENDING 才允许发送，防多扫描/多实例双发 */
+    /** 抢占中 幂等改造）：CAS 抢到 PENDING→SENDING 才允许发送，防多扫描/多实例双发 */
     public static final String STATUS_SENDING = "SENDING";
     public static final String STATUS_DONE = "DONE";
     public static final String STATUS_CANCELLED = "CANCELLED";

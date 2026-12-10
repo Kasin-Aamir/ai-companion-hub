@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 日记文本清洗单测（2026-11-16）：
- * 修“手滑发日记”时把 [voice]/[daily]、`|`、标题前缀原样暴露给主人的问题。
+ * 日记文本清洗单测：
+ * 修复"误发日记"时把 [voice]/[daily]、`|`、标题前缀原样暴露给用户的问题。
  */
 class DiaryTextTest {
 

@@ -4,7 +4,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
 /**
- * 记忆综合分纯函数（P2， / ）
+ * 记忆综合分纯函数（P2）
  * <p>
  * 公式与 {@code MemoryService} 检索 SQL 里的 ORDER BY 表达式严格一致：
  * <pre>
@@ -35,7 +35,7 @@ public final class MemoryScore {
      * 综合分：weight + importance*5 - days*2。
      *
      * @param weight         记忆权重，null 按 DDL 默认 50（老数据/未 SELECT 列时）
-     * @param importance     重要度 1-5，null 按 3
+     * @param importance     重要度 ，null 按 3
      * @param daysSinceAccess 距上次被召回的天数（COALESCE 后的值），null 视为 0 天
      */
     public static int of(Integer weight, Integer importance, Long daysSinceAccess) {

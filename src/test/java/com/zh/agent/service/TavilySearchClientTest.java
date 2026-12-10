@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** TavilySearchClient 解析/格式化纯函数单测（） */
+/** TavilySearchClient 解析/格式化纯函数单测 */
 class TavilySearchClientTest {
 
     @Test

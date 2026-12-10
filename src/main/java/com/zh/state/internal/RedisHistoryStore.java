@@ -28,7 +28,7 @@ public class RedisHistoryStore implements HistoryStore {
     private final ObjectMapper mapper = new ObjectMapper();
 
     /**
-     * 会话级写锁（2026-12-02）：所有写方法都是「读全量 → 改 → 覆盖写」，
+     * 会话级写锁：所有写方法都是「读全量 → 改 → 覆盖写」，
      * 同一 session 并发写（用户连发两条 / 提醒 append 撞上主链路 save）会互相覆盖，
      * 直接丢一轮对话。这里按 key 哈希分 64 段串行化，段数固定不随用户增长。
      */
@@ -235,7 +235,7 @@ public class RedisHistoryStore implements HistoryStore {
     public List<Map<String, String>> readRecent(String sessionKey, int maxTurns, int itemMax) {
         try {
             List<Map<String, String>> all = read(sessionKey);
-            // 2026-12-02 修复（真 Bug）：原实现从 index 0 正向遍历取 maxTurns 条。
+            //  修复（真 Bug）：原实现从 index 0 正向遍历取 maxTurns 条。
             // CAPACITY=40 / RECENT_TURNS=20 时，历史一旦超过 20 条，返回的就是**最旧**的 20 条，
             // 最近几轮对话永远进不了 Prompt（表现为「刚说过的话她就忘」）。
             // 改为跳过 system 后从尾部倒取，再反转回时间正序。

@@ -13,7 +13,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * 媒体 agent 推送服务：所有 bot → agent 的指令唯一出口（P1 私信动作）。
  * <p>
  * 结构与 {@link com.zh.pet.PetPushService} 同款：会话注册表 + synchronized 发送 +
- * 异常即摘除。降级死命令：任何异常只记 warn 后丢弃，绝不影响聊天主流程；
+ * 异常即摘除。降级约定：任何异常只记 warn 后丢弃，绝不影响聊天主流程；
  * mediaEnabled=false 时整体短路。
  */
 @Slf4j

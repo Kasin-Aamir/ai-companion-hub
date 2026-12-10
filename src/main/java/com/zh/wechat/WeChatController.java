@@ -67,7 +67,7 @@ public class WeChatController {
     }
 
     /** 扫码登录第二步：轮询状态。按 Data.state 判定（0 待扫码 / 1 已扫码待确认 / 2 已确认 / 3 登录中 / 4 登录成功），
-     *  Code=200 只代表"查询成功"不代表登录成功（2026-11-03 实测踩坑：曾提前报成功导致前端停止轮询）；state=4 时再调 GetProfile 复核。 */
+     *  Code=200 只代表"查询成功"不代表登录成功 实测曾提前报成功导致前端停止轮询）；state=4 时再调 GetProfile 复核。 */
     @PostMapping("/login/check")
     public Map<String, Object> loginCheck() {
         Map<String, Object> resp = new HashMap<>();

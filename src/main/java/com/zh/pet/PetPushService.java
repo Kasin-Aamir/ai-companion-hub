@@ -14,7 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * 桌宠推送服务：所有发往桌宠的事件唯一出口。
  * <p>
- * 降级死命令：任何异常（会话已断 / 发送失败 / 状态读取失败）只记 warn 后丢弃，
+ * 降级约定：任何异常（会话已断 / 发送失败 / 状态读取失败）只记 warn 后丢弃，
  * 绝不抛给调用方、绝不阻塞聊天主流程；petEnabled=false 时整体短路。
  */
 @Slf4j
@@ -63,7 +63,7 @@ public class PetPushService {
         broadcast(PetEventCodec.proactive(userId, text));
     }
 
-    /** 幽幽观看动态：media-agent 每批观看摘要到达时调，桌宠做"一起看"反应 */
+    /** 机器人观看动态：media-agent 每批观看摘要到达时调，桌宠做"一起看"反应 */
     public void onMediaWatch(String platform, int count, String title) {
         broadcast(PetEventCodec.mediaWatch(platform, count, title));
     }

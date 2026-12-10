@@ -5,11 +5,11 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * 「今天吃什么」抽选（ 趣味小指令，纯函数·配单测）。
+ * 「今天吃什么」抽选（趣味小指令，纯函数·配单测）。
  * <p>
  * seed = userId + 日期 + 重摇次数 → 同一人同天同一问恒同答案，
- * 用户说"换一个"时 attempt+1 换一家。名单来自 bot-config.json（），
- * 空名单返回 null（降级死命令：调用方不消费消息，自然回落 AI 聊天）。
+ * 用户说"换一个"时 attempt+1 换一家。名单来自 bot-config.json，
+ * 空名单返回 null（降级约定：调用方不消费消息，自然回落 AI 聊天）。
  */
 public final class FoodPicker {
 

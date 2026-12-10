@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 人设分层契约测试（2026-11-11 重构）：
+ * 人设分层契约测试 重构）：
  * 功能前置层（FEATURE_CONTRACT）必须独立于人格来源——内置预设、用户自定义、
  * 群聊管家，任何一个最终都要拿到完整的功能协议，否则对应功能静默失效。
  */
@@ -61,7 +61,7 @@ class PersonaContractTest {
 
     @Test
     void 内置预设与角色名幽幽统一() {
-        // 开源定案：人设与角色名统一为幽幽（与 UI 文案一致），正式人设仍可外置覆盖
+        // 开源定案：人设与角色名统一为机器人（与 UI 文案一致），正式人设仍可外置覆盖
         assertTrue(PersonaLibrary.TSUNDERE.contains("幽幽"), "内置预设应绑定默认角色名幽幽");
         assertTrue(PersonaLibrary.COLD.contains("幽幽"), "内置预设应绑定默认角色名幽幽");
         assertFalse(PersonaLibrary.TSUNDERE.isBlank());

@@ -59,7 +59,7 @@ public class RedisStateManager implements StateManager {
     private final AffectionPolicy policy;
     private final ThrottleStore throttleStore;
     private final com.zh.mapper.BotStateLogMapper stateLogMapper;
-    /** 好感度流水异步落库线程池（bot-io-*，2026-11-05：不占 ForkJoinPool.commonPool） */
+    /** 好感度流水异步落库线程池（bot-io-*不占 ForkJoinPool.commonPool） */
     private final java.util.concurrent.ExecutorService ioExecutor;
 
     /** bot_state_log 表可用性探测（缺表落缓存，流水静默停写，不影响好感度主流程） */
@@ -158,7 +158,7 @@ public class RedisStateManager implements StateManager {
                     F_MOOD_VALUE, "50",
                     F_MOOD_TODAY, DEFAULT_MOOD,
                     F_LAST_ACTIVE, today));
-            // 每用户只发生一次，但群聊首日可能一次性几十人触发 → 降 debug 防刷屏（2026-11-05）
+            // 每用户只发生一次，但群聊首日可能一次性几十人触发 → 降 debug 防刷屏
             log.debug("🌱 用户 {} 状态档案初始化（好感度 {}，{}级）", userId, init, StateTranslator.levelOf(init));
         }
 
@@ -167,7 +167,7 @@ public class RedisStateManager implements StateManager {
             Long rolled = redis.execute(SCRIPT_CROSS_DAY, List.of(key), today,
                     String.valueOf(bot.getMoodDecayPerDay()), DEFAULT_MOOD);
             if (rolled != null && rolled == 1) {
-                // 每用户每天一次，活跃群聊一天也会刷几十行 → 降 debug（2026-11-05）
+                // 每用户每天一次，活跃群聊一天也会刷几十行 → 降 debug
                 log.debug("🌅 用户 {} 跨天活跃：days_known +1，日常额度/越级锁/防刷标记已重置", userId);
             }
         } catch (Exception e) {
@@ -238,7 +238,7 @@ public class RedisStateManager implements StateManager {
                         d.newBonusDate() == null ? "" : d.newBonusDate(),
                         String.valueOf(nextRev));
                 if (r != null && r >= 0) {
-                    // 每条消息都可能触发一次 CAS → 降 debug（WebUI 曲线仍照常落库）（2026-11-05）
+                    // 每条消息都可能触发一次 CAS → 降 debug（WebUI 曲线仍照常落库）
                     log.debug("💗 用户 {} 好感度 {} -> {}（日常累计 {}，rev={}）",
                             userId, e.get(F_AFFECTION), d.newAffection(), d.newDailyDelta(), nextRev);
                     recordStateLog(userId, req.kind(), parseInt(e.get(F_AFFECTION), 0), d.newAffection());

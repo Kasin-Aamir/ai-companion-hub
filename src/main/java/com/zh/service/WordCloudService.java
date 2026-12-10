@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 聊天词云编排（§15.6，2026-11-06）：近 7 天 chat_log → TopN 词榜。
+ * 聊天词云编排（§15.6近 7 天 chat_log → TopN 词榜。
  * <p>
  * 分词/计数/排序全在 {@link WordCloud} 纯函数里，这里只管取数与降级：
  * 查询异常吞掉记日志返回空榜（调用方不消费消息，自然回落 LLM）。

@@ -6,7 +6,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * 后台鉴权拦截器注册：管理后台与微信登录触发接口（2026-11-04 公网扫描事件后加固）。
+ * 后台鉴权拦截器注册：管理后台与微信登录触发接口 公网扫描事件后加固）。
  */
 @Configuration
 @RequiredArgsConstructor

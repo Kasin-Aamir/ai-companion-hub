@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 
 /**
- * LLM 调用 token 流水记录器（2026-12-07）。
+ * LLM 调用 token 流水记录器。
  * <p>
  * 写入异步（复用 ioExecutor），token 统计绝不能阻塞聊天主链；表缺失/DB 异常静默吞掉——
  * 这是可观测性增益项，不是硬依赖（与 RAG 熔断同原则）。

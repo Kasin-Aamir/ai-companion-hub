@@ -82,7 +82,7 @@ class TtsServiceTest {
     }
 
     @Test
-    @DisplayName("引擎抛异常 → service 返回 null 且不向上抛（死命令）")
+    @DisplayName("引擎抛异常 → service 返回 null 且不向上抛（硬约束）")
     void engineThrows_swallowed() {
         props.setMode("cloud");
         when(cloud.synthesize(any())).thenThrow(new RuntimeException("boom"));

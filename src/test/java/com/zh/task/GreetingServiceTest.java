@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** B6 定时晨昏问候纯函数单测（） */
+/** B6 定时晨昏问候纯函数单测 */
 class GreetingServiceTest {
 
     @Test

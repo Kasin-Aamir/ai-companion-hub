@@ -10,7 +10,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 
 /**
- * 主动消息统一闸门（P0 基础设施，）
+ * 主动消息统一闸门（P0 基础设施）。
  * <p>
  * 关卡顺序：① 免打扰时段 ② 活跃锁 ③ 日上限。
  * Redis 不可用时一律拦截（宁可不发）：主动消息是锦上添花，误发比不发更伤体验。
@@ -118,7 +118,7 @@ public class ProactiveGate {
         }
     }
 
-    /** 免打扰判定：支持跨零点（start > end，如 23-8）与同日区间（start < end）两种配置 */
+    /** 免打扰判定：支持跨零点（start > end，如 ）与同日区间（start < end）两种配置 */
     private boolean isQuietHour(int hour) {
         int start = bot.getQuietStart();
         int end = bot.getQuietEnd();

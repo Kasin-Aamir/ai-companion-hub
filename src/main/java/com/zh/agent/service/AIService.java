@@ -40,7 +40,7 @@ public class AIService {
     private final TavilySearchClient tavilySearch;
     private final RagContextClient ragContext;
     private final TokenUsageRecorder tokenRecorder;
-    /** 异步落库线程池（bot-io-*，2026-11-05：不再占 ForkJoinPool.commonPool） */
+    /** 异步落库线程池（bot-io-*不再占 ForkJoinPool.commonPool） */
     private final java.util.concurrent.ExecutorService ioExecutor;
 
     private final OkHttpClient client = new OkHttpClient.Builder()
@@ -103,9 +103,9 @@ public class AIService {
     }
 
     /**
-     * 生成“说说/朋友圈正文”这类不属于对话的内容（2026-11-16）：
+     * 生成“说说/朋友圈正文”这类不属于对话的内容：
      * 只调模型 + 解析，<b>不写 chat_log、不写对话历史</b>——否则空间文案会以 assistant 身份混进聊天上下文，
-     * 让她以为自己在聊天里说过这句话，也会污染“主人最近说过话”的空闲判定。
+     * 让她以为自己在聊天里说过这句话，也会污染“用户最近说过话”的空闲判定。
      */
     public String generateOffline(long userId, String trigger) {
         scene(userId, "OFFLINE");
@@ -185,7 +185,7 @@ public class AIService {
 
     /**
      * 联网搜索（RAG）生成：闸门命中时优先 Tavily 检索→注入 system→正常生成；
-     * Tavily 未配 key/失败回落 LLM web_search 工具（赠品额度）；再失败降级普通对话（）。
+     * Tavily 未配 key/失败回落 LLM web_search 工具（赠品额度）；再失败降级普通对话。
      */
     private String generateReply(long userId, List<Map<String, String>> messages, String userMessage, boolean group) throws Exception {
         if (ragContext.isEnabled()) {
@@ -244,8 +244,7 @@ public class AIService {
     }
 
     /**
-     * “手滑把日记发给主人”（2026-11-16 修正）：
-     * 只在主人本轮明确提到“日记”时才有机会触发，不再 1% 随机插到任意聊天里；
+     * "误发日记"场景修正：只在用户本轮明确提到"日记"时才触发，不再以 1% 概率随机插入任意聊天；
      * 日记原文统一经 {@link DiaryText#clean} 清洗（去标签/竖线/标题前缀）后再拼接。
      */
     private String maybeLeakDiary(long userId, String cleanReply, String userMessage, boolean isGroup) {
@@ -375,19 +374,19 @@ public class AIService {
     }
 
     /**
-     * 图片消息回复（2026-11-16 修复）：走正常对话管线，而不是“主动消息”管线。
+     * 图片消息回复 修复）：走正常对话管线，而不是“主动消息”管线。
      * <p>
      * 旧实现复用 generateProactiveMessage：用户发图被记成 user=[系统触发]、Redis 历史只追加 assistant 单边，
      * 模型以为自己在“主动搭话”，对话记录也看不出是谁发的图。现在：
      * <ul>
      *   <li>图片描述注入 system，不污染 user 历史；</li>
      *   <li>chat_log 记为 [图片] + 用户原话；</li>
-     *   <li>环境上下文按 CHAT 注入（不写“触发动作：主动找主人搭话”）。</li>
+     *   <li>环境上下文按 CHAT 注入（不写“触发动作：主动找用户搭话”）。</li>
      * </ul>
      */
     private com.zh.agent.component.ReplyResult replyToImage(long userId, String userMessage, String imageDescription,
                                                           boolean group, long groupId) throws Exception {
-        // 2026-12-07 修复：userMessage 已被 CqCodeParser 转成 "[图片]"，
+        //  userMessage 已被 CqCodeParser 转成 "[图片]"，
         // 这里再拼一次 "[图片] " 会变成 "[图片] [图片]"，模型以为用户发了两张图。
         String loggedUser = (userMessage == null || userMessage.isBlank())
                 ? "[图片]"
@@ -439,8 +438,8 @@ public class AIService {
             if (!imgResp.isSuccessful() || imgResp.body() == null) {
                 return null;
             }
-            // 2026-12-02 修复：先看 Content-Length，再用有界读兜住 chunked 响应，
-            // 避免「先读全量再判大小」把超大图整个吃进堆（原来 bytes() 之后才比 5MB）
+            //  先看 Content-Length，再用有界读兜住 chunked 响应，
+            // 避免「先读全量再判大小」把超大图整个吃进堆
             if (imgResp.body().contentLength() > MAX_IMAGE_BYTES) {
                 log.warn("🖼️ 图片超过 {} 字节，放弃识别", MAX_IMAGE_BYTES);
                 return null;
@@ -532,7 +531,7 @@ public class AIService {
                     usage[0] = TokenUsageRecorder.usageInt(u, "prompt_tokens");
                     usage[1] = TokenUsageRecorder.usageInt(u, "completion_tokens");
                     usage[2] = TokenUsageRecorder.usageInt(u, "total_tokens");
-                    // 2026-12-07：completion 大头是推理链，不拆开看会误判「输出很长」
+                    // completion 大头是推理链，不拆开看会误判「输出很长」
                     detail[0] = TokenUsageRecorder.usageDetail(u, "completion_tokens_details", "reasoning_tokens");
                     detail[1] = TokenUsageRecorder.usageDetail(u, "prompt_tokens_details", "cached_tokens");
                     log.info("🪙 tokens prompt={} completion={} total={} (reasoning={} cached={})",
@@ -642,7 +641,7 @@ public class AIService {
     }
 
     /**
-     * 只落 assistant 行（2026-11-16）：主动消息没有真实 user 输入，不再伪造一条 user "[系统触发]"
+     * 只落 assistant 行：主动消息没有真实 user 输入，不再伪造一条 user "[系统触发]"
      * 污染 chat_log / 日记素材。
      */
     private void saveAssistantOnlyToDatabase(long userId, String aiMsg) {

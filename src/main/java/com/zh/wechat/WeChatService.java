@@ -24,12 +24,12 @@ import java.util.concurrent.Executors;
  *   <li>{@link AIService#getAIReply} —— 人设/历史/好感度/记忆全量复用，wxid 经 {@link WeChatIds}
  *       映射成稳定 long，微信身份是独立画像（与 QQ 好感度互不干扰）；</li>
  *   <li>{@link ProactiveGate#markUserActive} —— 疲劳度/活跃锁同源；</li>
- *   <li>{@link ReplyTagParser#parse} + {@code displayText()} —— 微信 v1 只发纯文本，
+ *   <li>{@link ReplyTagParser#parse} + {@code displayText} —— 微信 v1 只发纯文本，
  *       标签全部剥掉、竖线换行。</li>
  * </ul>
- * 微信侧指令：私聊主人「发朋友圈 xxx」（xxx 空则由 AI 现写），交给 MomentPoster 执行。
+ * 微信侧指令：私聊用户「发朋友圈 xxx」（xxx 空则由 AI 现写），交给 MomentPoster 执行。
  * <p>
- * 降级死命令：wechatEnabled=false / 解析失败 / AI 空回复 / 发送失败 → 记日志静默跳过，
+ * 降级约定：wechatEnabled=false / 解析失败 / AI 空回复 / 发送失败 → 记日志静默跳过，
  * 绝不影响 QQ 聊天主流程。轮询异常连续出现时自动退避（拉长间隔），恢复后自愈。
  */
 @Slf4j
@@ -44,7 +44,7 @@ public class WeChatService {
 
     private final ReplyTagParser tagParser = new ReplyTagParser();
 
-    /** 微信消息处理线程池：与 QQ 的 4 线程独立，互不占坑（2026-11-05 补命名/daemon/停机钩子） */
+    /** 微信消息处理线程池：与 QQ 的 4 线程独立，互不占坑 补命名/daemon/停机钩子） */
     private final ExecutorService executor = Executors.newFixedThreadPool(4, r -> {
         Thread t = new Thread(r, "wechat-worker-" + WORKER_SEQ.incrementAndGet());
         t.setDaemon(true);
@@ -76,7 +76,7 @@ public class WeChatService {
      * WS 收消息入口：WeChatWsClient 收到一帧原文就投到这里。
      * 帧可能是单条消息 JSON，也可能是 {"Data":[...]} 批量形态——解析器已做防御式兼容。
      * <p>
-     * 2026-11-03 弃用 HttpSyncMsg 轮询：实测每次轮询泄漏服务端 redis 连接（约 1 个/秒），
+     *  弃用 HttpSyncMsg 轮询：实测每次轮询泄漏服务端 redis 连接（约 1 个/秒），
      * 连接池被打满后登录初始化永远失败（state 卡在已扫码）。WS 是协议方标准收消息方式。
      */
     public void onWsMessage(String raw) {
@@ -110,7 +110,7 @@ public class WeChatService {
                     return;
                 }
 
-                // 微信侧主人指令：发朋友圈（命中即消费，不走 AI 聊天）
+                // 微信侧用户指令：发朋友圈（命中即消费，不走 AI 聊天）
                 if (handleMomentCommand(msg)) {
                     return;
                 }
@@ -141,7 +141,7 @@ public class WeChatService {
     }
 
     /**
-     * 微信私聊主人指令「发朋友圈 xxx」。命中返回 true。
+     * 微信私聊用户指令「发朋友圈 xxx」。命中返回 true。
      * 显式指令不过闸（同 QQ 发说说约定），受 wechatEnabled 总开关约束。
      */
     private boolean handleMomentCommand(WeChatMsg msg) {
@@ -162,7 +162,7 @@ public class WeChatService {
             return true;
         }
         if (content.isEmpty()) {
-            // 没指定内容：让她自己现写一条（persona 用 QQ 主人上下文，人设同一套）
+            // 没指定内容：让她自己现写一条（persona 用 QQ 用户上下文，人设同一套）
             try {
                 content = com.zh.qzone.QzoneTexts.normalize(aiService.generateProactiveMessage(
                         bot.getMasterQq(),
@@ -199,7 +199,7 @@ public class WeChatService {
     }
 
     /**
-     * 自动学习 bot 真实 wxid（2026-11-03）：用户常把"微信号别名"（如 example_wxid）填进
+     * 自动学习 bot 真实 wxid：用户常把"微信号别名"（如 example_wxid）填进
      * wechatSelfWxid，而协议消息里是内部 wxid（wxid_xxx）——硬匹配会把消息全丢。
      * 私聊消息的收件人就是 bot 真实 wxid，配置不符时自动修正（仅内存，点保存持久化）。
      */

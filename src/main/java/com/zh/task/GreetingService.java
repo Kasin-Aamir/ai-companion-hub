@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * 定时晨昏问候（B6，2026-11-07）：每天在配置的时刻（如 09:00 早安 / 23:00 晚安）向
+ * 定时晨昏问候（B6每天在配置的时刻（如 09:00 早安 / 23:00 晚安）向
  * bot-config.json 配置的群/好友推送一句问候文案。实现复用 B1 {@link BlogFeedService} 的模式。
  *
  * 设计要点：
@@ -27,9 +27,9 @@ import java.util.Random;
  * - 防重：Redis {@link #SENT_KEY_PREFIX}{yyyyMMdd}:{HHmm} 记当天该档已发（bot:state: 前缀，
  *   部署清 Redis 后自动重置；键带日期过期自动消失，设 26h 寿命兜底跨午夜）；
  * - 投递失败不写防重键 → 下一 tick（同分钟内）自动重试，分钟过去自然放弃；
- * - 降级死命令：开关关 / 未配目标 / 未配 schedule / 该档文案空 → 永不推送（②④）；
+ * - 降级约定：开关关 / 未配目标 / 未配 schedule / 该档文案空 → 永不推送（②④）；
  * - tick 每 60s 醒一次自查到点，schedule 改配置热生效不用重启。
- * 默认关（防打扰），由主人在后台按需开启。
+ * 默认关（防打扰），由用户在后台按需开启。
  */
 @Slf4j
 @Service
@@ -69,9 +69,9 @@ public class GreetingService {
     public void tick() {
         if (!bot.isGreetingEnabled()) return;
         List<FeedTargets.FeedTarget> targets = FeedTargets.parse(bot.getGreetingTargets());
-        if (targets.isEmpty()) return; // 死命令：没配目标 = 永不推送
+        if (targets.isEmpty()) return; // 约定：未配目标 = 永不推送
         List<GreetSlot> slots = parseSchedule(bot.getGreetingSchedule());
-        if (slots.isEmpty()) return; // 死命令：没配时刻文案 = 永不推送
+        if (slots.isEmpty()) return; // 约定：未配时刻文案 = 永不推送
 
         LocalDateTime now = LocalDateTime.now();
         for (GreetSlot slot : slots) {
@@ -128,7 +128,7 @@ public class GreetingService {
         if (sender.skipIfOffline("早晚问候")) return; // 掉线整轮跳过，防重键不写、恢复后自然补发
         boolean allOk = true;
         for (FeedTargets.FeedTarget t : targets) {
-            // 2026-11-16：私聊问候改成按人设现生成（固定文案与幽幽性格脱节）；群聊/生成失败回落配置文案
+            // 私聊问候改成按人设现生成（固定文案与机器人性格脱节）；群聊/生成失败回落配置文案
             String text = "group".equals(t.type()) ? slot.text() : generateGreeting(slot);
             boolean ok = "group".equals(t.type())
                     ? sender.sendGroup(t.id(), text)

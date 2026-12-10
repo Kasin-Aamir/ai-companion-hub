@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * MemorySupersede 纯函数单测（2026-12-07）：不依赖 Spring/Redis/MySQL。
+ * MemorySupersede 纯函数单测：不依赖 Spring/Redis/MySQL。
  * 锁定「模型给的序号不可信」这条容错原则——越界一律忽略而非夹取到边界，
  * 因为夹取会误删相邻记忆，比不删更危险。
  */

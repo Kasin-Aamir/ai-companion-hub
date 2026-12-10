@@ -14,7 +14,7 @@ import java.util.List;
  * QQbot → agent 出站：pong。协议为 {@code {"type":...}} JSON，与 /ws/pet 同风格，
  * 后续 P1/P2 扩展 dm_message（私信收到）/ action（回复/分享/评论指令）。
  * <p>
- * 降级死命令：encode / decode 任何异常都由调用方吞掉，绝不影响聊天主流程。
+ * 降级约定：encode / decode 任何异常都由调用方吞掉，绝不影响聊天主流程。
  */
 public class MediaEventCodec {
 
@@ -156,7 +156,7 @@ public class MediaEventCodec {
                         : new MediaEvent(EventType.DM_MESSAGE, platform, null, null, text,
                         senderId, senderName, msgId);
                 // 点单分享回执（P1-6）：agent 分享完当前视频后上报标题/作者（videos 单条），
-                // note="sent"/"failed"；bot 据此生成幽幽评语+写记忆
+                // note="sent"/"failed"；bot 据此生成机器人评语+写记忆
                 case "share_done" -> {
                     List<MediaVideo> sv = parseVideos(node.path("videos"));
                     if (sv == null || sv.isEmpty()) yield null;

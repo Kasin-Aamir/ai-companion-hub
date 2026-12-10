@@ -206,7 +206,7 @@ class RedisHistoryStoreTest {
     }
 
     /**
-     * 回归测试（2026-12-02）：历史超过 maxTurns 时必须取「最近」的，不是「最旧」的。
+     * 回归测试：历史超过 maxTurns 时必须取「最近」的，不是「最旧」的。
      * 原实现从 index 0 正向取，CAPACITY=40 / RECENT_TURNS=20 时会拿到最老的 20 条。
      */
     @Test

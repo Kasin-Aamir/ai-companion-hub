@@ -44,7 +44,7 @@ public class PromptAssembler {
      */
     private static final int RECENT_TURNS = 20;
     /**
-     * 单条历史超长截断（防某轮超长吐槽吃掉整个上下文）
+     * 单条历史超长截断（防单轮超长回复占用整个上下文）
      */
     private static final int HISTORY_ITEM_MAX = 280;
 
@@ -63,12 +63,9 @@ public class PromptAssembler {
             """;
 
     /**
-     * 分段与语音能力约定（2026-11-02 语音，2026-12-07 改为硬约束）。
+     * 分段与语音能力的提示词契约。
      * <p>
-     * 2026-11-02 把句末标点自动分段关掉（避免短句散成碎片气泡），改为只认显式 | / 换行。
-     * 12-07 先试了温和引导（「想拆时用 |」）和代码侧按标点兜底，两者都不理想——
-     * 模型不认 |，代码硬拆又破坏语气节奏。最终改为 prompt 硬约束，并要求人设同步放弃
-     * 「平时聊天简短 10-15 字」的写法，否则模型没话可拆。
+     * 分段只认显式 |，句末标点不触发分条；人设中的长度约定需与此处一致。
      */
     private static final String VOICE_CONTRACT = """
 
@@ -82,20 +79,20 @@ public class PromptAssembler {
             """;
 
     /**
-     * BOT_META 输出格式约定（已精简：原 12 行说明吃掉大量输入 Token，且是常驻每轮请求的开销）
+     * BOT_META 输出格式约定（已精简：原 12 行说明占用大量输入 Token，且是常驻每轮请求的开销）
      * 阶段四的 ResponseParser 对闭合/未闭合/方括号变形均有容错，这里只保留最小必要说明
      */
     private static final String META_CONTRACT = """
 
-            【输出约定】每次回复的最末尾必须附加一行隐藏元数据（系统会自动剥离，主人看不见），格式：
+            【输出约定】每次回复的最末尾必须附加一行隐藏元数据（系统会自动剥离，用户看不见），格式：
             <!--BOT_META {"remember":[{"type":"event/fact_user/promise/self_flag","content":"一句话","tags":["标签"],"importance":1-5}],"supersede":[序号],"state_delta":{"affection":整数-5到5,"extreme":null,"mood_today":"心情词"},"tts":{"voice":"","speed":1.0,"pitch":1.0}} -->
-            supersede：本轮信息明确推翻【历史记忆】里某条时，填它的序号（从 1 开始，可多个）；其余情况省略。例如以前记着"主人喜欢猫"，本轮他说不喜欢了 → remember 写新的那条，supersede 填旧的序号。
+            supersede：本轮信息明确推翻【历史记忆】里某条时，填它的序号（从 1 开始，可多个）；其余情况省略。例如以前记着“用户喜欢猫”，本轮他说不喜欢了 → remember 写新的那条，supersede 填旧的序号。
             state_delta.extreme：普通对话恒为 null；命中下列判据才用（一旦使用本条 affection 无效）：
             - "praise"：对方做出对你的承诺（如"每天说晚安""每周留一晚只陪你"）、明确的爱意表白（如"我爱你"）、袒露脆弱的真心话（如"只有你能听我说这些"）。注意：普通的彩虹屁/夸可爱/夸厉害不算，不该给就给 null。
             - "insult"：人格否定级的恶毒攻击（如"废物""去死""滚""没用的东西""你这种人真恶心"）。注意：轻度斗嘴（笨蛋/讨厌/哼）是日常，不算。
             - 判据示例只是参照，语义等价即触发；介于两者之间拿不准就写 null。
             tts：仅当你想用特别的音色/语速/语调说这句话时才填，否则整组省略。voice 是音色 id；speed 语速 0.5-2.0；pitch 音调 0.5-2.0。
-            remember：主人说出长期偏好 / 好恶变化（如"喜欢猫""不再喜欢狗了"）、身份关系事实、承诺、重要事件时必须记，不必等"记住"二字；纯闲聊寒暄才写空。
+            remember：用户说出长期偏好 / 好恶变化（如“喜欢猫”“不再喜欢狗了”）、身份关系事实、承诺、重要事件时必须记，不必等“记住”二字；纯闲聊寒暄才写空。
             推翻【历史记忆】某条时同步填 supersede 序号——偏好反转是最常见场景。没有新信息或状态变化就写：<!--BOT_META {"remember":[],"state_delta":{}} -->
             """;
 
@@ -141,7 +138,7 @@ public class PromptAssembler {
     }
 
     /**
-     * 人格 + 功能前置层组装（纯函数，2026-11-11 人设分层重构）。
+     * 人格 + 功能前置层组装（纯函数，人设分层重构）。
      * <p>
      * 功能契约（拆句/情绪标签/图片·说说标签）是系统功能的硬依赖，必须<b>永远</b>出现在
      * prompt 里：无论人格来自内置预设（PersonaLibrary）还是用户的 persona/custom.md。
@@ -189,8 +186,8 @@ public class PromptAssembler {
      * 单独导出 system prompt（阶段集成时若走 AIService 现有历史管道，可直接用它替换原 createSystemMsg）
      */
     /**
-     * 轻量 system prompt（2026-11-16）：主动消息 / 日记 / 说说等“非对话生成”专用。
-     * 只保留人设 + 主人职业 + 状态 + 最短输出约束，跳过记忆 Top5、日记印象和长契约（语音/元数据/标签），
+     * 轻量 system prompt：主动消息 / 日记 / 说说等“非对话生成”专用。
+     * 只保留人设 + 用户职业 + 状态 + 最短输出约束，跳过记忆 Top5、日记印象和长契约（语音/元数据/标签），
      * 目标：把这类高频调用的输入 token 砍掉一半以上；对话回复仍走 {@link #buildSystemPrompt}。
      */
     public String buildLiteSystemPrompt(long userId) {
@@ -221,7 +218,7 @@ public class PromptAssembler {
         // 1. 静态人设（人格层 + 功能前置层：契约永远追加，不依赖人格来源）
         sb.append(assemblePersona(loadProfile()));
 
-        // 🚨 新增：动态读取职业并注入（2026-11-05 走 cachedConfig 缓存，不再每条消息全量读文件）
+        // 动态读取职业并注入（走 cachedConfig 缓存，不再每条消息全量读文件）
         try {
             java.util.Map<String, String> config = cachedConfig();
             if (config != null) {
@@ -234,7 +231,7 @@ public class PromptAssembler {
             log.warn("读取职业配置失败，使用默认通用模式");
         }
 
-        // 1.5 静态输出契约提前（2026-11-16）：人设+职业+语音/META 契约组成稳定前缀，
+        // 1.5 静态输出契约提前：人设+职业+语音/META 契约组成稳定前缀，
         // 后面的状态/记忆/时间每轮变化；把静态部分全部前置，供应商的 prompt 缓存才能命中长前缀。
         sb.append(VOICE_CONTRACT);
         sb.append(META_CONTRACT);
@@ -256,7 +253,7 @@ public class PromptAssembler {
             log.warn("状态提示词缺失（Redis 异常?）: {}", e.getMessage());
         }
 
-        // 2.5 极端情绪阈值（状态→触发倾向动态映射，2026-11-12；失败静默跳过）
+        // 2.5 极端情绪阈值（状态→触发倾向动态映射，；失败静默跳过）
         try {
             String threshold = extremeThresholdAdvisor.adviseFor(userId, (int) gapDays);
             if (!threshold.isBlank()) {
@@ -312,7 +309,7 @@ public class PromptAssembler {
         // 1. 【用户自定义层】最高优先级：检查用户有没有自己写 custom.md
         File customFile = new File("persona/custom.md");
         if (customFile.exists()) {
-            // 缓存读取（2026-11-05）：lastModified 判失效，文件被改（后台换人设/手编 custom.md）自动重读
+            // 缓存读取：lastModified 判失效，文件被改（后台换人设/手编 custom.md）自动重读
             long mtime = customFile.lastModified();
             if (cachedCustomPrompt == null || mtime != customMtime) {
                 try {
@@ -354,7 +351,7 @@ public class PromptAssembler {
         return PersonaLibrary.TSUNDERE;
     }
 
-    // ===== bot-config.json / custom.md 缓存（2026-11-05 加固）=====
+    // ===== bot-config.json / custom.md 缓存 加固）=====
     // 原实现每条消息都全量读文件 + new ObjectMapper（消息线程上的文件 IO），现在
     // 以 lastModified 判失效：热更（ConfigController 写盘）或手改文件自动重读。
     private volatile long cfgMtime = -1;
@@ -388,7 +385,7 @@ public class PromptAssembler {
     /**
      * 原 AIService.createSystemMsg 迁入：日记长期印象（最新一篇日记作为"你们之间沉淀的感觉"）
      * <p>
-     * 2026-12-02 性能修复：这是每条消息都会跑的一次 DB 查询（order by create_time desc limit 1），
+     *  这是每条消息都会跑的一次 DB 查询（order by create_time desc limit 1），
      * 而日记每天 3:00 才写一次，内容几乎不变。加 5 分钟用户级缓存，省掉绝大部分查询。
      */
     private String diaryImpression(long userId) {

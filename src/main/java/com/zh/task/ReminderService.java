@@ -19,12 +19,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 日程提醒（主人说"明早八点叫我起床"→ 到点主动消息）。
+ * 日程提醒（用户说"明早八点叫我起床"→ 到点主动消息）。
  *
- * 降级路径（）：bot_reminder 表未执行 DDL 时自动探测并退回内存兜底——
+ * 降级路径：bot_reminder 表未执行 DDL 时自动探测并退回内存兜底——
  * 提醒仍可建可发，仅重启即丢；表恢复后新提醒自动走库，其余功能不受影响。
  *
- * 闸门说明：提醒是主人点名要的（闹钟性质），到期必响，
+ * 闸门说明：提醒是用户点名要的（闹钟性质），到期必响，
  * 因此【有意绕过】ProactiveGate 的免打扰时段/活跃锁/日上限，也不记入主动消息配额——
  * 否则免打扰时段设的闹钟永远不响，闸门就失去"防打扰自决消息"的本意了。
  */
@@ -137,7 +137,7 @@ public class ReminderService {
                 .eq(BotReminder::getStatus, BotReminder.STATUS_PENDING)
                 .le(BotReminder::getRemindAt, now));
 
-        // 崩溃孤儿回收（2026-12-02）：抢占后进程挂掉会卡在 SENDING；正常流程秒级完成，
+        // 崩溃孤儿回收：抢占后进程挂掉会卡在 SENDING；正常流程秒级完成，
         // 到点已超 10 分钟仍 SENDING 的一律放回 PENDING，下轮扫描重发
         reminderMapper.update(null, new LambdaUpdateWrapper<BotReminder>()
                 .eq(BotReminder::getStatus, BotReminder.STATUS_SENDING)
@@ -145,7 +145,7 @@ public class ReminderService {
                 .set(BotReminder::getStatus, BotReminder.STATUS_PENDING));
 
         for (BotReminder r : due) {
-            // 幂等抢占（2026-12-02）：先 CAS 把 PENDING → SENDING，抢到才允许发送。
+            // 幂等抢占：先 CAS 把 PENDING → SENDING，抢到才允许发送。
             // 旧实现"先发送后标记"，多实例/重复扫描会同时发出去（CAS 只保住状态没保住消息）。
             int claimed = reminderMapper.update(null, new LambdaUpdateWrapper<BotReminder>()
                     .eq(BotReminder::getId, r.getId())

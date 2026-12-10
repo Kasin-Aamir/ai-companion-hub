@@ -21,7 +21,7 @@ import java.util.Random;
  * <p>
  * 契约：
  * <ul>
- *   <li>地址只走 {@code comfyuiUrl}（bot-config.json，）；</li>
+ *   <li>地址只走 {@code comfyuiUrl}（bot-config.json）；</li>
  *   <li>超时用 {@code imageGenTimeoutMs} 特例（150s，SD 低显存生成约 60s）；</li>
  *   <li><b>任何失败静默降级返回 null</b>，调用方回退静态库存图 —— 聊天永不因生图卡死；</li>
  *   <li>提交 → 轮询 /history → /view 取图三步，工作流模板放 imageWorkflowDir，改模板不改代码。</li>
@@ -137,7 +137,7 @@ public class ImageGenClient {
         } catch (Exception e) {
             // ComfyUI 没启动 / 连接拒绝是最常见路径，warn 一条即可，别打堆栈刷屏
             log.warn("🖼️ 生图异常: {}（生图降级）", e.getMessage());
-            // 崩溃自愈（2026-11-06）：ComfyUI 偶发 access violation 蒸发，这里拉起，
+            // 崩溃自愈：ComfyUI 偶发 access violation 蒸发，这里拉起，
             // 本次请求照旧降级，约 1~2 分钟后下次生图恢复
             try {
                 supervisor.ensureRunning();

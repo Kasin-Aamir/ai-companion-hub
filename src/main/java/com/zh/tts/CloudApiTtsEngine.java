@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 云端 TTS 引擎（P5，）
+ * 云端 TTS 引擎（P5）。
  * <p>
  * 对接聚合 API / 大厂 API（OpenAI 格式或 UnifiedTTS 形态），用用户自己的 {@code apiKey} 与克隆 {@code voiceId}。
  * 迁移自原 {@code AIService.generateVoice}，行为保持向后兼容：
@@ -35,7 +35,7 @@ public class CloudApiTtsEngine implements TtsEngine {
     private final QQBotProperties bot;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    /** 客户端缓存（2026-11-05 加固）：只在 timeoutMs 热更变化时重建，不再每次合成新建连接池+线程 */
+    /** 客户端缓存 加固）：只在 timeoutMs 热更变化时重建，不再每次合成新建连接池+线程 */
     private volatile int cachedTimeoutMs = -1;
     private volatile OkHttpClient cachedClient;
 

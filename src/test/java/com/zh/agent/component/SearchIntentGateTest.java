@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** SearchIntentGate 纯逻辑单测（）：搜索意图判断全覆盖 */
+/** SearchIntentGate 纯逻辑单测：搜索意图判断全覆盖 */
 class SearchIntentGateTest {
 
     @Test

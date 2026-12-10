@@ -14,7 +14,7 @@ spring:
       host: ${REDIS_HOST:}
       port: ${REDIS_PORT:}
       password: ${REDIS_PASSWORD:}
-  # ===== 定时任务线程池（2026-12-02，务必保留）=====
+  # ===== 定时任务线程池，务必保留）=====
   # Spring Boot 默认 pool.size=1：13 个 @Scheduled 共用一条线程，任何一次同步 LLM 调用
   # （最长 120s）或主动消息重试（sleep 60s×3）都会把闹钟扫描、NapCat 探活一起顶住。
   task:
@@ -30,7 +30,7 @@ mybatis-plus:
     log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
 
 # ===== 日志：控制台 + 文件双写 =====
-# 出问题直接看 logs/bot.log，不用再靠外挂探针猜（2026-11-01 加）
+# 出问题直接看 logs/bot.log，不用再靠外挂探针猜 加）
 logging:
   file:
     name: logs/bot.log
@@ -49,7 +49,7 @@ logging:
 bot:
   napcat-url: ${NAPCAT_WS_URL:}
 
-  # 核心修复：空字符串会导致 long 转换报错，必须给 0 兜底！
+  # 核心空字符串会导致 long 转换报错，必须给 0 兜底！
   master-qq: ${MASTER_QQ:}
   self-qq: ${SELF_QQ:}
 
@@ -60,7 +60,7 @@ bot:
   alert-token: ${BOT_ALERT_TOKEN:}
   # 后台管理鉴权密钥（admin.html 请求头 X-Admin-Key）；留空不校验，公网部署必须设置
   admin-key: ${BOT_ADMIN_KEY:}
-  # ↓↓ 群聊开关/唤醒词/屏蔽 QQ 已迁 bot-config.json（：开关只走后台热更），2026-11-05
+  # ↓↓ 群聊开关/唤醒词/屏蔽 QQ 已迁 bot-config.json（：开关只走后台热更），
   # group-chat-enabled / group-trigger-keywords / blocked-qq
 
 # ===== 大模型（任意 OpenAI 兼容接口）=====

@@ -8,7 +8,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * TtsLocalPresets 单测（：纯逻辑必配单测）。
+ * TtsLocalPresets 单测（纯逻辑必配单测）。
  * <p>
  * 覆盖：防御式解析（空/坏 JSON/非数组/缺 voice/字段类型错）、emotions 多分隔符、
  * 大小写不敏感命中、首条命中优先、没命中/没给情绪回落 null。

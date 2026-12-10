@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * TTS 三引擎配置（P5， / ）
+ * TTS 三引擎配置（P5）
  * <p>
  * <b>注意</b>：已删除原 {@code @PostConstruct} 里写死 {@code apiUrl = unifiedtts.com} 的代码
  * 。地址一律来自 {@code bot-config.json} 或本类默认值，
@@ -18,13 +18,13 @@ public class TtsProperties {
 
     // ===== 路由 =====
 
-    /** 引擎模式：cloud | local | preset（运行时可热切换，） */
+    /** 引擎模式：cloud | local | preset（运行时可热切换） */
     private String mode = "cloud";
 
     /** 通用超时（毫秒）。 约定 TTS 特例 15s：合成与音频下载各自适用 */
     private int timeoutMs = 15000;
 
-    /** 响应体积上限（字节）， 约定 5MB */
+    /** 响应体积上限（字节），约定 5MB */
     private long maxBytes = 5 * 1024 * 1024;
 
     // ===== CloudApiTtsEngine =====
@@ -59,12 +59,12 @@ public class TtsProperties {
     private String localPromptText = "";
 
     /**
-     * 本地参考音频预设池（情绪 → 参考音频映射，2026-11-06）。
+     * 本地参考音频预设池（情绪 → 参考音频映射，。
      * <p>
      * 字符串化 JSON 数组，每项 {@code {name, voice, prompt, emotions}}；{@code emotions}
      * 为逗号分隔情绪标签（如 {@code "happy,veryhappy"}）。合成时按情绪命中预设的
      * 参考音频与台词，没命中回落 {@link #localVoice}/{@link #localPromptText}。
-     * 保持字符串形态：{@code /api/admin/save} 签名是 {@code Map<String,String>}（），
+     * 保持字符串形态：{@code /api/admin/save} 签名是 {@code Map<String,String>}，
      * 解析交给 full 构建的 {@code TtsLocalPresets}（lite 版不消费，恒走默认音色）。
      */
     private String localPresets = "";

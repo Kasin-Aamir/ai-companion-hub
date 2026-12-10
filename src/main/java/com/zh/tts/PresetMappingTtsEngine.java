@@ -5,7 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * 预设映射 TTS 引擎（P5，）——<b>装饰器，自身不产生音频</b>
+ * 预设映射 TTS 引擎（P5）——<b>装饰器，自身不产生音频</b>
  * <p>
  * 职责只有两件：
  * <ol>

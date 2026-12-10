@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * ImagePrompts 纯函数单测（）：清洗 + 身份锚定 + 表情包/自拍组装。
+ * ImagePrompts 纯函数单测：清洗 + 身份锚定 + 表情包/自拍组装。
  */
 class ImagePromptsTest {
 
@@ -54,7 +54,7 @@ class ImagePromptsTest {
     @Test
     void composeSelfie_containsIdentityOutfitAndScene() {
         String p = ImagePrompts.composeSelfie("cafe, holding cup, sitting");
-        // 身份锚定：缺一项形象就漂移（2026-11-03 实测场景词会带跑服装）
+        // 身份锚定：缺一项形象就漂移 实测场景词会带跑服装）
         assertTrue(p.startsWith("youyou, chibi, 1girl, solo, white hair, very long hair, purple eyes"));
         assertTrue(p.contains("small black hat between translucent jelly cat ears"));
         assertTrue(p.contains("black dress"));
@@ -66,15 +66,15 @@ class ImagePromptsTest {
 
     @Test
     void composeSelfie_blankScene_picksRandomDefaultSceneAndExpression() {
-        // 2026-11-03 用户反馈"背景太单调"：空场景不再回落 smile，而是从场景池随机抽
+        //  用户反馈"背景太单调"：空场景不再回落 smile，而是从场景池随机抽
         for (int i = 0; i < 20; i++) {
             String p = ImagePrompts.composeSelfie("  ");
             assertTrue(ImagePrompts.DEFAULT_SCENES.stream().anyMatch(p::contains),
                     "场景必须是场景池里的成员: " + p);
-            // 2026-11-03 用户反馈"都是一个表情"：没给表情时必须从表情池补一个
+            //  用户反馈"都是一个表情"：没给表情时必须从表情池补一个
             assertTrue(ImagePrompts.DEFAULT_EXPRESSIONS.stream().anyMatch(p::contains),
                     "空场景必须补表情池成员: " + p);
-            // 2026-11-03 用户反馈"腿画不对"：构图从 full body 改半身
+            //  用户反馈"腿画不对"：构图从 full body 改半身
             assertTrue(p.contains("upper body"), "自拍必须半身构图: " + p);
             assertFalse(p.contains("full body"), "不应再锁全身: " + p);
         }
@@ -90,7 +90,7 @@ class ImagePromptsTest {
         assertTrue(p.contains("upper body"));
     }
 
-    // ===== 情绪联动（2026-11-03）：聊天情绪标签决定照片表情 =====
+    // ===== 情绪联动：聊天情绪标签决定照片表情 =====
 
     @Test
     void composeSelfie_emotion_mapsToExpression() {
@@ -117,7 +117,7 @@ class ImagePromptsTest {
         assertTrue(ImagePrompts.DEFAULT_EXPRESSIONS.stream().anyMatch(p::contains), "无情绪时表情池兜底: " + p);
     }
 
-    // ===== 换装（2026-11-03）：服饰词让位 + 节日池 =====
+    // ===== 换装：服饰词让位 + 节日池 =====
 
     @Test
     void composeSelfie_sceneOutfit_skipsGothicAnchoring() {
@@ -149,7 +149,7 @@ class ImagePromptsTest {
         assertFalse(p.contains("black dress"), "节日词本身也是服饰词，哥特裙应让位: " + p);
     }
 
-    // ===== 表情包背景池扩容（2026-11-03） =====
+    // ===== 表情包背景池扩容 =====
 
     @Test
     void composeMeme_backgroundPickedFromPool() {
@@ -189,7 +189,7 @@ class ImagePromptsTest {
         assertFalse(p.contains("search_img"));
     }
 
-    // ===== composeSelfie3D / negativeFor：3D 配方（2026-11-05 character-lora-3d 接入）=====
+    // ===== composeSelfie3D / negativeFor：3D 配方 character-lora-3d 接入）=====
 
     @Test
     void composeSelfie3D_structuredHeadwearNoChibi() {
@@ -209,7 +209,7 @@ class ImagePromptsTest {
         assertTrue(p.contains("kimono, shrine, outdoors"));
         assertFalse(p.contains("black dress, purple dress"), "指定服饰时哥特裙应让位");
         // 没指定服饰时维持哥特裙锚定——但随机默认场景可能自带服饰词（如 kitchen 的
-        // apron），此时哥特裙让位是既定设计，两种结果都合法（随机翻车修复 2026-11-06）
+        // apron），此时哥特裙让位是既定设计，两种结果都合法（随机场景波动）。
         String plain = ImagePrompts.composeSelfie3D(null, null);
         assertTrue(plain.contains("black dress, purple dress") || plain.contains("apron"),
                 "哥特裙锚定或场景服饰让位，不允许都缺席: " + plain);

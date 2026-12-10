@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 词云纯函数单测（）：分词/停用字/排序稳定性/降级。
+ * 词云纯函数单测：分词/停用字/排序稳定性/降级。
  */
 class WordCloudTest {
 
@@ -26,7 +26,7 @@ class WordCloudTest {
         List<Word> top = WordCloud.topWords(Arrays.asList(
                 "gg", "GG", "gg 打得好", "打完 gg", "再来一把 gg"), 5);
         assertEquals("gg", top.get(0).text());
-        // 5 行素材行行都有 gg（GG 归一计数）→ 5；原期望 4 是数漏了一行（并行会话 2026-11-06 06:25 代修）
+        // 5 行素材行行都有 gg（GG 归一计数）→ 5；原期望 4 是数漏了一行（并行会话  06:25 代修）
         assertEquals(5L, top.get(0).count());
     }
 

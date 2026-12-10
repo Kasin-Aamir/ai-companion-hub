@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 回复标签统一解析器（P0 基础设施，）
+ * 回复标签统一解析器（P0 基础设施）。
  * <p>
  * 收敛原先散落在 MessageHandler 里的三处内联解析：
  * ① SEARCH_IMG_PATTERN 搜图正则；② [img:selfie] 包含判断；③ extractEmotion 硬编码情绪列表 + "[...]" 粗暴清洗。
@@ -18,8 +18,8 @@ import java.util.regex.Pattern;
  *   <li>cleanText 在解析器内一次扫描完成（不再多次正则）；</li>
  *   <li>{@code [voice]} 是<b>独立维度、逐段生效</b>：不参与图片互斥，可与情绪标签同时出现；
  *       一条回复里可以出现多个，模型想让哪一段用语音说就在那一段加一个
- *       （2026-11-02 起由模型显式决定发几条语音，不再看随机数）。</li>
- *   <li><b>分段</b>（2026-11-02 调整）：分段边界 = 显式 {@code |} + 换行。句末标点（{@code 。！？!?}）
+ *        起由模型显式决定发几条语音，不再看随机数）。</li>
+ *   <li><b>分段</b> 调整）：分段边界 = 显式 {@code |} + 换行。句末标点（{@code 。！？!?}）
  *       <b>不再自动切分</b>——否则模型写几个短句就散成一串小气泡（"哈？""哼！""怕了吧！"各占一条）。
  *       模型想手动分条时用 {@code |} 或换行表达。</li>
  * </ul>
@@ -45,7 +45,7 @@ public class ReplyTagParser {
      */
     private static final Pattern MEME_PATTERN = Pattern.compile("\\[meme[:：]?\\s*(.*?)\\]", Pattern.CASE_INSENSITIVE);
 
-    /** 语音标签：模型显式要求"这句用语音说"（2026-11-02 新增，替代原来恒真的随机判断） */
+    /** 语音标签：模型显式要求某句用语音说出 */
     private static final String VOICE_TAG = "[voice]";
 
     /** 说说标签：[zone] 同步发本轮回复；[zone:正文] 发标签里指定的内容（可与私聊说的不一样）。冒号可选、大小写不敏感 */
@@ -58,7 +58,7 @@ public class ReplyTagParser {
      * 解析回复，产出标签分发结果。
      * 一次线性扫描完成 cleanText 清洗与标签收集，之后按固定优先级裁决唯一命中项。
      * <p>
-     * 2026-11-02：按 {@code |} / 换行切好分段，并记录<b>每一段自己是否带 [voice]</b>，
+     * 按 {@code |} / 换行切好分段，并记录<b>每一段自己是否带 [voice]</b>，
      * 因此一轮回复里可以有多条语音（模型加几个 [voice] 就发几条）。句末标点不再自动分段，
      * 避免回复被拆成大量碎片气泡。
      */
@@ -171,14 +171,14 @@ public class ReplyTagParser {
         boolean anyVoice = segments.stream().anyMatch(ReplySegment::voice);
 
         String cleanText = sb.toString().trim();
-        // 互斥裁决：search > selfie > meme > emotion（meme 也是图，）
+        // 互斥裁决：search > selfie > meme > emotion（meme 也是图）。
         // 注意：voice 不参与图片互斥 —— 语音是"说话方式"，可以和情绪标签同时存在
         // zone 同理是"是否同步发空间"的独立维度，与上面四者可叠加
         if (searchKeyword != null) {
             return new ReplyTags(searchKeyword, false, null, false, null, null, zone, zoneContent, moment, momentContent, cleanText, segments);
         }
         if (selfie) {
-            // 2026-11-03 情绪联动：emotion 不再被图标签互斥丢弃——生图要用它决定照片表情
+            //  情绪联动：emotion 不再被图标签互斥丢弃——生图要用它决定照片表情
             return new ReplyTags(null, true, selfieScene, false, null, emotion, zone, zoneContent, moment, momentContent, cleanText, segments);
         }
         if (meme) {
@@ -226,8 +226,8 @@ public class ReplyTagParser {
         /**
          * 是否命中任意一类图/标签（用于判断"要不要发图"）。
          * <p>
-         * 2026-11-02 起语音改由 {@link #segments()} 里每段的 voice 决定，不再受本方法影响。
-         * ：meme 表情包也算图标签。
+         *  起语音改由 {@link #segments} 里每段的 voice 决定，不再受本方法影响。
+         * meme 表情包也算图标签。
          */
         public boolean hasAnyImageTag() {
             return searchKeyword != null || selfie || meme || emotion != null;

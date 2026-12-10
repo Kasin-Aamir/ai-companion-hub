@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 记忆作废序号解析（纯函数，2026-12-07）。
+ * 记忆作废序号解析（纯函数，。
  * <p>
  * 模型在 BOT_META 里用 {@code supersede:[序号]} 指认要作废的历史记忆，
  * 序号是 1-based，对应 Prompt 里【历史记忆】列表的编号。本类只负责把序号

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** ExtremeThresholdAdvisor 纯函数 + 装配降级单测（） */
+/** ExtremeThresholdAdvisor 纯函数 + 装配降级单测 */
 class ExtremeThresholdAdvisorTest {
 
     private static String advise(int fatigue, int moodValue, int affection,
@@ -32,7 +32,7 @@ class ExtremeThresholdAdvisorTest {
     }
 
     @Test
-    @DisplayName("深夜困倦：insult 封闸但 praise 放宽（深夜 Emo 人性）")
+    @DisplayName("深夜困倦：insult 封闸但 praise 放宽（深夜人设）")
     void sleepyDeepNightAsymmetric() {
         String out = advise(80, 60, 2000, false, 2, 1);
         assertTrue(out.contains("懒得吵架"));

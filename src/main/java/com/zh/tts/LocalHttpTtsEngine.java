@@ -16,7 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 本地 HTTP TTS 引擎（P5，）——对接 <b>GPT-SoVITS v2 API</b>
+ * 本地 HTTP TTS 引擎（P5）——对接 <b>GPT-SoVITS v2 API</b>
  * <p>
  * 端点：{@code POST {ttsLocalUrl}/tts}（配置里只填到端口也行，{@link #resolveEndpoint(String)} 自动补 {@code /tts}）。
  * <p>
@@ -28,11 +28,11 @@ import java.util.Map;
  *   <li>{@code text_lang} / {@code prompt_lang} —— 本机统一 {@code zh}。</li>
  * </ul>
  * <p>
- * 响应：v2 直接回二进制音频（本引擎请求 {@code media_type=wav}，2026-11-03 起，此前 ogg 桌宠端播不出），
+ * 响应：v2 直接回二进制音频（本引擎请求 {@code media_type=wav}），
  * 落盘扩展名由 {@link TtsHttpSupport#detectExtension} 按魔数决定，
  * 因此产出的文件可以被 {@code MessageHandler#sendVoice} 直接 base64 成 {@code [CQ:record]} 发出。
  * <p>
- * <b>参数与网页端完全对齐</b>（2026-11-02，网页实测声音完美）：{@code text_split_method=cut1}
+ * <b>参数与网页端完全对齐</b>，网页实测声音完美）：{@code text_split_method=cut1}
  * （「凑四句一切」）+ {@code temperature=1.0} + {@code top_k=15} + {@code top_p=1.0} +
  * {@code speed_factor=1.0} + {@code fragment_interval=0.3}。这些值就是 GPT-SoVITS v2 API
  * 与网页端面板的默认值，别再自行改成 0.6/10/0.8 之类的"优化值"。
@@ -99,7 +99,7 @@ public class LocalHttpTtsEngine implements TtsEngine {
     static final int CONNECT_TIMEOUT_MS = 10_000;
 
     /**
-     * 请求的音频容器。2026-11-03 由 ogg 改回 wav：ogg 虽只有 1/15 体积，
+     * 请求的音频容器。 由 ogg 改回 wav：ogg 虽只有 1/15 体积，
      * 但 Windows Media Foundation 默认不解 ogg/vorbis，桌宠 QMediaPlayer 播不出声音；
      * wav 全平台通吃（QQ 语音 base64 后 100KB 量级 / 通话几百 KB，均在可接受范围）。
      */
@@ -109,7 +109,7 @@ public class LocalHttpTtsEngine implements TtsEngine {
     private final QQBotProperties bot;
     private final ObjectMapper mapper = new ObjectMapper();
 
-    /** 客户端缓存（2026-11-05 加固）：readTimeout 热更变化时才重建 */
+    /** 客户端缓存 加固）：readTimeout 热更变化时才重建 */
     private volatile OkHttpClient cachedClient;
     private volatile int cachedReadTimeout = -1;
 
@@ -134,7 +134,7 @@ public class LocalHttpTtsEngine implements TtsEngine {
             TtsLocalPresets.RefPreset preset =
                     TtsLocalPresets.pick(TtsLocalPresets.parse(tts.getLocalPresets()), request.emotion());
             if (preset != null && looksLikeAudioPath(preset.voice())) {
-                // 情绪命中预设池（2026-11-06）：换参考音频 + 换台词，一预设一个音色情绪
+                // 情绪命中预设池：换参考音频 + 换台词，一预设一个音色情绪
                 refAudio = preset.voice().trim();
                 prompt = (preset.prompt() == null || preset.prompt().isBlank())
                         ? promptText() : preset.prompt().trim();
@@ -156,7 +156,7 @@ public class LocalHttpTtsEngine implements TtsEngine {
 
             Map<String, Object> body = buildBody(request, refAudio, prompt);
             int readTimeout = Math.max(READ_TIMEOUT_MS, tts.getTimeoutMs());
-            // 客户端缓存（2026-11-05 加固）：只在 readTimeout 变化时重建，不每次合成新建连接池
+            // 客户端缓存 加固）：只在 readTimeout 变化时重建，不每次合成新建连接池
             if (cachedClient == null || cachedReadTimeout != readTimeout) {
                 cachedClient = TtsHttpSupport.newClient(CONNECT_TIMEOUT_MS, readTimeout);
                 cachedReadTimeout = readTimeout;
@@ -231,8 +231,8 @@ public class LocalHttpTtsEngine implements TtsEngine {
     /**
      * 参考音频绝对路径：{@code ttsLocalVoice}（后台配置的本地路径）是<b>最高优先级</b>。
      * <p>
-     * 只有配置不是音频路径（为空/误填云端音色名）时，才退回 {@code request.voice()} 里
-     * "看起来像音频文件路径"的值；两者都不是路径 → null，调用方降级纯文本，不去打注定 400 的请求。
+     * 只有配置不是音频路径（为空/误填云端音色名）时，才退回 {@code request.voice} 里
+     * "看起来像音频文件路径"的值；都不是路径时返回 null，调用方降级纯文本。
      */
     static String resolveRefAudio(String voice, String configured) {
         if (looksLikeAudioPath(configured)) {

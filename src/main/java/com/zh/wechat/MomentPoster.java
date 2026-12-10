@@ -11,12 +11,12 @@ import org.springframework.stereotype.Component;
 /**
  * 微信朋友圈发表器。
  * <p>
- * 三条触发路径共用：主人指令 / 聊天中 [moment] 标签自决 / 定时任务。
+ * 三条触发路径共用：用户指令 / 聊天中 [moment] 标签自决 / 定时任务。
  * 自决路径过 {@link QzoneGate}（channel=moment，独立日上限，不过免打扰）；
- * 主人指令不过闸。发表成功写 event 记忆（感知闭环，记忆写到 QQ 主人名下，
+ * 用户指令不过闸。发表成功写 event 记忆（感知闭环，记忆写到 QQ 用户名下，
  * 与 QQ 说说记忆同属"她"的长期记忆体系）。
  * <p>
- * 降级死命令：wechatEnabled=false / 生成失败 / 闸门拦截 / postMoment 失败（新设备
+ * 降级约定：wechatEnabled=false / 生成失败 / 闸门拦截 / postMoment 失败（新设备
  * 登录 1~3 天内朋友圈功能可能受限）→ 记日志返回 false，绝不抛出。
  */
 @Slf4j
@@ -36,7 +36,7 @@ public class MomentPoster {
      * 发表一条朋友圈。
      *
      * @param rawContent 正文（AI 输出统一走 QzoneTexts.normalize 清洗：拒绝词/标签/竖线/截断）
-     * @param via        触发来源（主人指令 / 聊天自决 / 定时自决）
+     * @param via        触发来源（用户指令 / 聊天自决 / 定时自决）
      * @return true = 已发表
      */
     public boolean post(String rawContent, String via) {

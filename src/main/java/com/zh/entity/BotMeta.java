@@ -18,7 +18,7 @@ public class BotMeta {
     private List<MemoryItem> remember;
 
     /**
-     * 本轮要作废的历史记忆序号（2026-12-07）：
+     * 本轮要作废的历史记忆序号：
      * 1-based，对应 Prompt 里【历史记忆】列表的编号；软删（archived=1）保留痕迹，不物理删除。
      * 只在本轮信息明确推翻某条旧记忆时填（如"以前说喜欢猫，现在说不喜欢了"）。
      */

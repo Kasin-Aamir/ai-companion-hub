@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 
 /**
  * 回复解析器（阶段四）：
- * 1. 从模型回复中剥离 <!--BOT_META {...} --> 元数据（主人不可见）
+ * 1. 从模型回复中剥离 <!--BOT_META {...} --> 元数据（用户不可见）
  * 2. 容错解析 JSON（兼容各种模型输出变形）
  * 3. 联动落库：记忆 -> MemoryService，好感度/心情 -> StateManager
  *
@@ -133,7 +133,7 @@ public class ResponseParser {
             // P5：语音参数先取出（纯内存，不涉外部依赖，失败也只丢参数不影响正文）
             com.zh.tts.TtsParam ttsParam = com.zh.tts.TtsParam.fromMeta(meta.getTts());
 
-            // 2026-12-07 supersede：先取本轮「编号 → id」映射再归档。
+            //  supersede：先取本轮「编号 → id」映射再归档。
             // 顺序不能反——saveMemories 会清检索缓存，之后就拿不到编号映射了。
             // 先归档后写入：旧记忆已被推翻，新记忆紧接着补上，避免两条并存的窗口期。
             int archived = 0;

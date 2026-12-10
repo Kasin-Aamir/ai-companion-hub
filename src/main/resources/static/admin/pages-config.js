@@ -1,5 +1,5 @@
 /* ============================================================
- * 幽幽后台 - 配置页（描述符驱动，字段只声明一次）
+ * 机器人后台 - 配置页（描述符驱动，字段只声明一次）
  * 页面注册到 window.YYPages，键名 = 侧边栏菜单 index（app.js 按 :is 渲染）
  * ============================================================ */
 
@@ -35,7 +35,7 @@ window.adminFetch = function (url, opts) {
         return res;
     });
 };
-/* 密钥缺失时弹 Element 输入框（替代浏览器 prompt；带迷你幽幽点缀，图挂了自动隐身不破版） */
+/* 密钥缺失时弹 Element 输入框（替代浏览器 prompt；带迷你机器人点缀，图挂了自动隐身不破版） */
 window.ensureAdminKey = function () {
     if (YYState.adminKey) return Promise.resolve(YYState.adminKey);
     const msg = '<div style="display:flex;gap:12px;align-items:center;">'
@@ -151,7 +151,7 @@ window.YYPages.ai = simplePage([
     P('adminKey', '后台访问密钥 (adminKey)', '设置后打开后台首次访问需输入此密钥', '公网部署必填；留空=不校验，仅限本机调试')
 ]);
 
-/* 字段表在定义期 collect（boot 依赖键清单），data() 只做引用 */
+/* 字段表在定义期 collect（boot 依赖键清单），data 只做引用 */
 const ACC_BASE = collect([
     F('masterJob', '主人的职业/身份', '如：程序员、大学生、考研党、医生...'),
     F('selfQq', '机器人 QQ 号 *', '你的机器人小号'),
@@ -556,7 +556,7 @@ window.YYPages.wechat = {
       </div>`
 };
 
-/* 趣味小指令页（§15，2026-11-06）：今日运势 + 今天吃什么 + 骰子/猜拳 */
+/* 趣味小指令页（§15今日运势 + 今天吃什么 + 骰子/猜拳 */
 window.YYPages.fun = simplePage([
     SW('fortuneEnabled', '趣味指令总开关', 'false', '管今日运势/今天吃什么/掷骰子/石头剪刀布；关闭时这些消息不消费、自然走 AI 聊天回复'),
     TA('foodList', '「今天吃什么」候选名单', '麻辣烫,火锅,拉面,饺子', '逗号/顿号/分号分隔；留空=指令不触发自然回落 AI；同人同天答案恒定，"换一个"重摇换一家'),

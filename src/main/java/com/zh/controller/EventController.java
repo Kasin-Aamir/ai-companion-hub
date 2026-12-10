@@ -36,7 +36,7 @@ public class EventController {
         String type = payload != null ? payload.getOrDefault("type", "unknown") : "unknown";
         String extraInfo = payload != null ? payload.getOrDefault("info", "") : "";
 
-        // 事件幂等（2026-12-02）：鉴权≠幂等，上位机网络重试会原样重发同一事件。
+        // 事件幂等：鉴权≠幂等，上位机网络重试会原样重发同一事件。
         // 请求带 id 字段 → 用 id 做幂等键（首选，传输层唯一标识）；
         // 没带 → type+内容指纹兜底（10 分钟窗口内的同内容重发视为重复，过期自动放行）。
         String eventId = payload != null ? payload.get("id") : null;
@@ -100,7 +100,7 @@ public class EventController {
 
         // 🚨 核心修改：不要自己正则过滤、不要自己调 sender。
         // 直接全部扔给 messageHandler.sendReply！它内部会自动拆句、去标签、发语音、发图！
-        // 主动事件没有群上下文，一律按私聊发给主人。
+        // 主动事件没有群上下文，一律按私聊发给用户。
         messageHandler.sendReply(ChatSession.ofPrivate(bot.getMasterQq()), aiResult, false);
 
         // P3：事件通道与主动消息共用同一个日上限池，发送后记账

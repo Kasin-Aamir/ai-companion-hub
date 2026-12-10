@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 桌宠屏幕偷看：桌宠截屏 → 视觉模型读屏 → 幽幽吐槽 → 桌宠气泡。
+ * 桌宠屏幕偷看：桌宠截屏 → 视觉模型读屏 → 机器人吐槽 → 桌宠气泡。
  * <p>
  * 复用 {@code AIService.getVisionReply}（data URI 直传，视觉描述后走 proactive 生成链，
  * 历史与记忆与聊天共用）；推送复用 {@link PetPushService#onReply}（气泡 + 状态同步）。

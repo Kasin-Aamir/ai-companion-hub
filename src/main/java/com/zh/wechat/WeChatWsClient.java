@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 协议方标准收消息方式是 WS 常驻连接（{@code /ws/GetSyncMsg?key=<token>}，握手已实测 101）。
  * <p>
  * 断线自动重连（指数退避）；token 变更时自动重连到新设备会话。
- * 降级死命令：WS 断开/消息解析失败只记日志，绝不影响 QQ 主流程。
+ * 降级约定：WS 断开/消息解析失败只记日志，绝不影响 QQ 主流程。
  */
 @Slf4j
 @Component
@@ -36,7 +36,7 @@ public class WeChatWsClient {
         this.service = service;
     }
 
-    /** 启动引导：enabled 且有 token 时建连；之后由 monitor() 保活 */
+    /** 启动引导：enabled 且有 token 时建连；之后由 monitor 保活 */
     public void connectIfReady() {
         if (!bot.isWechatEnabled()) {
             return;

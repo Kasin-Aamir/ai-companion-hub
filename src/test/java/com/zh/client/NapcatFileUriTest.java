@@ -8,8 +8,8 @@ import org.junit.jupiter.api.condition.OS;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * file:// URI 构建单测（，2026-11-06 实锤后补）：
- * File.toURI() 的单斜杠形态（file:/D:/...）NapCat 解析不了会静默丢弃，
+ * file:// URI 构建单测（实测后补）：
+ * File.toURI 的单斜杠形态（file:/D:/...）NapCat 解析不了会静默丢弃，
  * 必须产出三斜杠 + canonical（无 /./ 段）的 file:///D:/... 形态。
  */
 class NapcatFileUriTest {

@@ -6,7 +6,7 @@ import com.zh.handler.ReplyTagParser;
  * 说说/朋友圈文本纯函数工具。
  * <p>
  * 把「AI 是否愿意发」和「AI 给的正文」的判定收敛到一处，
- * 定时任务、主人指令、[zone] 标签三条触发路径共用，避免行为漂移。
+ * 定时任务、用户指令、[zone] 标签三条触发路径共用，避免行为漂移。
  */
 public final class QzoneTexts {
 

@@ -16,7 +16,7 @@ import java.util.List;
  * 群消息约定（微信协议通用）：From 是 {@code xxx@chatroom}，content 形如
  * {@code "发送者wxid:消息正文"}（冒号+换行分隔）。
  * <p>
- * 2026-11-03 由 Gewechat 回调解析器平移改造（响应外层从回调 JSON 变为
+ *  由 Gewechat 回调解析器平移改造（响应外层从回调 JSON 变为
  * {@code {Code, Data:{AddMsgs:[...]}}}），解包/群聊/@ 判定逻辑不变。
  */
 public class WeChatMsgParser {
@@ -43,7 +43,7 @@ public class WeChatMsgParser {
 
     /**
      * 解析一次 HttpSyncMsg 响应，返回其中的文本消息列表。
-     * 结构防御式兼容（2026-11-03 实测 Data 直接是数组）：{@code Data:[...]}（实测形态）/
+     * 结构防御式兼容 实测 Data 直接是数组）：{@code Data:[...]}（实测形态）/
      * {@code Data.AddMsgs:[...]} / 顶层 {@code AddMsgs:[...]}；空响应/坏 JSON 返回空列表。
      */
     public List<WeChatMsg> parse(String raw) {
@@ -71,13 +71,13 @@ public class WeChatMsgParser {
                 }
             }
         } catch (Exception ignored) {
-            // 坏 JSON 一律返回已解析部分（降级死命令）
+            // 坏 JSON 一律返回已解析部分（降级约定）
         }
         return out;
     }
 
     /** 解析单条消息：非文本/自己发的/群聊未被 @ 返回 null。
-     *  私聊不再校验收件人（2026-11-03）：用户常把微信号别名填进 selfWxid，硬匹配会把消息全丢；
+     *  私聊不再校验收件人：用户常把微信号别名填进 selfWxid，硬匹配会把消息全丢；
      *  改为记录 toWxid 由 Service 自动学习修正。 */
     private WeChatMsg parseOne(JsonNode data) {
         try {
@@ -111,7 +111,7 @@ public class WeChatMsgParser {
                 }
             }
 
-            // 剥掉群聊 @ 前缀（"@幽幽 " 之类），给 AI 干净的输入
+            // 剥掉群聊 @ 前缀（"@机器人 " 之类），给 AI 干净的输入
             content = stripAtPrefix(content);
             return new WeChatMsg(msgId, from, sender, to, content, group, group);
         } catch (Exception e) {

@@ -7,10 +7,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * 桌宠事件编解码器（纯函数，无 IO）。
  * <p>
  * QQbot → Pet 出站事件：message / reply / proactive / state / pong；
- * Pet → QQbot 入站命令：poke（= 主人戳幽幽）/ ping。
+ * Pet → QQbot 入站命令：poke（= 用户戳机器人）/ ping。
  * 协议为 {@code {"type":...}} JSON，预留 {@code call} 等后续事件类型扩展位（本期不实现）。
  * <p>
- * 降级死命令：encode / decode 任何异常都由调用方吞掉，绝不影响聊天主流程。
+ * 降级约定：encode / decode 任何异常都由调用方吞掉，绝不影响聊天主流程。
  */
 public class PetEventCodec {
 
@@ -123,7 +123,7 @@ public class PetEventCodec {
         return node.toString();
     }
 
-    /** 幽幽观看动态：media-agent 每批观看摘要到达时推给桌宠做"一起看"反应 */
+    /** 机器人观看动态：media-agent 每批观看摘要到达时推给桌宠做"一起看"反应 */
     public static String mediaWatch(String platform, int count, String title) {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("type", "media_watch");

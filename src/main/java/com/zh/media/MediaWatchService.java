@@ -9,13 +9,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 媒体观看摘要处理：media-agent 上报「幽幽刚刷到什么」→ 走幽幽人格转述 → 私聊发给主人。
+ * 媒体观看摘要处理：media-agent 上报「机器人刚刷到什么」→ 走机器人人格转述 → 私聊发给用户。
  * <p>
  * 复用外部事件通道（EventController）同一套规矩：LLM 转述前先过 {@code ProactiveGate}
  * 日上限（与主动消息共用一个池），发送走 {@code MessageHandler.sendReply}
  * （内部自动拆句/去标签/发语音，此处绝不自己正则过滤、不自己调 sender）。
  * <p>
- * 降级死命令：任何异常只记 warn 后丢弃，绝不抛回 WS 线程、绝不阻塞聊天主流程；
+ * 降级约定：任何异常只记 warn 后丢弃，绝不抛回 WS 线程、绝不阻塞聊天主流程；
  * mediaEnabled=false 时整体短路。LLM 调用是重活，单独单线程池跑，不占 WS 线程。
  */
 @Slf4j
@@ -78,8 +78,8 @@ public class MediaWatchService {
     }
 
     /**
-     * 主人私信点单分享（P1-6）：**口头指定=额度超限也放行**（2026-11-05 主人定案：
-     * 额度耗尽只限制自主操作，主人开口就是授权）；计数照记不洗账。
+     * 用户私信点单分享（P1-6）：**口头指定=额度超限也放行** 用户定案：
+     * 额度耗尽只限制自主操作，用户开口就是授权）；计数照记不洗账。
      * 自主分享（摘要"即时分享候选"路径）仍走硬额度闸，不受本方法影响。
      */
     public boolean shareOnRequest(String platform) {
@@ -103,9 +103,9 @@ public class MediaWatchService {
     }
 
     /**
-     * 点单分享收尾（P1-6，2026-11-05 主人要求"分享的应该是她觉得有意思的"）：
-     * agent 分享完回执标题/作者 → ①写观看记忆（主人之后问"刚分享的视频"她有的聊）
-     * ②AI 按幽幽口吻生成"为什么想分享"的一两句评语下发私信 ③评语写进 chat:history。
+     * 点单分享收尾（P1-6，用户要求"分享的应该是她觉得有意思的"）：
+     * agent 分享完回执标题/作者 → ①写观看记忆（用户之后问"刚分享的视频"她有的聊）
+     * ②AI 按机器人口吻生成"为什么想分享"的一两句评语下发私信 ③评语写进 chat:history。
      * 不再走分享额度闸（卡片本身的额度在 shareOnRequest 已扣）；失败也记记忆不评语。
      */
     public void handleShareDone(String platform, List<MediaEventCodec.MediaVideo> videos, String note) {
@@ -126,7 +126,7 @@ public class MediaWatchService {
                 log.info("📺 点单分享卡片未发出（面板失败），只记记忆不评语：《{}》", v.title());
                 return;
             }
-            // 幽幽评语：保持正常两三句的篇幅（2026-11-06 主人要求：内容别压成一句，
+            // 机器人评语：保持正常两三句的篇幅 用户要求：内容别压成一句，
             // 而是"分段发"）——sendDmSegmented 按句拆成多条消息
             String prompt = "你刚刚在抖音看完《" + v.title() + "》（作者：" + v.author()
                     + "），觉得有意思，已经用分享面板把这张视频卡片发给了主人。"
@@ -151,8 +151,8 @@ public class MediaWatchService {
     }
 
     /**
-     * 主人私信点单评论（P3）：口头指定=额度超限也放行（同 shareOnRequest 语义），
-     * 计数照记。10 分钟硬间隔保留（防手滑连发两条公开评论）。
+     * 用户私信点单评论（P3）：口头指定=额度超限也放行（同 shareOnRequest 语义），
+     * 计数照记。10 分钟硬间隔保留（防误操作连发两条公开评论）。
      */
     public boolean commentOnRequest(String platform) {
         long now = System.currentTimeMillis();
@@ -174,8 +174,8 @@ public class MediaWatchService {
     }
 
     /**
-     * 点单评论两阶段收尾（P3）：candidate→AI 生成幽幽风一句评语下发发布；
-     * done→写记忆+聊天历史（failed→私信告诉主人没发出去，不重试——公开行为宁少勿双发）。
+     * 点单评论两阶段收尾（P3）：candidate→AI 生成机器人风一句评语下发发布；
+     * done→写记忆+聊天历史（failed→私信告诉用户没发出去，不重试——公开行为宁少勿双发）。
      * 评论额度在 commentOnRequest 只记"请求"，实际发出在 done 记账（失败不占日配额）。
      */
     public void handleCommentEvent(String platform, List<MediaEventCodec.MediaVideo> videos,
@@ -232,7 +232,7 @@ public class MediaWatchService {
         }
     }
 
-    /** 评论记忆：主人之后翻评论区/聊起这条视频她有据可查 */
+    /** 评论记忆：用户之后翻评论区/聊起这条视频她有据可查 */
     private void rememberComment(String platform, MediaEventCodec.MediaVideo v, String comment) {
         try {
             String content = "幽幽在" + platform + "看完《" + v.title() + "》"
@@ -266,7 +266,7 @@ public class MediaWatchService {
     }
 
     /**
-     * 抖音私信分段发（2026-11-06 主人要求）：按句切分、单段 ≤40 字、最多 4 段，
+     * 抖音私信分段发 用户要求）：按句切分、单段 ≤40 字、最多 4 段，
      * 逐段下发（agent 动作队列串行打字，节奏自然像人连着发几条）。
      */
     private void sendDmSegmented(String text) {
@@ -289,15 +289,15 @@ public class MediaWatchService {
 
     private void doHandle(String platform, List<MediaEventCodec.MediaVideo> videos, String note) {
         try {
-            // 分享闸门（P0 实测被主人投诉刷屏）：只有真看完（≥60% 播放进度）才值得开口。
+            // 分享闸门（P0 实测被用户投诉刷屏）：只有真看完（≥60% 播放进度）才值得开口。
             // 时长未知（durationSec=0）时看观看秒数兜底。
             MediaEventCodec.MediaVideo picked = pickShareWorthy(videos);
 
-            // P2.5 记忆瘦身：只把"真看完"的那条写进记忆库——垃圾视频标题不进记忆，
-            // 之后主人聊起来召回的也是她真看过想说的内容（主人 2026-11-04 明确要求）
+            // P2.5 记忆瘦身：只把"真看完"的那条写进记忆库——低质视频标题不进记忆，
+            // 之后用户聊起来召回的也是她真看过想说的内容（用户  明确要求）
             rememberWatch(platform, picked, videos.size());
 
-            // P4 桌宠联动：幽幽在刷什么第一时间告诉桌宠（放在分享闸门前——
+            // P4 桌宠联动：机器人在刷什么第一时间告诉桌宠（放在分享闸门前——
             // 桌宠的"一起看"反应不占分享配额，也不被 30 分钟间隔拦住）
             try {
                 petPushService.onMediaWatch(platform, videos.size(),
@@ -311,7 +311,7 @@ public class MediaWatchService {
                 return;
             }
             // 频率上限：日配额 + 最小间隔（P2 额度体系，bot-config.json 可配热更）。
-            // ⚠️「即时分享候选」也不得绕过本闸（2026-11-04 真机事故：绕过后每条短视频都
+            // ⚠️「即时分享候选」也不得绕过本闸 真机事故：绕过后每条短视频都
             // 触发分享=疯狂刷屏）。urgent 只代表"卡片时序可行"，能不能开口仍由额度闸决定。
             boolean urgent = note != null && note.contains("即时分享候选") && videos.size() == 1;
             long now = System.currentTimeMillis();
@@ -328,7 +328,7 @@ public class MediaWatchService {
                 return;
             }
 
-            // 摘要转发=幽幽主动分享，与主动消息/外部事件共用日上限池（渠道化锚定：media:*）
+            // 摘要转发=机器人主动分享，与主动消息/外部事件共用日上限池（渠道化锚定：media:*）
             var gate = proactiveGate.checkDailyLimitOnly(bot.getMasterQq(), "media:" + platform);
             if (!gate.allow()) {
                 log.info("🚫 媒体摘要被日上限拦下（{}），本次跳过", gate.reason());
@@ -350,7 +350,7 @@ public class MediaWatchService {
             log.info("📺 已分享给主人（{}）：《{}》", platform, picked.title());
             rememberShareToHistory(aiResult.text());
             if (urgent) {
-                // agent 正原地等卡片动作（20s 窗口）：toName 留空让 agent 用配置里的主人昵称
+                // agent 正原地等卡片动作（20s 窗口）：toName 留空让 agent 用配置里的用户昵称
                 pushService.sendShareVideo(bot.getMediaMasterDouyinId(), "", "");
                 log.info("📺 已下发 dm_share_video（即时分享候选）");
             }
@@ -377,7 +377,7 @@ public class MediaWatchService {
 
     /**
      * 把分享内容同步进对话历史（P0 实测"失忆"根因）：主动分享走 generateProactiveMessage
-     * 不落历史，主人接着问"你刚看啥了"模型看不见这段经历。写一条 assistant=她说出的话，
+     * 不落历史，用户接着问"你刚看啥了"模型看不见这段经历。写一条 assistant=她说出的话，
      * 下次 getAIReply 的上下文里自然衔接。
      */
     private void rememberShareToHistory(String shareText) {
@@ -395,10 +395,10 @@ public class MediaWatchService {
     }
 
     /**
-     * 写一条记忆（学 QzoneAwareness.onPosted）：不写的话主人接着聊时她完全没有
-     * "我刚刷过视频"的经历（P0 实测被主人抓包"怎么一点记忆都没有"）。
-     * P2.5 起**只记真看完的那条**（picked=null 时整批不写）——垃圾视频标题不进记忆库。
-     * 正文带标题关键词，之后主人提到对应视频能召回。
+     * 写一条记忆（学 QzoneAwareness.onPosted）：不写的话用户接着聊时她完全没有
+     * "我刚刷过视频"的经历（P0 实测被用户抓包"怎么一点记忆都没有"）。
+     * P2.5 起**只记真看完的那条**（picked=null 时整批不写）——低质视频标题不进记忆库。
+     * 正文带标题关键词，之后用户提到对应视频能召回。
      */
     private void rememberWatch(String platform, MediaEventCodec.MediaVideo picked, int total) {
         try {

@@ -17,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
  * 本类只做三件事：注册、按回包原文完成 future、移除。超时由调用方用
  * {@code future.orTimeout(...)} 挂上，超时/完成后统一 {@link #remove(String)} 清理。
  * <p>
- * 纯逻辑类（）：无 IO、无 Spring 依赖，配 {@code EchoRegistryTest}。
+ * 纯逻辑类：无 IO、无 Spring 依赖，配 {@code EchoRegistryTest}。
  */
 public class EchoRegistry {
 

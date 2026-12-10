@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * 桌宠 touch 消息不再发 QQ 私聊，改为桌宠本地互动：
  * <ul>
  *   <li>连击模式：点击只累加连击并重置结束定时器，<b>连击停下（petTouchComboEndMs 内无新点击）
- *   才回复一次</b>——连击次数、连击时长、今日累计一起拼进提示词，让幽幽自己区分
+ *   才回复一次</b>——连击次数、连击时长、今日累计一起拼进提示词，让机器人自己区分
  *   单次轻摸和连戳十几下的反应；</li>
  *   <li>回复走 AI（scene=TOUCH，好感度/记忆照常结算）→ 清洗标签 → 推 reply 气泡 →
  *   TTS 合成 → 推 call_voice 语音（口型联动）；不发 QQ 消息。</li>
@@ -135,7 +135,7 @@ public class PetTouchService {
     /** 今日累计 +1（跨天按日期 key 重置），返回累计后的今日次数 */
     private long bumpDaily(String key, long now) {
         long today = now / 86_400_000L; // epochDay，跨天自然换 key
-        // 过期清扫（2026-11-05）：跨天后旧日期条目不再有用，攒多了顺手清掉防无限增长
+        // 过期清扫：跨天后旧日期条目不再有用，攒多了顺手清掉防无限增长
         if (dailyCounters.size() > 256) {
             dailyCounters.values().removeIf(c -> c[0] != today);
         }

@@ -10,9 +10,9 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 /**
- * 桌宠 WebSocket 处理器（端点 /ws/pet，）。
+ * 桌宠 WebSocket 处理器（端点 /ws/pet）。
  * <p>
- * 入站只有 poke（= 主人戳幽幽，复用 NapCat 戳一戳反应链路）与 ping（心跳）；
+ * 入站只有 poke（= 用户戳机器人，复用 NapCat 戳一戳反应链路）与 ping（心跳）；
  * 出站事件全部经 {@link PetPushService}。petEnabled=false 时拒绝新连接。
  */
 @Slf4j
@@ -56,7 +56,7 @@ public class PetWebSocketHandler extends TextWebSocketHandler {
                         session.sendMessage(new TextMessage(PetEventCodec.pong()));
                     }
                 }
-                // 桌宠右键"查看状态"：按需拉取主人最新数值
+                // 桌宠右键"查看状态"：按需拉取用户最新数值
                 case GET_STATE -> pushService.pushStateByUserId(bot.getMasterQq());
                 // 打电话：重活（LLM+TTS）在 PetCallService 单线程里做，这里只投递
                 case CALL_START -> callService.startCall(bot.getMasterQq());

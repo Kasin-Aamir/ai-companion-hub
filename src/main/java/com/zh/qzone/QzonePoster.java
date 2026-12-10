@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * 当前只发纯文字），echo 关联拿回包判定成败。要求 NapCat 版本支持该扩展 API
  * （v4.x，旧版会回 unknown action，按失败降级处理）。
  * <p>
- * 降级死命令：任何异常（连接不可用 / 超时 / retcode 非 0）→ 记日志返回 false，
+ * 降级约定：任何异常（连接不可用 / 超时 / retcode 非 0）→ 记日志返回 false，
  * 绝不抛出阻塞调用方，更不影响聊天主流程。
  */
 @Slf4j

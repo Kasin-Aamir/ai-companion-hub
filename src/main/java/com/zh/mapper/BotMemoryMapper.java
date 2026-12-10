@@ -43,7 +43,7 @@ public interface BotMemoryMapper extends BaseMapper<BotMemory> {
     int archiveDepleted();
 
     /**
-     * 按 id 批量归档（2026-12-07，BOT_META.supersede）：
+     * 按 id 批量归档，BOT_META.supersede）：
      * 模型判定某条旧记忆被本轮信息推翻时软删，保留痕迹不物理删除。
      * 带 user_id 条件，防止跨用户误伤（ids 来自本轮该用户的检索结果）。
      * 注意：不能叫 archiveByIds——下面容量保护已有一个同名方法，
@@ -57,7 +57,7 @@ public interface BotMemoryMapper extends BaseMapper<BotMemory> {
     int archiveSuperseded(@Param("userId") long userId, @Param("ids") List<Long> ids);
 
     /**
-     * 原子写入（2026-12-02 幂等改造）：INSERT ... WHERE NOT EXISTS 把"查重 + 插入"合成一步。
+     * 原子写入 幂等改造）：INSERT ... WHERE NOT EXISTS 把"查重 + 插入"合成一步。
      * 原实现先 selectCount 再 insert，两步之间有竞态——重复消息进 4 线程消息池后可能并发
      * 走到此处，两边都查到 0 然后都插。单条 SQL 内的判断与写入对同行数据是原子的。
      * weight 列可选（P2 DDL 未执行时 weight 为 null，不进 SQL，行为与旧 insert 一致）。
@@ -76,7 +76,7 @@ public interface BotMemoryMapper extends BaseMapper<BotMemory> {
     int insertIfAbsent(@Param("m") BotMemory m);
 
     /**
-     * 批量归档指定记忆（2026-12-02）：软容量保护用。
+     * 批量归档指定记忆：软容量保护用。
      * 原实现在 MemoryService.enforceCapacity 里 forEach + updateById，50 条就是 50 条单行 UPDATE，
      * 且跑在消息线程上；合并成一条 IN 更新。
      */

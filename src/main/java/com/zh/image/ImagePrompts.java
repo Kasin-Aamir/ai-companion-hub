@@ -9,8 +9,8 @@ import java.util.Map;
  * <p>
  * 模型在 [img:selfie:场景] / [meme:表情] 标签里给出的描述是<b>不可信输入</b>：
  * 可能带引号/大括号/换行，甚至试图注入额外标签。这里统一清洗后，
- * 拼上「身份锚定标签」再交给工作流模板 —— 场景词再花哨，幽幽也必须还是幽幽
- * （2026-11-03 实测：不锚定身份时场景词会把标志性哥特裙带跑偏）。
+ * 拼上「身份锚定标签」再交给工作流模板 —— 场景词再花哨，机器人也必须还是机器人
+ *  不锚定身份时场景词会把标志性哥特裙带跑偏）。
  */
 public final class ImagePrompts {
 
@@ -38,7 +38,7 @@ public final class ImagePrompts {
                     + "jpeg artifacts, signature, watermark, blurry, text, error";
 
     /**
-     * 3D 自拍身份锚定（2026-11-05 character-lora-3d LoRA 配方）：
+     * 3D 自拍身份锚定 character-lora-3d LoRA 配方）：
      * ① 去掉 chibi——chibi 是 2D Q 版词，3D 半 Q 配方下与 LoRA 互相拖拽（实测 chibi 在场时
      *    耳夹结构在 0.75 权重就散，去掉后 0.7 稳定）；② 头饰改为结构化空间描述
      *    「耳夹夹住礼帽」，与 v3 训练标注同款句式；③ 加黑色蝴蝶结（v2 数据集图全带）。
@@ -56,7 +56,7 @@ public final class ImagePrompts {
     private static final int MAX_TAGS_LEN = 200;
 
     /**
-     * 情绪联动（2026-11-03 用户确认）：聊天情绪标签 [happy]/[angry]/... 直接决定照片表情。
+     * 情绪联动 用户确认）：聊天情绪标签 [happy]/[angry]/... 直接决定照片表情。
      * 取值与 {@code ReplyTagParser.EMOTIONS} 白名单一一对应；daily 不指定（走表情池随机）。
      */
     static final Map<String, String> EMOTION_EXPRESSIONS = Map.of(
@@ -69,7 +69,7 @@ public final class ImagePrompts {
     );
 
     /**
-     * 场景词里出现这些服饰关键词时认为模型指定了换装：跳过哥特裙锚定（2026-11-03 实测
+     * 场景词里出现这些服饰关键词时认为模型指定了换装：跳过哥特裙锚定 实测
      * 换装可行——身份锚定在，服饰词随便换；不检测就会「指定和服还渗回哥特裙」）。
      */
     private static final List<String> OUTFIT_KEYWORDS = List.of(
@@ -80,7 +80,7 @@ public final class ImagePrompts {
     );
 
     /**
-     * 节日自动换装池（2026-11-03 用户确认）：标签没指定服饰时按日期换装，平时哥特裙。
+     * 节日自动换装池 用户确认）：标签没指定服饰时按日期换装，平时哥特裙。
      * 只挑实测/低风险款；头饰不参与节日（果冻耳夹帽是身份锚点，用户最在意，绝不换）。
      *
      * @return 节日服饰词；非节日返回 null（用默认哥特裙）
@@ -101,7 +101,7 @@ public final class ImagePrompts {
     }
 
     /**
-     * 表情包背景池（2026-11-03 用户确认扩容）：斗图背景不再永远一个灰白底。
+     * 表情包背景池 用户确认扩容）：斗图背景不再永远一个灰白底。
      * 只收 danbooru 高频简单背景，不抢主体戏。
      */
     static final List<String> MEME_BACKGROUNDS = List.of(
@@ -125,7 +125,7 @@ public final class ImagePrompts {
     }
 
     /**
-     * 自拍默认表情池（2026-11-03 用户反馈"都是一个表情"）：模型没给表情词时随机抽一个。
+     * 自拍默认表情池 用户反馈"都是一个表情"）：模型没给表情词时随机抽一个。
      * 只收 ComfyUI 实测生效项——复杂手势（挥手/比✌/抱臂/wink）anything-v5 基本忽略，不浪费提示词。
      */
     static final List<String> DEFAULT_EXPRESSIONS = List.of(
@@ -144,7 +144,7 @@ public final class ImagePrompts {
     );
 
     /**
-     * 自拍默认场景池（2026-11-03 用户反馈"背景太单调"）：模型没给场景时随机抽一个，
+     * 自拍默认场景池 用户反馈"背景太单调"）：模型没给场景时随机抽一个，
      * 不再回落光秃秃的白底。danbooru 风格短语，与服饰锚定不冲突。
      */
     static final List<String> DEFAULT_SCENES = List.of(
@@ -168,7 +168,7 @@ public final class ImagePrompts {
     }
 
     /**
-     * 自拍（情绪联动版，2026-11-03）：聊天情绪标签直接决定照片表情。
+     * 自拍（情绪联动版聊天情绪标签直接决定照片表情。
      * 优先级：场景词自带表情 &gt; 情绪标签映射 &gt; 表情池随机。
      *
      * @param sceneTags 模型给的场景/表情/服饰描述，可为空
@@ -179,7 +179,7 @@ public final class ImagePrompts {
     }
 
     /**
-     * 3D 自拍组装（2026-11-05）：与 2D 同一套场景/服饰/表情逻辑，仅身份锚定换成
+     * 3D 自拍组装：与 2D 同一套场景/服饰/表情逻辑，仅身份锚定换成
      * {@link #IDENTITY_3D}（去 chibi + 结构化头饰）。配套 selfie_3d.json 模板
      * （character-lora-3d LoRA @0.7）与 {@link #NEGATIVE_3D}（经 {@link #negativeFor} 按模板名注入）。
      *
@@ -200,7 +200,7 @@ public final class ImagePrompts {
 
     /** 自拍组装本体（2D/3D 共用）：identity 是唯一分叉点 */
     private static String composeSelfieWith(String identity, String sceneTags, String emotion) {
-        // upper body 半身构图（2026-11-03 用户反馈：full body 下 chibi 腿画不对，改半身藏拙）
+        // upper body 半身构图 用户反馈：full body 下 chibi 腿画不对，改半身藏拙）
         String scene = sanitize(sceneTags);
         if ("smile".equals(scene)) {
             // 模型没给场景：随机抽默认场景，避免白底单调（背景随机性交给调用方 seed）
@@ -238,7 +238,7 @@ public final class ImagePrompts {
      */
     public static String composeMeme(String expressionTags) {
         String expr = sanitize(expressionTags);
-        // 模型没指定背景时从背景池随机抽（2026-11-03 扩容：不再永远一个底色）
+        // 模型没指定背景时从背景池随机抽 扩容：不再永远一个底色）
         String background = mentionsBackground(expr) ? expr + ", " + QUALITY
                 : expr + ", " + MEME_BACKGROUNDS.get(java.util.concurrent.ThreadLocalRandom.current()
                         .nextInt(MEME_BACKGROUNDS.size())) + ", " + QUALITY;

@@ -3,7 +3,7 @@ package com.zh.agent.component;
 import com.zh.entity.BotState;
 
 /**
- * 状态翻译器（P1 纯函数，）
+ * 状态翻译器（P1 纯函数）
  * <p>
  * 好感度 11 档 + 疲劳 4 档 + 心情 → Prompt 注入文案。
  * 铁律（验收标准 -1）：输出<b>不含任何好感度/疲劳度数字</b>，只有等级词与语气描述。
@@ -25,7 +25,7 @@ public class StateTranslator {
             {"永恒", "你已经是她世界的默认设置，嫌弃是她表达爱的方式"}
     };
 
-    /** 好感度 → 等级（0-10，每 1000 分一档） */
+    /** 好感度 → 等级（，每 1000 分一档） */
     public static int levelOf(int affection) {
         return Math.min(10, Math.max(0, affection) / 1000);
     }
@@ -41,7 +41,7 @@ public class StateTranslator {
         return "【当前关系：" + LEVELS[lv][0] + "】" + LEVELS[lv][1] + "。";
     }
 
-    /** 疲劳档：0-19 精神 / 20-49 正常 / 50-74 犯困 / 75+ 睁不开眼 */
+    /** 疲劳档：0-19 精神 /  正常 /  犯困 / 75+ 睁不开眼 */
     public static String fatigueWord(int fatigue) {
         if (fatigue < 0) return "未知";
         if (fatigue < 20) return "精神饱满";

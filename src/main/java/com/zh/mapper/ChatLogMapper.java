@@ -17,7 +17,7 @@ public interface ChatLogMapper extends BaseMapper<ChatLog> {
             + "GROUP BY d ORDER BY d")
     List<Map<String, Object>> selectDailyCounts(@Param("userId") long userId, @Param("days") int days);
 
-    /** 按小时消息量（仪表盘活跃时段分布）：h 为 0-23 */
+    /** 按小时消息量（仪表盘活跃时段分布）：h 为  */
     @Select("SELECT HOUR(create_time) AS h, COUNT(*) AS c "
             + "FROM chat_log WHERE user_id = #{userId} GROUP BY h ORDER BY h")
     List<Map<String, Object>> selectHourCounts(@Param("userId") long userId);

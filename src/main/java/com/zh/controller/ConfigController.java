@@ -72,7 +72,7 @@ public class ConfigController {
 
             result.put("success", true);
             result.put("msg", "配置保存成功！且已即时生效。");
-            // 只记字段名不记值：bot-config.json 里有各类密钥，打全量值会泄漏进日志（2026-11-04 加固）
+            // 只记字段名不记值：bot-config.json 里有各类密钥，打全量值会泄漏进日志 加固）
             log.info("✅ 后台配置已更新并应用: submitted={} merged={}", newConfig.size(), merged.size());
         } catch (Exception e) {
             result.put("success", false);
@@ -82,11 +82,11 @@ public class ConfigController {
     }
 
     /**
-     * 原子写配置（2026-12-02 修复）。
+     * 原子写配置 修复）。
      * <p>
      * 原实现 {@code mapper.writeValue(file, merged)} 直接覆盖 bot-config.json：
      * 写到一半进程崩溃/断电 → 文件是半截 JSON，下次启动 initConfig 解析失败，
-     * <b>整份配置（含密钥、QQ 号、TTS 地址）静默回落默认值</b>，机器人直接失联。
+     * <b>整份配置（含密钥、QQ 号、TTS 地址）静默回落默认值</b>，机器人整体不可用。
      * <p>
      * 现在写同目录 .tmp，再 ATOMIC_MOVE 覆盖。失败时清理临时文件，原文件保持不变。
      */
@@ -144,11 +144,11 @@ public class ConfigController {
             llmProperties.setModel(config.get("model"));
         }
 
-        // 🚨 核心修复：TTS 语音配置的注入！！！
+        // 🚨 核心TTS 语音配置的注入！！！
         if (config.containsKey("ttsKey") && !config.get("ttsKey").isBlank()) {
             ttsProperties.setApiKey(config.get("ttsKey"));
         }
-        // TTS 三引擎（P5，）：ttsMode 热切换 + 各引擎地址/音色，全部可配、非法值静默忽略
+        // TTS 三引擎（P5）：ttsMode 热切换 + 各引擎地址/音色，全部可配、非法值静默忽略
         if (config.containsKey("ttsMode") && !config.get("ttsMode").isBlank()) {
             String mode = config.get("ttsMode").trim().toLowerCase();
             if ("cloud".equals(mode) || "local".equals(mode) || "preset".equals(mode)) {
@@ -172,12 +172,12 @@ public class ConfigController {
             ttsProperties.setLocalVoice(config.get("ttsLocalVoice").trim());
         }
         // 本地参考文本（GPT-SoVITS prompt_text）：换参考音频后可直接在后台改，无需改代码
-        // 2026-12-02 修复：只判 containsKey 不判 null，配置里写成 "ttsLocalPrompt": null 时
-        // .trim() 直接 NPE（启动期 initConfig 会整段失败）
+        //  只判 containsKey 不判 null，配置里写成 "ttsLocalPrompt": null 时
+        // .trim 直接 NPE（启动期 initConfig 会整段失败）
         if (config.containsKey("ttsLocalPrompt") && config.get("ttsLocalPrompt") != null) {
             ttsProperties.setLocalPromptText(config.get("ttsLocalPrompt").trim());
         }
-        // 参考音频预设池（2026-11-06）：字符串原样透传，解析在 LocalHttpTtsEngine/TtsLocalPresets 里做
+        // 参考音频预设池：字符串原样透传，解析在 LocalHttpTtsEngine/TtsLocalPresets 里做
         if (config.containsKey("ttsLocalPresets")) {
             String presets = config.get("ttsLocalPresets");
             ttsProperties.setLocalPresets(presets == null ? "" : presets.trim());
@@ -190,7 +190,7 @@ public class ConfigController {
         }
         applyInt(config, "ttsTimeoutMs", ttsProperties::setTimeoutMs);
 
-        // NapCat WS 地址（ 外部地址可配；2026-11-03 3001 落入系统保留端口区间后改 4100）
+        // NapCat WS 地址（外部地址可配；3001 落入系统保留端口区间，故用 4100）
         if (config.containsKey("napcatUrl") && !config.get("napcatUrl").isBlank()) {
             botProperties.setNapcatUrl(config.get("napcatUrl").trim());
         }
@@ -220,7 +220,7 @@ public class ConfigController {
             } catch (NumberFormatException ignored) {
             }
         }
-        // 群聊开关 + 唤醒词（：开关只走 bot-config.json，2026-11-05 自 application.yml 迁入）
+        // 群聊开关 + 唤醒词（开关只走 bot-config.json，自 application.yml 迁入）
         if (config.containsKey("groupChatEnabled") && !config.get("groupChatEnabled").isBlank()) {
             botProperties.setGroupChatEnabled(Boolean.parseBoolean(config.get("groupChatEnabled").trim()));
         }
@@ -228,7 +228,7 @@ public class ConfigController {
             botProperties.setGroupTriggerKeywords(java.util.Arrays.stream(config.get("groupTriggerKeywords").split("[,，]"))
                     .map(String::trim).filter(s -> !s.isEmpty()).toList());
         }
-        // 搜图 API / 自拍关键词（：外部地址可配，2026-11-05 迁入）
+        // 搜图 API / 自拍关键词（外部地址可配，自 MessageHandler 迁入）
         if (config.containsKey("imageSearchApiUrl") && !config.get("imageSearchApiUrl").isBlank()) {
             botProperties.setImageSearchApiUrl(config.get("imageSearchApiUrl").trim());
         }
@@ -246,14 +246,14 @@ public class ConfigController {
             botProperties.setNapcatFileProtocol(Boolean.parseBoolean(config.get("napcatFileProtocol").trim()));
         }
 
-        // 主动消息闸门配置（P0 基础设施，）：非法值静默忽略
+        // 主动消息闸门配置（P0 基础设施）：非法值静默忽略
         applyInt(config, "quietStart", botProperties::setQuietStart);
         applyInt(config, "quietEnd", botProperties::setQuietEnd);
         applyInt(config, "proactiveDailyLimit", botProperties::setProactiveDailyLimit);
         applyInt(config, "activeChatTtlSeconds", botProperties::setActiveChatTtlSeconds);
         applyInt(config, "randomDelayMaxMinutes", botProperties::setRandomDelayMaxMinutes);
 
-        // 万级好感度状态机配置（P1，）：三条限制独立结算，互不混用
+        // 万级好感度状态机配置（P1）：三条限制独立结算，互不混用
         applyInt(config, "initialAffectionMaster", botProperties::setInitialAffectionMaster);
         applyInt(config, "initialAffectionOther", botProperties::setInitialAffectionOther);
         applyInt(config, "affectionStepLimit", botProperties::setAffectionStepLimit);
@@ -304,7 +304,7 @@ public class ConfigController {
         }
         applyInt(config, "qzoneDailyLimit", botProperties::setQzoneDailyLimit);
 
-        // 微信接入（WeChatPadPro，）：开关 + 外部地址可配（）+ adminKey/token 登录流程回填
+        // 微信接入（WeChatPadPro）：开关 + 外部地址可配，adminKey/token 登录流程回填
         if (config.containsKey("wechatEnabled") && !config.get("wechatEnabled").isBlank()) {
             botProperties.setWechatEnabled(Boolean.parseBoolean(config.get("wechatEnabled").trim()));
         }
@@ -324,7 +324,7 @@ public class ConfigController {
             botProperties.setWechatMasterWxid(config.get("wechatMasterWxid").trim());
         }
 
-        // 实时生图：开关 + ComfyUI 地址（）+ 模板目录 + 超时特例
+        // 实时生图：开关 + ComfyUI 地址+ 模板目录 + 超时特例
         if (config.containsKey("imageGenEnabled") && !config.get("imageGenEnabled").isBlank()) {
             botProperties.setImageGenEnabled(Boolean.parseBoolean(config.get("imageGenEnabled").trim()));
         }
@@ -335,7 +335,7 @@ public class ConfigController {
             botProperties.setImageWorkflowDir(config.get("imageWorkflowDir").trim());
         }
         applyInt(config, "imageGenTimeoutMs", botProperties::setImageGenTimeoutMs);
-        // ComfyUI 崩溃自愈（2026-11-06）：开关 + 工作目录
+        // ComfyUI 崩溃自愈：开关 + 工作目录
         if (config.containsKey("comfyuiAutostart") && !config.get("comfyuiAutostart").isBlank()) {
             botProperties.setComfyuiAutostart(Boolean.parseBoolean(config.get("comfyuiAutostart").trim()));
         }
@@ -366,7 +366,7 @@ public class ConfigController {
         applyInt(config, "mediaShareIntervalMinutes", botProperties::setMediaShareIntervalMinutes);
         applyInt(config, "mediaReadDelayMinSec", botProperties::setMediaReadDelayMinSec);
         applyInt(config, "mediaReadDelayMaxSec", botProperties::setMediaReadDelayMaxSec);
-        // 内容闸：跳过关键词 + 最短时长（P2.5 垃圾视频快滑，随 limits 一起推给 agent）
+        // 内容闸：跳过关键词 + 最短时长（P2.5 低质视频快速跳过，随 limits 一起推给 agent）
         if (config.containsKey("mediaSkipKeywords")) {
             botProperties.setMediaSkipKeywords(config.get("mediaSkipKeywords").trim());
         }
@@ -378,7 +378,7 @@ public class ConfigController {
             log.warn("📺 limits 推送失败（agent 未连接属正常）: {}", e.getMessage());
         }
 
-        // 树状长期记忆：用进废退（P2，）
+        // 树状长期记忆：用进废退（P2）
         applyInt(config, "memoryWeightInit", botProperties::setMemoryWeightInit);
         applyInt(config, "memoryBoost", botProperties::setMemoryBoost);
         applyInt(config, "memoryWeightMax", botProperties::setMemoryWeightMax);
@@ -396,7 +396,7 @@ public class ConfigController {
             botProperties.setGamificationEnabled(Boolean.parseBoolean(config.get("gamificationEnabled").trim()));
         }
 
-        // 趣味小指令（）：今日运势开关 + 吃什么候选名单（逗号/顿号/分号/空白分隔）
+        // 趣味小指令：今日运势开关 + 吃什么候选名单（逗号/顿号/分号/空白分隔）
         if (config.containsKey("fortuneEnabled") && !config.get("fortuneEnabled").isBlank()) {
             botProperties.setFortuneEnabled(Boolean.parseBoolean(config.get("fortuneEnabled").trim()));
         }
@@ -409,7 +409,7 @@ public class ConfigController {
             }
         }
 
-        // 回忆杀（ 时光回忆）：开关 + 回看天数（逗号分隔，非法值忽略）
+        // 回忆杀（时光回忆）：开关 + 回看天数（逗号分隔，非法值忽略）
         if (config.containsKey("flashbackEnabled") && !config.get("flashbackEnabled").isBlank()) {
             botProperties.setFlashbackEnabled(Boolean.parseBoolean(config.get("flashbackEnabled").trim()));
         }
@@ -456,7 +456,7 @@ public class ConfigController {
                     ? "" : config.get("greetingSchedule").trim());
         }
 
-        // 后台 GitHub 反馈入口（2026-12-10）：仓库与 Token 热生效；Token 只落服务端不回传前端
+        // 后台 GitHub 反馈入口：仓库与 Token 热生效；Token 只落服务端不回传前端
         if (config.containsKey("githubRepo")) {
             botProperties.setGithubRepo(config.get("githubRepo") == null
                     ? "" : config.get("githubRepo").trim());
@@ -466,7 +466,7 @@ public class ConfigController {
                     ? "" : config.get("githubToken").trim());
         }
 
-        // 反馈中转（2026-12-10）：主/备中转地址 + 鉴权 key；key 是服务端密码，不回传前端
+        // 反馈中转：主/备中转地址 + 鉴权 key；key 是服务端密码，不回传前端
         if (config.containsKey("ghRelayUrl")) {
             botProperties.setGhRelayUrl(config.get("ghRelayUrl") == null
                     ? "" : config.get("ghRelayUrl").trim());
@@ -494,4 +494,4 @@ public class ConfigController {
         } catch (NumberFormatException ignored) {
         }
     }
-}
+}

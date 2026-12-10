@@ -129,7 +129,7 @@ public class FeedbackAdminController {
             return resp;
         }
 
-        // 限流：跨小时窗口重置；内容合格才计数，垃圾请求不占额度
+        // 限流：跨小时窗口重置；内容合格才计数，无效请求不占额度
         long now = System.currentTimeMillis();
         long start = hourStartMs.get();
         if (now - start > Duration.ofHours(1).toMillis()) {

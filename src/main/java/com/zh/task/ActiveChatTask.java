@@ -79,7 +79,7 @@ public class ActiveChatTask {
             return;
         }
 
-        // P3 定稿：随机延迟 0~randomDelayMaxMinutes 分钟（默认 0-20，0 表示立即），
+        // P3 定稿：随机延迟 0~randomDelayMaxMinutes 分钟（默认 ，0 表示立即），
         // 模拟"她过了一会儿才想起来找你"
         long delaySeconds = randomDelaySeconds();
         CompletableFuture.delayedExecutor(delaySeconds, TimeUnit.SECONDS)
@@ -218,8 +218,7 @@ public class ActiveChatTask {
 
         try {
             QueryWrapper<ChatLog> query = new QueryWrapper<>();
-            // 2026-12-02 修复：原来把 24h 全部聊天记录拉进内存再只取最后 120 条，
-            // 聊天密集的日子是一次无上限大结果集。改为按时间倒序 LIMIT 120，再反转成时间正序。
+            // 按时间倒序取 LIMIT 120，再反转成时间正序，避免拉大结果集。
             query.eq("user_id", bot.getMasterQq())
                     .ge("create_time", LocalDateTime.now().minusDays(1))
                     .orderByDesc("create_time")
@@ -237,7 +236,7 @@ public class ActiveChatTask {
             StringBuilder sb = new StringBuilder("这是你昨天和主人的聊天记录。请以第一人称（幽幽）的视角，写一篇不超过200字的日记。\n");
             sb.append("【重点要求】：如果主人提到了他的喜好、作息、心情、或者你们约定的事情，必须在日记里详细记下来！\n");
             sb.append("以下是聊天记录：\n");
-            // 2026-11-16 压降：只取最后 120 条、总量封顶 6000 字（原来把 24h 全部记录塞进一次调用）
+            //  只取最后 120 条、总量封顶 6000 字
             int start = Math.max(0, logs.size() - 120);
             for (int i = start; i < logs.size() && sb.length() < 6000; i++) {
                 ChatLog chatLog = logs.get(i);
@@ -265,7 +264,7 @@ public class ActiveChatTask {
     }
 
     /**
-     * 发送失败重试（🚨 核心修复：统一在此处清洗标签！）
+     * 发送失败重试（🚨 核心统一在此处清洗标签！）
      */
     private void sendWithRetry(long userId, String text) {
         // 🚨 终极清洗：统一走 ReplyTagParser 拿 cleanText，再清掉分段竖线（P0 收敛，不再手写正则）

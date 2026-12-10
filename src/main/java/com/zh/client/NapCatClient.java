@@ -18,12 +18,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * NapCat WebSocket 连接管理。
  * 职责单一：只负责建连、收消息分发、断线自动重连。
  *
- * 关键修复：不再用 @Bean 暴露 WebSocketClient。
+ * 关键不再用 @Bean 暴露 WebSocketClient。
  * 因为断线重连后会创建新的 WebSocketClient 实例，
  * 其他组件通过 @Bean 注入的永远是旧实例（已关闭的连接），
  * 导致主动消息/摸鱼报警在第一次断线后永远发不出去。
  *
- * 现在每次建连成功（含重连）都会调用 qqMessageSender.register()，
+ * 现在每次建连成功（含重连）都会调用 qqMessageSender.register，
  * 统一发送出口始终指向"当前"连接。
  */
 @Slf4j
@@ -155,7 +155,7 @@ public class NapCatClient {
 
     /**
      * 主动探活：每 60 秒向 NapCat 发一次 get_status。
-     * 相比旧版只看 isOpen()，这能发现两类隐蔽故障：
+     * 相比旧版只看 isOpen，这能发现两类隐蔽故障：
      * 1) TCP 还连着但服务端已不推事件（半死连接）—— 通过 lastEventAt 超时判定；
      * 2) 账号处于"假在线"（online=true 但实际掉线）—— 通过探活响应 retcode 判定。
      */

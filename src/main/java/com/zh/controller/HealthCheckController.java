@@ -24,7 +24,7 @@ public class HealthCheckController {
 
     /**
      * 显式写参数-free 的只读接口；返回 {ok, totalMs, items:[{name,ok,detail,ms}]}。
-     * <p>2026-11-16 线上事故：ProGuard 混淆后 record 组件名被改成 a/b/c，Jackson 无法按
+     * <p> 线上事故：ProGuard 混淆后 record 组件名被改成 a/b/c，Jackson 无法按
      * 原字段名序列化（线上该接口 500）。故此处不直接返回 record，统一转成显式 Map，
      * 保证混淆/未混淆两种构建的 JSON 结构一致。
      */

@@ -5,7 +5,7 @@ import org.springframework.core.io.ClassPathResource;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 内置默认人设库（角色：幽幽）。
+ * 内置默认人设库（角色：机器人）。
  * <p>
  * 人设支持外置覆盖，优先级见 PromptAssembler：
  * <ul>
@@ -97,7 +97,7 @@ public final class PersonaLibrary {
         }
     }
 
-    /** 根据网页传来的 key 获取对应人设（外置 profile.md 优先，缺失用内置幽幽人设） */
+    /** 根据网页传来的 key 获取对应人设（外置 profile.md 优先，缺失用内置机器人人设） */
     public static String getPersona(String key) {
         String fallback = "cold".equals(key) ? COLD : TSUNDERE;
         return loadProfileOrDefault(fallback);

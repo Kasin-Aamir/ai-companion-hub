@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 /**
- * 「我们认识多久了」（ 回忆杀家族，纯函数·配单测）。
+ * 「我们认识多久了」（回忆杀家族，纯函数·配单测）。
  * 从 chat_log 最早一条消息算相识天数并渲染文案。无 IO、无状态、不依赖 Spring。
  */
 public final class FriendshipMath {

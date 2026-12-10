@@ -14,9 +14,9 @@ import java.util.List;
  * <p>
  * 定稿要求："都要让她知道自己做了什么"——同构桌宠通话记忆：
  * 发表成功后写一条 event 长期记忆，下一轮聊天召回时她能"记得自己发过这条说说"，
- * 不会出现主人问"你刚发了什么"她一脸茫然的割裂感。
+ * 不会出现用户问"你刚发了什么"她一脸茫然的割裂感。
  * <p>
- * 写入失败只记 warn，不影响已发表的内容（降级死命令）。
+ * 写入失败只记 warn，不影响已发表的内容（降级约定）。
  */
 @Slf4j
 @Component
@@ -29,7 +29,7 @@ public class QzoneAwareness {
     /**
      * 发表成功后写记忆。
      *
-     * @param via     触发来源（主人指令 / 聊天自决 / 定时自决），写进记忆正文便于她回忆场景
+     * @param via     触发来源（用户指令 / 聊天自决 / 定时自决），写进记忆正文便于她回忆场景
      * @param content 实际发表的内容
      */
     public void onPosted(long userId, String content, String via) {
@@ -44,7 +44,7 @@ public class QzoneAwareness {
             item.setImportance(3);
             boolean ok = memoryService.saveMemory(userId, item);
             log.info("📭 说说记忆{}：via={} content={}", ok ? "已写入" : "跳过", via, content);
-            // 自发/主人指令没有聊天上下文（或发完才回执）：往私聊历史补一条自己的注记，
+            // 自发/用户指令没有聊天上下文（或发完才回执）：往私聊历史补一条自己的注记，
             // 下一轮聊天地知道“我刚发过这条”，不会一脸茫然。
             // （聊天回合已不再触发发表，不存在覆盖当前回复的问题）
             historyStore.appendAssistant(HistoryStore.sessionKeyOf(userId, false, 0L),

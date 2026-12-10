@@ -10,17 +10,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 抖音私信处理（P1）：media-agent 轮询到新私信 → 这里走幽幽对话管线 → 动作下发回复。
+ * 抖音私信处理（P1）：media-agent 轮询到新私信 → 这里走机器人对话管线 → 动作下发回复。
  * <p>
  * 与微信渠道（WeChatService.dispatch）同款规矩：
  * <ul>
- *   <li><b>许可名单</b>：只回 mediaMasterDouyinId（主人抖音号，bot-config.json 可配）；
- *       留空=只记日志不回复（防陌生人调戏/防封号，必须主人显式开启）；</li>
+ *   <li><b>许可名单</b>：只回 mediaMasterDouyinId（用户抖音号，bot-config.json 可配）；
+ *       留空=只记日志不回复（防陌生人调戏/防封号，必须用户显式开启）；</li>
  *   <li><b>去重</b>：agent 偶发重推同一 msgId，靠 ConcurrentHashMap 短期记忆；</li>
  *   <li><b>不回复自己</b>：agent 发出的消息不会被上报（agent 侧过滤），双保险；</li>
  *   <li>聊天是回复不是主动消息，<b>不过日上限</b>；重活（LLM）在单线程池做，WS 线程只投递。</li>
  * </ul>
- * 降级死命令：任何异常只记 warn 后丢弃，绝不抛回 WS 线程。
+ * 降级约定：任何异常只记 warn 后丢弃，绝不抛回 WS 线程。
  */
 @Slf4j
 @Service
@@ -74,7 +74,7 @@ public class MediaDmService {
                 seenMsgIds.clear();
             }
 
-            // 许可名单（安全红线：绝不回陌生人）：白名单优先，回退到单主人号，都空=只记日志
+            // 许可名单（安全红线：绝不回陌生人）：白名单优先，回退到单用户号，都空=只记日志
             Set<String> allow = allowedSenders();
             if (allow.isEmpty()) {
                 log.info("💬 收到抖音私信（{}）from={}({}) 内容={}，白名单未配置，不回复",
@@ -89,14 +89,14 @@ public class MediaDmService {
             log.info("💬 收到主人抖音私信：{}", abbreviate(text));
 
             // P3 私信点单评论（先判评论——更具体，避免被分享意图吃掉）。
-            // 不发"好呀我去转一圈"类确认话术（2026-11-06 主人反馈）——直接做，做完自然有下文
+            // 不发"好呀我去转一圈"类确认话术 用户反馈）——直接做，做完自然有下文
             if (looksLikeCommentRequest(text)) {
                 watchService.commentOnRequest(platform);
                 log.info("💬 私信点单评论：intent 命中，已下发");
                 return;
             }
 
-            // P1-6 私信点单分享：主人明确要视频时走真卡片链路（agent 分享推荐流当前视频），
+            // P1-6 私信点单分享：用户明确要视频时走真卡片链路（agent 分享推荐流当前视频），
             // 不让 AI 干嘴炮。口头指定=额度超限放行（MediaWatchService 计数照记）。
             if (looksLikeShareRequest(text)) {
                 watchService.shareOnRequest(platform);
@@ -129,7 +129,7 @@ public class MediaDmService {
 
     /**
      * 许可发送者集合（安全红线）：mediaDmWhitelist（逗号分隔）优先；
-     * 空 = 只回 mediaMasterDouyinId；两者都空 = 空集（只记日志不回复）。
+     * 留空时只回 mediaMasterDouyinId；都为空则只记日志不回复。
      */
     private Set<String> allowedSenders() {
         String wl = bot.getMediaDmWhitelist();
@@ -155,7 +155,7 @@ public class MediaDmService {
 
     /**
      * 分享意图匹配（纯逻辑，配单测）：命中"分享视频/发个视频/来点视频/视频发我"类短语。
-     * 刻意宽松——误报的代价只是多发一张卡片+一句确认，且只有白名单主人能触发（安全红线兜底）。
+     * 刻意宽松——误报的代价只是多发一张卡片+一句确认，且只有白名单用户能触发（安全红线兜底）。
      */
     static boolean looksLikeShareRequest(String t) {
         if (t == null || t.isBlank()) return false;

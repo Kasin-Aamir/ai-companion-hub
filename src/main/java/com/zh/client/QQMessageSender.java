@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 发到已关闭的连接上而静默失败。
  * <p>
  * 因此规定：任何组件都不直接持有 WebSocketClient，
- * 一律通过本类发送；NapCatClient 在建连/重连时调用 register() 刷新引用。
+ * 一律通过本类发送；NapCatClient 在建连/重连时调用 register 刷新引用。
  */
 @Slf4j
 @Component
@@ -34,7 +34,7 @@ public class QQMessageSender {
     private volatile WebSocketClient current;
 
     /**
-     * 账号在线状态（2026-11-10 风控假在线修复）：WS 连接开着 ≠ QQ 账号在线。
+     * 账号在线状态 风控假在线修复）：WS 连接开着 ≠ QQ 账号在线。
      * 账号被风控/踢下线时 NapCat 的 WS 依然连着，消息会全部静默丢失——
      * 所以发送前除了看连接，还要看这里。由 NapCatClient 每 60s 的 get_status
      * 探活刷新；离线期间一律拒绝发送，探活确认恢复后自动放行。
@@ -155,7 +155,7 @@ public class QQMessageSender {
     }
 
     /**
-     * 发送私聊语音（file:// 快速路径，2026-11-05）：NapCat 与本程序共享文件系统时，
+     * 发送私聊语音（file:// 快速路径NapCat 与本程序共享文件系统时，
      * 直接给文件 URI 免掉 base64 的多份内存拷贝。前提是 napcatFileProtocol=true。
      */
     public boolean sendPrivateRecordFile(long userId, String audioFilePath) {
@@ -179,7 +179,7 @@ public class QQMessageSender {
     /**
      * 语音消息段（file:// 形态）：[{"type":"record","data":{"file":"file:///D:/..."}}]。
      * 🚨 必须手拼三斜杠 + canonicalPath（File.toURI 的单斜杠形态 NapCat 解析不了，
-     * 2026-11-06 实锤静默丢弃），与 MessageHandler.toNapcatFileUri 同规则。
+     * 实测确认静默丢弃），与 MessageHandler.toNapcatFileUri 同规则。
      */
     private static ArrayNode recordMessageFile(String audioFilePath) {
         ArrayNode arr = JsonNodeFactory.instance.arrayNode();
@@ -312,7 +312,7 @@ public class QQMessageSender {
     }
 
     /**
-     * 日志预览（2026-12-02 加固）：
+     * 日志预览 加固）：
      * ① 原实现 {@code message.substring(0, 50)} 可能切在代理对中间，产生乱码字符；
      * ② 长文本（如 LLM 一次性输出几百字）每条都全量进 info 日志，20MB×7 轮转很快就顶满。
      * 统一截到 80 字符，并按码点边界回退，避免劈开 emoji。

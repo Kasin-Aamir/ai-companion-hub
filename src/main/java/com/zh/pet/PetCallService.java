@@ -20,22 +20,22 @@ import java.util.concurrent.Executors;
  * 推 call_voice（bot 与桌宠同机，直接传音频文件绝对路径）。
  * <p>
  * 单线程串行处理保证通话消息顺序；LLM 慢时排队而不是乱序。
- * 降级死命令：LLM 失败推兜底文案、TTS 失败只推文本，全程吞异常不影响聊天主流程。
+ * 降级约定：LLM 失败推兜底文案、TTS 失败只推文本，全程吞异常不影响聊天主流程。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PetCallService {
 
-    /** 接通开场白：让幽幽知道现在是在打电话，语气可以更随意亲密 */
+    /** 接通开场白：让机器人知道现在是在打电话，语气可以更随意亲密 */
     static final String CALL_START_PROMPT =
             "（系统提示：主人拨通了你的电话，现在是语音通话场景，请像接电话一样自然地打招呼，口语化、简短）";
 
     /** 通话中的用户消息统一加前缀：随历史(Redis 1天)与 chat_log 流水落库，
-     *  之后幽幽翻历史就知道这轮对话是在电话里发生的（记得"打过电话"） */
+     *  之后机器人翻历史就知道这轮对话是在电话里发生的（记得"打过电话"） */
     static final String CALL_TURN_PREFIX = "（电话中）";
 
-    /** 通话时长不足该秒数不写记忆，防误触/秒挂产生垃圾记忆 */
+    /** 通话时长不足该秒数不写记忆，防误触/秒挂产生无效记忆 */
     static final int MIN_CALL_SECONDS_FOR_MEMORY = 60;
 
     private static final String FALLBACK_REPLY = "（信号不太好，你再说一遍？）";
@@ -75,7 +75,7 @@ public class PetCallService {
         callExecutor.submit(() -> processCallTurn(userId, CALL_TURN_PREFIX + text));
     }
 
-    /** 挂断：超一分钟写一条长期记忆，让幽幽"记得自己接过这通电话" */
+    /** 挂断：超一分钟写一条长期记忆，让机器人"记得自己接过这通电话" */
     public void endCall(long userId) {
         Long start = callStartAt.remove(userId);
         long seconds = start == null ? 0 : (System.currentTimeMillis() - start) / 1000;
@@ -110,7 +110,7 @@ public class PetCallService {
             ReplyTagParser.ReplyTags tags = tagParser.parse(text);
             String clean = tags.displayText();
 
-            // 同步关键（2026-11-03）：先合成后推送 —— 文字和语音两个事件几乎同时到达桌宠，
+            // 同步关键：先合成后推送 —— 文字和语音两个事件几乎同时到达桌宠，
             // 气泡出现即开口说话；若反过来先推文字，TTS 的 3~12s 延迟会让字幕抢跑。
             String path = ttsService.synthesize(clean, TtsParam.EMPTY, tags.emotion());
             pushService.callReply(clean);

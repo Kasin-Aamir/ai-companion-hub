@@ -31,7 +31,7 @@ class ReplyTagParserTest {
         assertEquals("分明是你那破音箱不行，关幽幽什么事", lines.segments().get(0).text());
         assertEquals("行吧行吧，新嗓子再伺候一次", lines.segments().get(1).text());
 
-        // 短回复里的句末标点不切分（2026-11-02 起不再按标点切；2026-12-07 只对 ≥45 字长回复兜底切）
+        // 短回复里的句末标点不切分 起不再按标点切； 只对 ≥45 字长回复兜底切）
         ReplyTags punctuated = parser.parse("第一句。第二句！第三句？");
         assertEquals(1, punctuated.segments().size());
         assertEquals("第一句。第二句！第三句？", punctuated.segments().get(0).text());
@@ -95,7 +95,7 @@ class ReplyTagParserTest {
         assertTrue(parser.parse("摸摸头 [shy] [voice]").hasVoice());
         assertTrue(parser.parse("看这个 [search_img:猫] [voice]").hasVoice());
 
-        // 大小写不敏感；单段回复也能发语音（不再要求 segments.size() > 1）
+        // 大小写不敏感；单段回复也能发语音（不再要求 segments.size > 1）
         assertTrue(parser.parse("嗯 [VOICE]").hasVoice());
         assertFalse(parser.parse("普通一句").hasVoice());
     }
@@ -121,7 +121,7 @@ class ReplyTagParserTest {
     }
 
     @Test
-    @DisplayName("displayText 按段换行拼接，不出现竖线（桌宠气泡/通话记录用，）")
+    @DisplayName("displayText 按段换行拼接，不出现竖线（桌宠气泡/通话记录用）")
     void displayTextJoinsSegmentsWithoutPipe() {
         ReplyTags tags = parser.parse("第一句 [voice] | 第二句 | 第三句 [shy]");
         assertEquals("第一句\n第二句\n第三句", tags.displayText());
@@ -208,7 +208,7 @@ class ReplyTagParserTest {
         assertEquals("得意", parser.parse("哼 [MEME：得意]").memeContent());
 
         // 图片互斥：meme 优先于情绪标签（只发 meme 不发情绪消息），但 emotion 保留下来
-        // 供生图联动决定照片表情（2026-11-03），voice 仍逐段生效
+        // 供生图联动决定照片表情，voice 仍逐段生效
         ReplyTags vsEmotion = parser.parse("得意 [meme:smug] [shy] [voice]");
         assertTrue(vsEmotion.meme());
         assertEquals("shy", vsEmotion.emotion(), "emotion 保留给生图情绪联动");

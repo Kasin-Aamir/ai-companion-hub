@@ -37,7 +37,7 @@ public final class WordCloud {
     /** 长度下限：少于 4 条素材不出榜（样本太小没意义，调用方降级回落） */
     public static final int MIN_SAMPLES = 4;
 
-    /** 系统注入消息前缀（真库脏点，2026-11-06 校准：戳一戳/触摸提示会进 chat_log，不属聊天文本） */
+    /** 系统注入消息前缀（真库脏点：戳一戳/触摸提示会进 chat_log，不属聊天文本） */
     private static final String[] NOISE_PREFIXES = {"（系统", "(系统", "[系统", "[CQ:"};
 
     /**

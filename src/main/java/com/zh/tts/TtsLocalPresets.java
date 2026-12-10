@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * 本地参考音频预设池（情绪 → 参考音频映射，2026-11-06）。
+ * 本地参考音频预设池（情绪 → 参考音频映射，。
  * <p>
  * bot-config.json 的 {@code ttsLocalPresets} 是字符串化 JSON 数组，每项：
  * <pre>{@code
@@ -20,8 +20,8 @@ import java.util.Locale;
  * 会被 {@link #pick(List, String)} 按情绪命中，没命中的情绪回落 {@code ttsLocalVoice} 默认参考音频——
  * 这样生气参考音频这类还没录好的情绪可以先留空映射，录好后往配置里补一条即可，无需改代码。
  * <p>
- * 纯函数（）：无 IO、无 Spring，配单测 {@code TtsLocalPresetsTest}。
- * 解析失败（空串/坏 JSON/非数组）一律返回空列表，绝不让配置问题炸掉合成链路（降级死命令）。
+ * 纯函数：无 IO、无 Spring，配单测 {@code TtsLocalPresetsTest}。
+ * 解析失败（空串/坏 JSON/非数组）一律返回空列表，绝不让配置问题炸掉合成链路（降级约定）。
  */
 public final class TtsLocalPresets {
 

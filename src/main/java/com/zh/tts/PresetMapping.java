@@ -3,7 +3,7 @@ package com.zh.tts;
 import java.util.Map;
 
 /**
- * 情绪 → 语音参数预设映射（P5，，纯函数）
+ * 情绪 → 语音参数预设映射（P5，纯函数）
  * <p>
  * 这是 {@link PresetMappingTtsEngine} 的全部"智能"所在，抽成纯函数以便单测直接覆盖
  * 。

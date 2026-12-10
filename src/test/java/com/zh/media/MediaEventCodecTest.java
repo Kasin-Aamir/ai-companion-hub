@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 媒体事件编解码器单测（：自述"纯函数无 IO"的类必配单测，2026-11-05 补齐）。
+ * 媒体事件编解码器单测（自述"纯函数无 IO"的类必配单测）。
  * 覆盖：出站指令 JSON 形态与文本截断、入站 decode 各事件类型、非法输入返回 null。
  */
 class MediaEventCodecTest {

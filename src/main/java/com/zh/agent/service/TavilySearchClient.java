@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Tavily 联网检索客户端（免费档 1000 次/月）。
  * 路线：SearchIntentGate 命中 → 这里检索 → 结果注入 system prompt → 正常生成；
- * key 未配置 / 调用失败 / 无结果 都返回 null，调用方自动降级（）。
+ * key 未配置 / 调用失败 / 无结果 都返回 null，调用方自动降级。
  */
 @Slf4j
 @Service
@@ -29,8 +29,8 @@ public class TavilySearchClient {
     static final int MAX_SNIPPET_LEN = 200;
 
     /** 新闻类意图词：命中则走 Tavily news 专档——general 档搜"今天有什么新闻"这类大水词
-     *  会混进大量无关过期页（2026-11-11 实测：general 返回英文安全资讯页，news 档返回带
-     *  发布时间的当日中文新闻），模型拿到垃圾资料只能含糊其辞 */
+     *  会混进大量无关过期页 general 返回英文安全资讯页，news 档返回带
+     *  发布时间的当日中文新闻），模型拿到低质资料只能含糊其辞 */
     private static final java.util.regex.Pattern NEWS_INTENT = java.util.regex.Pattern.compile(
             "新闻|热搜|头条|大事|资讯|发生了什么|最新消息");
 

@@ -10,7 +10,7 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * 回忆杀（ 时光回忆，纯函数·配单测）。
+ * 回忆杀（时光回忆，纯函数·配单测）。
  * <p>
  * 从历史聊天里挑"有意思的旧消息"：过滤指令/链接/CQ 码/过短过长，按内容去重，
  * 再以 seed=userId+epochDay(+attempt*7919 重摇) 洗牌——同人同天问几遍结果恒定

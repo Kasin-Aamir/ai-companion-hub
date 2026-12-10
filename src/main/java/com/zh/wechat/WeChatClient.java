@@ -26,9 +26,9 @@ import java.util.concurrent.TimeUnit;
  *   <li>发消息：{@code /message/SendTextMessage}（MsgItem 数组）；</li>
  *   <li>朋友圈：{@code /sns/SendFriendCircle}。</li>
  * </ul>
- * 降级死命令：任何网络/解析异常记 warn 返回 null/false，绝不抛出影响主流程；
+ * 降级约定：任何网络/解析异常记 warn 返回 null/false，绝不抛出影响主流程；
  * {@code wechatEnabled=false} 时所有方法直接短路。
- * 失败原因通过 {@link #lastError()} 透传给后台界面展示。
+ * 失败原因通过 {@link #lastError} 透传给后台界面展示。
  */
 @Slf4j
 @Component
@@ -194,7 +194,7 @@ public class WeChatClient {
     }
 
     /**
-     * 登录复核：调 {@code user/GetProfile}，能查到资料=真的在线（2026-11-03 实测：
+     * 登录复核：调 {@code user/GetProfile}，能查到资料=真的在线 
      * state 走完不代表会话建立成功，Code=300"该账号需要重新登录"必须拦在前面）。
      * 复核成功时顺带回填 selfWxid。
      */
@@ -262,7 +262,7 @@ public class WeChatClient {
 
     /* ---------- 通用 HTTP ---------- */
 
-    /** 统一 POST（key 作为 query 参数）。任何异常返回 null（降级死命令） */
+    /** 统一 POST（key 作为 query 参数）。任何异常返回 null（降级约定） */
     private ObjectNode post(String path, String key, ObjectNode body) {
         return call("POST", path, key, body);
     }

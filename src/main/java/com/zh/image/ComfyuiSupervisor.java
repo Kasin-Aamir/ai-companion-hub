@@ -11,10 +11,10 @@ import java.net.Socket;
 import java.net.URI;
 
 /**
- * ComfyUI 崩溃自愈（2026-11-06）：6G 显存与 GPT-SoVITS 共卡，生图执行中偶发
- * native access violation 直接整个进程蒸发。此前只能人工发现+重启。
+ * ComfyUI 崩溃自愈：6G 显存与 GPT-SoVITS 共卡，生图执行中偶发
+ * native access violation 直接整个进程蒸发。
  * <p>
- * {@link ImageGenClient} 生图连接失败时调 {@link #ensureRunning()}：
+ * {@link ImageGenClient} 生图连接失败时调 {@link #ensureRunning}：
  * 探端口 + /queue → 死了且过了冷却期就用 ProcessBuilder 按配置目录拉起
  * （{@code --disable-dynamic-vram --lowvram --cache-none}，跑完即卸模型）。本次请求照旧降级发库存图，
  * 约 1~2 分钟后下次生图恢复。
@@ -38,7 +38,7 @@ public class ComfyuiSupervisor {
     /**
      * ComfyUI 是否<b>真的可用</b>：TCP 端口 + {@code /queue} 双探针。
      * <p>
-     * 2026-11-17 实测：新版内核崩在 CUDA 调用里时进程「卡而不死」——端口仍在 LISTENING、
+     *  新版内核崩在 CUDA 调用里时进程「卡而不死」——端口仍在 LISTENING、
      * 进程还在，但事件循环已停摆，{@code /queue} 永远不返回。只探端口会一直判活，
      * 自愈永不触发，生图则永久静默降级。故先做 500ms 的 TCP 快探排除「根本没起」，
      * 再要求 {@code /queue} 在 1.5s 内返回 2xx。

@@ -3,7 +3,7 @@ package com.zh.tts;
 import java.util.regex.Pattern;
 
 /**
- * 语音参数（P5， / ）
+ * 语音参数（P5）
  * <p>
  * 优先级：模型 {@code BOT_META.tts} 显式值 → {@code PresetMappingTtsEngine} 情绪预设 → 引擎默认值。
  * 本类只负责**承载与校验**，不参与优先级合并（合并见 {@link TtsRequest}）。

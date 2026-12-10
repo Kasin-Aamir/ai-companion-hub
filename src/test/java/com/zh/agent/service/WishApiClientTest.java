@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * WishApiClient 纯函数单测（）：输入解析 / 响应解析 / 限频与裁剪 / 回执文案 / 计数键。
+ * WishApiClient 纯函数单测：输入解析 / 响应解析 / 限频与裁剪 / 回执文案 / 计数键。
  */
 class WishApiClientTest {
 
@@ -131,7 +131,7 @@ class WishApiClientTest {
         assertTrue(WishApiClient.renderLimitReply(3).contains("每日 3 个"));
     }
 
-    // ===== 光杆「许愿」格式提示（2026-11-07 B5 真机教训）=====
+    // ===== 光杆「许愿」格式提示 B5 真机教训）=====
 
     @Test
     void isBareWish_bareWordTriggers() {

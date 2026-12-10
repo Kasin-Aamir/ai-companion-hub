@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * TTS 试听接口（WebUI 语音页，2026-11-06）。
+ * TTS 试听接口（WebUI 语音页，。
  * <p>
  * 后台调参考音频/情绪映射后，点「试听」即合成一小段返回音频字节，不用真发一条 QQ 消息。
  * 情绪命中 ttsLocalPresets 预设池时自动换用预设参考音频——正好用来试每条映射的实际效果。
@@ -28,8 +28,8 @@ import java.util.Map;
  * 排队可能等上一次分钟级生图；试听是后台低频操作，直接在请求线程同步合成
  * （引擎内部自带 10s 连接 + 20s 读超时，最坏 ~30s 由前端 loading 提示兜住）。
  * <p>
- * 降级死命令：合成失败 / 文本非法 → 502 + JSON msg，绝不抛栈给前台；试听音频读字节后即删，
- * 不在 audio 目录留垃圾。
+ * 降级约定：合成失败 / 文本非法 → 502 + JSON msg，绝不抛栈给前台；试听音频读字节后即删，
+ * 不在 audio 目录残留文件。
  */
 @Slf4j
 @RestController
@@ -110,7 +110,7 @@ public class TtsPreviewController {
             List.of("happy", "veryhappy", "angry", "sad", "shy", "confused", "daily");
 
     /**
-     * 预设池体检（2026-11-06）：解析 ttsLocalPresets + 检查参考音频文件是否存在 +
+     * 预设池体检：解析 ttsLocalPresets + 检查参考音频文件是否存在 +
      * 找出没被任何预设覆盖的情绪标签。加新参考音频前先跑一遍，路径写错/漏映射当场暴露。
      * 文件存在性只对本机有意义（异机部署一律显示不存在，可忽略）。
      */

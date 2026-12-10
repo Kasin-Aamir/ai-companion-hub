@@ -5,7 +5,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * OneBot(CQ) 码 → 可读文本（2026-11-16）。
+ * OneBot(CQ) 码 → 可读文本。
  * <p>
  * 背景：NapCat 的 {@code raw_message} 里，QQ 表情是
  * {@code [CQ:face,id=11,raw={"faceIndex":11,"faceText":null,...}]} 这种长串 JSON，
@@ -21,7 +21,7 @@ public final class CqCodeParser {
     private static final Pattern CQ = Pattern.compile("\\[CQ:([a-zA-Z_]+)((?:,[^\\]]*)?)]");
 
     /**
-     * 新表情的中文名藏在 raw JSON 的 faceText 里（菜汪 / 大怨种 / 玫瑰 这类，2026-12-07）。
+     * 新表情的中文名藏在 raw JSON 的 faceText 里（菜汪 / 大怨种 / 玫瑰 这类，。
      * 旧实现只查数字 id 表，新表情的 id 不在表里 → 模型只看到 [表情:314]，完全不知道是什么。
      */
     private static final Pattern FACE_TEXT = Pattern.compile("\"faceText\"\\s*:\\s*\"([^\"]+)\"");

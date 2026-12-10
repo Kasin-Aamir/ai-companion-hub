@@ -18,7 +18,7 @@ public class QQBotProperties {
     /** NapCat WebSocket 地址（默认与 application.yml 一致=4100；本机调试由 bot-config.json 覆盖为 6100） */
     private String napcatUrl = "ws://127.0.0.1:4100";
 
-    /** 主人大号 QQ */
+    /** 用户大号 QQ */
     private long masterQq;
 
     /** 机器人自身 QQ（戳一戳目标校验用；0 表示不校验，向后兼容） */
@@ -45,7 +45,7 @@ public class QQBotProperties {
     /** 群聊唤醒词:消息包含任一关键词才回应(被 @ 的消息无条件回应) */
     private List<String> groupTriggerKeywords = List.of("幽幽", "小幽");
 
-    // ===== 主动消息闸门（P0 基础设施 / P3 接入，）=====
+    // ===== 主动消息闸门（P0 基础设施 / P3 接入）=====
     /** 免打扰开始时刻（24h 制，含），默认 23 点 */
     private int quietStart = 23;
 
@@ -61,8 +61,8 @@ public class QQBotProperties {
     /** 主动消息随机延迟上限（分钟），0 表示立即发送 */
     private int randomDelayMaxMinutes = 20;
 
-    // ===== 万级好感度状态机（P1，，三条限制独立结算）=====
-    /** 初始好感度：主人 */
+    // ===== 万级好感度状态机（P1，三条限制独立结算）=====
+    /** 初始好感度：用户 */
     private int initialAffectionMaster = 2000;
 
     /** 初始好感度：其他所有人（好友/群友） */
@@ -97,7 +97,7 @@ public class QQBotProperties {
     /** 桌宠 WebSocket 推送总开关；关闭时 /ws/pet 拒绝新连接且不再广播 */
     private boolean petEnabled = true;
 
-    /** 桌宠自动偷看屏幕（默认关：截图要上云视觉模型，隐私与 token 由主人自己开） */
+    /** 桌宠自动偷看屏幕（默认关：截图要上云视觉模型，隐私与 token 由用户自己开） */
     private boolean petScreenWatchEnabled = false;
 
     /** 自动偷看间隔（分钟） */
@@ -113,10 +113,10 @@ public class QQBotProperties {
     private long petTouchComboEndMs = 2000;
 
     // ===== QQ空间说说 / 朋友圈=====
-    /** 说说/朋友圈功能总开关；关闭时定时任务、[zone] 自决、主人指令全部短路 */
+    /** 说说/朋友圈功能总开关；关闭时定时任务、[zone] 自决、用户指令全部短路 */
     private boolean qzoneEnabled = true;
 
-    /** 自决发表日上限（定时任务 + [zone] 标签共用；主人指令不过闸不受限） */
+    /** 自决发表日上限（定时任务 + [zone] 标签共用；用户指令不过闸不受限） */
     private int qzoneDailyLimit = 1;
 
     // ===== 微信接入（WeChatPadPro，；Gewechat 因框架方设备库失效已弃用）=====
@@ -135,14 +135,14 @@ public class QQBotProperties {
     /** bot 微信自身 wxid（扫码登录后回填；用于过滤自己发的消息） */
     private String wechatSelfWxid = "";
 
-    /** 主人微信 wxid（微信侧指令「发朋友圈」只认这个） */
+    /** 用户微信 wxid（微信侧指令「发朋友圈」只认这个） */
     private String wechatMasterWxid = "";
 
-    // ===== 实时生图（幽幽自拍/表情包，）=====
+    // ===== 实时生图（机器人自拍/表情包）=====
     /** 生图功能总开关；关闭时 [img:selfie] 走静态库存图、[meme] 标签解析为纯文本 */
     private boolean imageGenEnabled = false;
 
-    /** ComfyUI API 地址（ 外部地址可配；启动需 --lowvram，6G 显存与 TTS 共卡） */
+    /** ComfyUI API 地址（外部地址可配；启动需 --lowvram，6G 显存与 TTS 共卡） */
     private String comfyuiUrl = "http://127.0.0.1:8188";
 
     /** 工作流模板目录（selfie.json / meme.json，含 {{POS}}/{{NEG}}/{{SEED}} 占位符） */
@@ -152,7 +152,7 @@ public class QQBotProperties {
     private int imageGenTimeoutMs = 150000;
 
     /**
-     * ComfyUI 崩溃自愈开关（2026-11-06）：生图连接失败时自动拉起 ComfyUI 进程
+     * ComfyUI 崩溃自愈开关：生图连接失败时自动拉起 ComfyUI 进程
      * （带 2 分钟冷却防风暴）；关=维持旧行为只降级不拉起。默认关，本机开。
      */
     private boolean comfyuiAutostart = false;
@@ -161,10 +161,10 @@ public class QQBotProperties {
     private String comfyuiDir = "";
 
     /**
-     * 3D 自拍开关（2026-11-05 character-lora-3d LoRA 接入）：开启后自拍走 selfie_3d.json +
+     * 3D 自拍开关（character-lora-3d LoRA 接入）：开启后自拍走 selfie_3d.json +
      * composeSelfie3D 配方（character-lora-3d LoRA @0.7、无 chibi、结构化头饰词、压精灵耳负面词）。
      * 默认关闭：默认仍是 2D；表情包场景恒为 2D
-     * （3D 大脸特写 512px 必崩，2026-11-05 用户判定）。
+     * （3D 大脸特写 512px 必崩，用户判定）。
      */
     private boolean imageSelfie3dEnabled = false;
 
@@ -175,10 +175,10 @@ public class QQBotProperties {
     /** media-agent 握手鉴权 token（URL 参数 ?token=...）；留空表示不校验（同机调试） */
     private String mediaAgentToken = "";
 
-    /** 主人抖音号 id（sec_uid）：主动分享/@ 的目标；留空=不主动发 */
+    /** 用户抖音号 id（sec_uid）：主动分享/@ 的目标；留空=不主动发 */
     private String mediaMasterDouyinId = "";
 
-    /** 抖音私信回复白名单（逗号分隔 sec_uid，含主人号）；留空=只回 mediaMasterDouyinId；两者都空=只记日志不回复 */
+    /** 抖音私信回复白名单（逗号分隔 sec_uid）；留空时只回 mediaMasterDouyinId */
     private String mediaDmWhitelist = "";
 
     // ===== 媒体额度体系（P2）：时段/配额全部可配，热更后经 WS limits 事件推给 agent =====
@@ -191,7 +191,7 @@ public class QQBotProperties {
     /** 每日观看分钟配额（当日实际观看秒数累计，agent 落盘防重启洗额度）；0=今日不看 */
     private int mediaWatchDailyMinutes = 60;
 
-    /** 每日观看条数配额（三把闸之三：时段+时长+条数，2026-11-05 主人要求）；0=今日不看 */
+    /** 每日观看条数配额（三把闸之三：时段+时长+条数，用户要求）；0=今日不看 */
     private int mediaWatchDailyCount = 30;
 
     /** 每日主动分享次数配额（bot 侧闸门）；0=禁用分享 */
@@ -212,10 +212,10 @@ public class QQBotProperties {
     /** 内容闸：标题/文案命中任一关键词（逗号分隔）即快滑不看不记；留空=只按时长筛 */
     private String mediaSkipKeywords = "";
 
-    /** 内容闸：时长短于该值（秒）视为垃圾快滑；0=不按时长筛 */
+    /** 内容闸：时长短于该值（秒）视为低质内容快速跳过；0=不按时长筛 */
     private int mediaWatchMinDurationSec = 8;
 
-    // ===== 树状长期记忆：用进废退（P2，）=====
+    // ===== 树状长期记忆：用进废退（P2）=====
     /** 新记忆初始权重 */
     private int memoryWeightInit = 50;
 
@@ -231,7 +231,7 @@ public class QQBotProperties {
     /** 衰减触发阈值：N 天未访问才衰减 */
     private int memoryDecayDays = 7;
 
-    // ===== 日程提醒（主人说"明早八点叫我起床"→ 到点主动消息）=====
+    // ===== 日程提醒（用户说"明早八点叫我起床"→ 到点主动消息）=====
     /** 提醒总开关；关闭时指令不识别、扫描不发送 */
     private boolean reminderEnabled = true;
 
@@ -242,7 +242,7 @@ public class QQBotProperties {
     /** 总开关；关闭时聊天后不再评估成就/任务 */
     private boolean gamificationEnabled = true;
 
-    // ===== 搜图 / 自拍（：外部 API 地址一律可配，2026-11-05 自 MessageHandler 硬编码迁入）=====
+    // ===== 搜图 / 自拍（外部 API 地址一律可配，自 MessageHandler 硬编码迁入）=====
     /** 360 图片搜索 JSON 接口地址 */
     private String imageSearchApiUrl = "https://image.so.com/j";
 
@@ -252,27 +252,27 @@ public class QQBotProperties {
     /** 搜图请求 Referer */
     private String imageSearchReferer = "https://image.so.com/";
 
-    /** 主人请求自拍的关键词（逗号分隔，命中即触发自拍链路） */
+    /** 用户请求自拍的关键词（逗号分隔，命中即触发自拍链路） */
     private String selfieRequestKeywords = "自拍,照片,看看你,你的样子,发张图,发个图,长什么样,美照";
 
-    // ===== 大内存优化（2026-11-05）：base64 → file:// =====
+    // ===== 大内存优化：base64 → file:// =====
     /**
      * NapCat 与本程序共享文件系统时置 true：发图/发语音直接给 NapCat file:// 路径，
      * 免掉 byte[]→base64→JSON 的 3~4 倍瞬时内存拷贝（5MB 图约省 30MB+ 堆峰值，
-     * 2026-11-05 曾两次 native OOM）。本机开发默认开；服务器若 bot 与 NapCat 不在同一
+     *  曾两次 native OOM）。本机开发默认开；服务器若 bot 与 NapCat 不在同一
      * 文件系统（异容器且未挂同一 volume）必须关，否则 NapCat 读不到文件。
      */
     private boolean napcatFileProtocol = false;
 
-    // ===== 趣味小指令（）：今日运势 / 今天吃什么 =====
-    /** 今日运势指令开关；关闭时消息不消费、自然走 AI 聊天回复（降级死命令） */
+    // ===== 趣味小指令：今日运势 / 今天吃什么 =====
+    /** 今日运势指令开关；关闭时消息不消费、自然走 AI 聊天回复（降级约定） */
     private boolean fortuneEnabled = false;
 
     /** 「今天吃什么」候选名单（配置里逗号/顿号分隔）；空名单 = 指令不触发，回落 AI */
     private List<String> foodList = new java.util.ArrayList<>();
 
-    // ===== 回忆杀（ 时光回忆）：从历史聊天挖旧消息 =====
-    /** 回忆杀指令开关；关闭时消息不消费、自然走 AI 聊天回复（降级死命令） */
+    // ===== 回忆杀（时光回忆）：从历史聊天挖旧消息 =====
+    /** 回忆杀指令开关；关闭时消息不消费、自然走 AI 聊天回复（降级约定） */
     private boolean flashbackEnabled = false;
 
     /** 回看「N 天前」的天数列表（逗号分隔，clamp 1~3650）；空列表 = 指令不触发，回落 AI */
@@ -297,10 +297,10 @@ public class QQBotProperties {
 
 
     // ===== QQ 许愿直达（B2 博客联动）：「许愿 xxx」→ 博客许愿墙 API =====
-    /** 许愿直达开关；关闭或许愿墙接口不可用时不消费、自然走 AI 聊天回复（降级死命令） */
+    /** 许愿直达开关；关闭或许愿墙接口不可用时不消费、自然走 AI 聊天回复（降级约定） */
     private boolean blogWishEnabled = false;
 
-    /** 许愿墙 API 地址（与 blogApiUrl 分开可配；T3 上线后指向许愿接口所在 base，） */
+    /** 许愿墙 API 地址（与 blogApiUrl 分开可配；T3 上线后指向许愿接口所在 base） */
     private String blogWishApiUrl = "http://127.0.0.1:8080/api/blog";
 
     /** 同一用户每日许愿上限（clamp 1~10，防刷） */
@@ -310,24 +310,24 @@ public class QQBotProperties {
 
 
     // ===== 定时晨昏问候（B6）：每天固定时刻推一句问候（默认关防打扰） =====
-    /** 晨昏问候开关；关闭/未配目标/未配时刻时永不推送（降级死命令，） */
+    /** 晨昏问候开关；关闭/未配目标/未配时刻时永不推送（降级约定） */
     private boolean greetingEnabled = false;
 
-    /** 问候推送目标（"group:群号,friend:QQ号"，空 = 死命令永不推送） */
+    /** 问候推送目标（"group:群号,friend:QQ号"，空 = 永不推送（降级约定）） */
     private String greetingTargets = "";
 
-    /** 时刻+文案配置："HH:mm=文案[|HH:mm=文案]" 多档任意（空 = 死命令永不推送；改配置热生效） */
+    /** 时刻+文案配置："HH:mm=文案[|HH:mm=文案]" 多档任意（空 = 永不推送；改配置热生效） */
     private String greetingSchedule = "";
 
 
-    // ===== 后台 GitHub 反馈入口（部署者一键反馈到项目 Issue，2026-12-10）=====
+    // ===== 后台 GitHub 反馈入口（部署者一键反馈到项目 Issue，=====
     /** 反馈目标仓库（owner/repo）；默认项目主仓，可改成自己的仓 */
     private String githubRepo = "Kasin-Aamir/ai-companion-hub";
 
     /** GitHub Token（需能在这个仓库开 Issue 的 PAT）；仅服务端持有不回传前端，留空=退化为预填链接模式 */
     private String githubToken = "";
 
-    // ===== 反馈中转（2026-12-10）：经自有服务器 gh-relay 中转建 Issue，bot 侧不持有 GitHub Token =====
+    // ===== 反馈中转：经自有服务器 gh-relay 中转建 Issue，bot 侧不持有 GitHub Token =====
     /** 主中转服务地址（如 https://gh-relay.example.com；配置了中转则优先于 githubToken 直投） */
     private String ghRelayUrl = "";
 

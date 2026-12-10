@@ -76,7 +76,7 @@ class LocalHttpTtsEngineTest {
         assertEquals("zh", body.get("prompt_lang"));
 
         // 显式对齐 v2 的枚举/默认值，避免服务端走别的容器或切句策略
-        // 2026-11-03 ogg → wav：Windows Media Foundation 不解 ogg，桌宠 QMediaPlayer 播不出声音
+        //  ogg → wav：Windows Media Foundation 不解 ogg，桌宠 QMediaPlayer 播不出声音
         assertEquals("wav", body.get("media_type"));
         // 网页端「凑四句一切」= cut1（不是 cut4/cut5）
         assertEquals("cut1", body.get("text_split_method"));
@@ -125,7 +125,7 @@ class LocalHttpTtsEngineTest {
         TtsProperties props = localProps("http://127.0.0.1:9880", REF_AUDIO);
         props.setLocalPromptText("  今天天气真不错  ");
         LocalHttpTtsEngine engine = engine(props);
-        // buildBody 的 prompt 由调用方解析后传入：此处走 promptText()（配置台词 trim 后生效）
+        // buildBody 的 prompt 由调用方解析后传入：此处走 promptText（配置台词 trim 后生效）
         assertEquals("今天天气真不错", engine.buildBody(new TtsRequest("t", null, null, null, null), REF_AUDIO, engine.promptText())
                 .get("prompt_text"));
     }
@@ -164,7 +164,7 @@ class LocalHttpTtsEngineTest {
         assertNull(ok.synthesize(null));
     }
 
-    // ===== 情绪 → 参考音频预设池（2026-11-06）=====
+    // ===== 情绪 → 参考音频预设池=====
 
     @Test
     @DisplayName("情绪命中预设池：换参考音频 + 换台词；没命中/没配 emotions 回落默认 ttsLocalVoice")
@@ -195,7 +195,7 @@ class LocalHttpTtsEngineTest {
     @DisplayName("预设台词为空时回落引擎默认/配置台词（prompt 由调用方解析后传入）")
     void presetPrompt_blankFallsBack() {
         LocalHttpTtsEngine engine = engine(localProps("http://127.0.0.1:9880", REF_AUDIO));
-        // 调用方逻辑：preset.prompt 空白 → promptText()
+        // 调用方逻辑：preset.prompt 空白 → promptText
         Map<String, Object> body = engine.buildBody(new TtsRequest("t", "happy", null, null, null),
                 REF_AUDIO, engine.promptText());
         assertEquals(LocalHttpTtsEngine.DEFAULT_PROMPT_TEXT, body.get("prompt_text"));

@@ -2,6 +2,8 @@
 
 默认监听 `http://127.0.0.1:8080`。除特别说明外，请求与响应均为 JSON（UTF-8）。
 
+> 改造接口前请先读文末「设计说明与已知不足」，其中记录了当前契约的已知问题与连带影响。
+
 ## 鉴权约定
 
 | 范围 | 方式 |
@@ -104,3 +106,35 @@
 | RAG | `http://127.0.0.1:8100` | 检索增强，带 `X-RAG-Token` |
 | 微信协议端 | `http://127.0.0.1:38849` | WeChatPadPro |
 | media-agent | WebSocket 反连 | 抖音浏览器驱动 |
+
+## 设计说明与已知不足
+
+### 为什么读接口多用 GET
+
+全仓共 19 个 HTTP 端点：**12 个 GET、7 个 POST**。逐个方法体核对过，**12 个 GET 全部只读**（查询配置、记忆、聊天记录、用量、画廊、健康检查），没有一处在 GET 里写库。写操作同样全部是 POST：`/save`、`/memory/update`、`/memory/archive`、`/tts/preview`、`/api/event`、`/api/wechat/login/*`。
+
+所以「读用 GET、写用 POST」是有意遵循的 HTTP 语义，不是随手写的；本项目是查询远多于写入的后台型 API，GET 占比高是结果而非缺陷。
+
+### 已知不足
+
+以下问题真实存在，开源版本暂未改动（改动会破坏现有调用方），在此如实标注：
+
+| # | 问题 | 影响 | 建议 |
+|---|---|---|---|
+| 1 | `POST /api/admin/tts/preview` 用 POST 但把 `text`、`emotion` 放在 query | 长文本进 URL，会被反代/访问日志记录，且受 URL 长度限制 | 改为请求体传参 |
+| 2 | `adminKey` 允许通过 `?adminKey=` 传递 | 密钥进入访问日志、浏览器历史、`Referer` | 仅 `gallery/file` 这类 `<img>` 场景保留，其余强制走请求头 |
+| 3 | `POST /api/wechat/login/check` 无请求体，本质是查询 | 语义不一致 | 改为 `GET` |
+| 4 | 路径为 RPC 风格（`/load`、`/save`、`/usage`、`/login/start`），且无版本前缀 | 不利于演进与缓存语义 | 引入 `/v1`，逐步资源化 |
+| 5 | controller 中没有任何 `@Valid` / `@Validated` | 入参靠手工 `Math.max/min` 夹取，越界时才兜底 | 加 Bean Validation 与统一异常 |
+| 6 | CORS 为 `allowedOriginPatterns("*")` + `allowCredentials(true)` | 默认过于宽松 | 生产改为具体域名白名单 |
+| 7 | `/ws/pet` 握手不鉴权，仅靠 `petEnabled` 开关；`allowedOrigins` 为 `*` | 同机部署下风险低，跨机暴露则等于无鉴权 | 增加 token 校验，与 `/ws/media` 对齐 |
+| 8 | 响应只有 `success` / `msg`，无统一错误码 | 客户端难以区分失败原因 | 引入错误码枚举 |
+
+### 改动的连带影响
+
+若要修正上述接口契约，需要同步修改的调用方：
+
+- **前端静态页**：`/api/admin/load`、`/api/admin/save`、`/api/admin/tts/preview`、`/api/wechat/login/check`、`/api/admin/gallery/file` 各在 `admin.html` / `admin/pages-config.js` / `admin/pages-data.js` 中被引用，改一处要跟着改前端。
+- **仓库外客户端**：桌宠（`/ws/pet`）、media-agent（`/ws/media`）均为独立进程，协议改动需同步升级。
+
+因此本版本只做文档标注，不改动线上契约。

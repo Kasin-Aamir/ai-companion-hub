@@ -97,7 +97,10 @@ sql/          建表脚本
 deploy/       部署物料（Dockerfile、compose、安装脚本）
 tools/        RAG 评测等辅助工具
 data/         ComfyUI 工作流与运行时数据
+docs/         架构说明（ARCHITECTURE.md）与接口文档（API.md）
 ```
+
+架构分层、消息主链路与 RAG 链路见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)；HTTP 与 WebSocket 接口见 [`docs/API.md`](docs/API.md)。
 
 ## 本地跑起来
 

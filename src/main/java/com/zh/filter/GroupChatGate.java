@@ -3,8 +3,6 @@ package com.zh.filter;
 import com.zh.dto.ChatSession;
 import org.springframework.stereotype.Component;
 
-import java.util.Random;
-
 /**
  * 群聊是否响应的准入策略。
  *
@@ -21,7 +19,6 @@ public interface GroupChatGate {
         private static final String AT_PREFIX = "[CQ:at,qq=";
 
         private final com.zh.config.QQBotProperties bot;
-        private final Random random = new Random();
 
         public KeywordGate(com.zh.config.QQBotProperties bot) {
             this.bot = bot;
@@ -43,7 +40,7 @@ public interface GroupChatGate {
                 }
             }
 
-            return random.nextInt(100) + 1 <= bot.getGroupProactiveChance();
+            return false;
         }
     }
 }

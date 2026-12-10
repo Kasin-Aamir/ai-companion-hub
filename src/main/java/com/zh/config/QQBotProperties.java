@@ -164,8 +164,6 @@ public class QQBotProperties {
 
     private String selfieRequestKeywords = "自拍,照片,看看你,你的样子,发张图,发个图,长什么样,美照";
 
-    private int groupProactiveChance = 20;
-
     private boolean napcatFileProtocol = false;
 
     private boolean fortuneEnabled = false;

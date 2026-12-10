@@ -229,7 +229,6 @@ public class ConfigController {
         if (config.containsKey("selfieRequestKeywords") && !config.get("selfieRequestKeywords").isBlank()) {
             botProperties.setSelfieRequestKeywords(config.get("selfieRequestKeywords").trim());
         }
-        applyInt(config, "groupProactiveChance", botProperties::setGroupProactiveChance);
 
         if (config.containsKey("napcatFileProtocol") && !config.get("napcatFileProtocol").isBlank()) {
             botProperties.setNapcatFileProtocol(Boolean.parseBoolean(config.get("napcatFileProtocol").trim()));

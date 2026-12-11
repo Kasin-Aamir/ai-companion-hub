@@ -439,7 +439,6 @@ window.YYPages.memory = {
         <el-input v-model="curveDays" style="width:70px;margin:0 6px;" placeholder="7"/>
         天
         <el-button size="small" style="margin-left:10px;" @click="loadCurve">刷新</el-button>
-        <small class="yy-hint" style="font-weight:normal;">数据自 bot_state_log 上线起积累</small>
       </div>
       <div id="curveChart"></div>
     </div>
@@ -504,15 +503,19 @@ window.YYPages.memory = {
 };
 
 /* ===== 仪表盘：消息统计 + 近 14 天趋势 + 活跃时段 ===== */
+/* 好感度档位（与后端 StateTranslator.LEVELS 一致：每 1000 分一档，0~10 共 11 档） */
+const AFFECTION_TIERS = ['厌恶', '礼貌/冷淡', '友好/默契', '熟络', '挚友', '知己', '专属', '羁绊', '灵魂伴侣', '唯一', '永恒'];
+
 window.YYPages.dashboard = {
     data() {
         return { qq: '', loading: false, loaded: false, d: null };
     },
     computed: {
-        affectionLevel() {
+        affectionTier() {
             const a = this.d && this.d.affection;
             if (a == null) return null;
-            return Math.min(10, Math.floor(a / 1000) + 1);
+            const lv = Math.min(10, Math.max(0, Math.floor(a / 1000)));
+            return { lv: lv, word: AFFECTION_TIERS[lv] };
         }
     },
     mounted() {
@@ -629,7 +632,7 @@ window.YYPages.dashboard = {
         <div class="sub">主人 {{ d.todayUser }} · 幽幽 {{ d.todayBot }}</div></div>
       <div class="dash-stat"><div class="num">{{ d.total }}</div><div class="lab">累计消息</div></div>
       <div class="dash-stat"><div class="num">{{ d.affection == null ? '—' : d.affection }}</div><div class="lab">当前好感度</div>
-        <div class="sub">{{ affectionLevel == null ? '暂无流水' : 'Lv.' + affectionLevel + ' · 数据自 bot_state_log' }}</div></div>
+        <div class="sub">{{ affectionTier == null ? '暂无数据' : 'Lv.' + affectionTier.lv + ' · ' + affectionTier.word }}</div></div>
       <div class="dash-stat"><div class="num">{{ d.memoryActive }}</div><div class="lab">在册记忆</div>
         <div class="sub">已归档 {{ d.memoryArchived }} 条</div></div>
       <div class="dash-stat"><div class="num">{{ d.achievements }}</div><div class="lab">已解锁成就</div></div>
@@ -820,7 +823,7 @@ window.YYPages.health = {
       <div class="yy-card-title">🩺 服务体检</div>
       <div style="display:flex;gap:10px;align-items:center;">
         <el-button type="primary" size="small" :loading="loading" @click="run">跑一轮体检</el-button>
-        <span class="yy-hint">探测 NapCat / Redis / MySQL / ComfyUI / TTS，短超时不阻塞</span>
+        <span class="yy-hint">探测各项依赖服务，短超时不阻塞</span>
       </div>
       <el-alert v-if="ran && ok" type="success" :closable="false" style="margin-top:10px"
         :title="'✅ 必填项全部通过（总耗时 ' + totalMs + 'ms）' + (rows && rows.some(r => r.optional && !r.ok) ? '；可选的本机 frp 服务未连接' : '')"/>
@@ -988,6 +991,7 @@ window.YYPages.tokenusage = {
     </template>`
 };
 
+
 /* ===== 反馈页：后台填表，机器人代发 GitHub Issues =====
    提交走服务器中转：内容发到中转服务，由它用自己的 Token 建 Issue，提交的人不需要任何凭证；
    没配中转则本机直投兜底；都不通时给预填链接。密钥只存 bot-config.json，不回传前端。 */
@@ -998,8 +1002,7 @@ window.YYPages.tokenusage = {
         { k: 'ghRelayKey', l: '代发服务 Key', ph: '交付版已预置，通常不用改', h: '访问代发服务的凭证；只存服务端，不回传浏览器', t: 'password' },
         { k: 'ghRelayFallbackUrl', l: '备用代发地址', ph: '主链路失败时自动切换（可选）', h: '留空 = 无备用链路', t: 'text' },
         { k: 'ghRelayFallbackKey', l: '备用代发 Key', ph: '备用链路的凭证（可选）', h: '只存服务端，不回传浏览器', t: 'password' },
-        { k: 'githubToken', l: 'GitHub Token（可选）', ph: '自建裸部署才需要填', h: '没有代发服务时的兜底；交付版不用填；只存服务端', t: 'password' }
-    ];
+        { k: 'githubToken', l: 'GitHub Token（可选）', ph: '自建裸部署才需要填', h: '没有代发服务时的兜底；交付版不用填；只存服务端', t: 'password' }    ];
     for (const f of FB_CFG_FIELDS) if (!window.YYConfigKeys.includes(f.k)) window.YYConfigKeys.push(f.k);
 
     window.YYPages.feedback = {
@@ -1023,6 +1026,7 @@ window.YYPages.tokenusage = {
                 }).catch(() => { this.status = { configured: false, repo: '' }; });
             },
             async submit() {
+
                 if (this.title.trim().length < 6) {
                     ElementPlus.ElMessage.warning('标题至少 6 个字：写清楚是什么问题，别只写「报错」「1」');
                     return;
@@ -1030,8 +1034,7 @@ window.YYPages.tokenusage = {
                 if (this.body.trim().length < 30) {
                     ElementPlus.ElMessage.warning('正文至少 30 个字：说清做了什么、期望什么、实际发生什么，否则没法处理');
                     return;
-                }
-                this.sending = true;
+                }                this.sending = true;
                 try {
                     const d = await adminFetch('/api/admin/feedback/submit', {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1046,9 +1049,9 @@ window.YYPages.tokenusage = {
                     } else if (d.fallback && d.url) {
                         try {
                             await ElementPlus.ElMessageBox.confirm(
+
                                 '已为你预填好标题与正文——打开 GitHub 登录后点「Submit new issue」即可完成。',
-                                '需要你点一下', { confirmButtonText: '打开 GitHub', cancelButtonText: '取消', type: 'warning' }
-                            );
+                                '需要你点一下', { confirmButtonText: '打开 GitHub', cancelButtonText: '取消', type: 'warning' }                            );
                             window.open(d.url, '_blank');
                             this.result = { ok: true, url: d.url, msg: '已在 GitHub 预填，点 Submit 即完成' };
                         } catch (_) { /* 用户取消 */ }
@@ -1066,12 +1069,12 @@ window.YYPages.tokenusage = {
         template: `
     <div class="yy-card">
       <div class="yy-card-title">📮 反馈</div>
+
       <div class="yy-hint">把问题或建议直接提交到项目的 GitHub Issues，不用再去 GitHub 手动新建。<b>全程匿名</b>：不记录 IP、浏览器、账号。<b>请说清楚再投</b>：只写「报错」「1」这类没有信息量的条目，投了也没法处理。安全漏洞请勿走这里（见仓库 SECURITY.md）。</div>
       <el-alert v-if="status" :type="status.configured ? 'success' : 'warning'" :closable="false" style="margin-top:10px"
         :title="status.configured
           ? ('✅ 可以直接提交 → ' + status.repo + '（本小时还可提交 ' + status.hourlyRemaining + ' 条）')
-          : '⚠️ 暂时无法直接提交：点提交会给你一个预填链接，打开 GitHub 登录后点一下即可'"/>
-      <el-form label-width="92px" label-position="left" style="margin-top:12px;max-width:760px;">
+          : '⚠️ 暂时无法直接提交：点提交会给你一个预填链接，打开 GitHub 登录后点一下即可'"/>      <el-form label-width="92px" label-position="left" style="margin-top:12px;max-width:760px;">
         <el-form-item label="类型">
           <el-select v-model="category" style="width:230px;">
             <el-option value="bug" label="🐞 Bug / 异常"/>
@@ -1081,12 +1084,12 @@ window.YYPages.tokenusage = {
           </el-select>
         </el-form-item>
         <el-form-item label="一句话标题">
+
           <el-input v-model="title" maxlength="100" show-word-limit placeholder="如：语音消息偶发发送失败（至少 6 个字）"/>
         </el-form-item>
         <el-form-item label="详细描述">
           <el-input v-model="body" type="textarea" :rows="6" maxlength="8000" show-word-limit
-            placeholder="做了什么操作、期望什么、实际发生什么；有报错就贴报错原文。至少 30 个字，说清楚才能处理"/>
-        </el-form-item>
+            placeholder="做了什么操作、期望什么、实际发生什么；有报错就贴报错原文。至少 30 个字，说清楚才能处理"/>        </el-form-item>
         <el-form-item label="环境信息">
           <el-switch v-model="includeEnv"/>
           <span class="yy-hint" style="margin-left:10px;">附带 Java 版本 / 系统 / 已运行时长（不含密钥与内网地址），方便定位</span>
@@ -1100,9 +1103,9 @@ window.YYPages.tokenusage = {
       </el-alert>
     </div>
     <div class="yy-card" style="margin-top:14px;">
+
       <div class="yy-card-title">⚙️ 代发配置（交付版已预置，通常不用改）</div>
-      <div class="yy-hint" style="margin-bottom:10px;">反馈默认由代发服务提交，这里什么都不用填。只有自己从源码裸跑、没有代发服务时，才需要填 GitHub Token 兜底。改完点右上角「保存并应用」。</div>
-      <yy-form :fields="cfgFields"/>
+      <div class="yy-hint" style="margin-bottom:10px;">反馈默认由代发服务提交，这里什么都不用填。只有自己从源码裸跑、没有代发服务时，才需要填 GitHub Token 兜底。改完点右上角「保存并应用」。</div>      <yy-form :fields="cfgFields"/>
     </div>`
     };
 })();

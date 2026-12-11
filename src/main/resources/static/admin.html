@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
+    <link rel="icon" type="image/png" href="img/youyou-favicon.png">
     <meta name="robots" content="noindex, nofollow">
     <title>幽幽 - 赛博女仆管理中枢</title>
     <link rel="stylesheet" href="lib/element-plus.css?v=20261105">
@@ -306,10 +307,6 @@
         .yy-polaroid.is-broken { padding-bottom: 7px; }
         html.dark .yy-polaroid { background: #2a2734; box-shadow: 0 4px 16px rgba(0,0,0,0.45); }
         html.dark .yy-polaroid .yy-cap { color: var(--yy-dim); }
-        /* 侧栏底部迷你机器人 */
-        .yy-side-pet { text-align: center; padding: 10px 0 2px; }
-        .yy-side-pet .yy-polaroid { padding: 4px 4px 15px; animation-duration: 5.5s; width: 130px; }
-        .yy-side-pet .yy-polaroid .yy-cap { font-size: 9px; bottom: 3px; }
         /* 仪表盘欢迎区：左欢迎语+右立绘 */
         .dash-hero { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
         .dash-hero .dash-hero-main { flex: 1; min-width: 0; }
@@ -337,9 +334,6 @@
                     </el-menu-item-group>
                 </template>
             </el-menu>
-            <div class="yy-side-pet" title="幽幽在此值守">
-                <span class="yy-polaroid"><img src="img/youyou-mini.png" alt="幽幽" loading="lazy" onerror="this.closest('.yy-polaroid').classList.add('is-broken')"><span class="yy-cap">幽幽值守中</span></span>
-            </div>
             <div class="yy-side-bottom">
                 <el-switch v-model="dark" size="small"></el-switch>
                 <span>{{ dark ? '暗色模式' : '亮色模式' }}</span>

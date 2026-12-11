@@ -1,10 +1,24 @@
 ﻿# AI Companion Hub
 
+![Java 17](https://img.shields.io/badge/Java-17-orange?style=flat-square&logo=openjdk&logoColor=white) ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?style=flat-square&logo=springboot&logoColor=white) ![MySQL 8](https://img.shields.io/badge/MySQL-8-4479A1?style=flat-square&logo=mysql&logoColor=white) ![Redis 7](https://img.shields.io/badge/Redis-7-DC382D?style=flat-square&logo=redis&logoColor=white) ![Python 3](https://img.shields.io/badge/Python-3.10-3776AB?style=flat-square&logo=python&logoColor=white) ![RAG](https://img.shields.io/badge/RAG-Qdrant%20%2B%20BGE-2F6F6F?style=flat-square) ![LLM](https://img.shields.io/badge/LLM-OpenAI%20Compatible-412991?style=flat-square) ![Docker](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white) ![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
+
+![Stars](https://img.shields.io/github/stars/Kasin-Aamir/ai-companion-hub?style=flat-square) ![Last commit](https://img.shields.io/github/last-commit/Kasin-Aamir/ai-companion-hub?style=flat-square)
+
 一套**多平台**的自托管 AI 伴侣：同一份人设、记忆与好感度，同时跑在 QQ、微信、抖音、QQ 空间和桌面宠物上；内置**可插拔 RAG 知识库**，让回复能引用你自己的文档，而不是只靠模型记忆。
 
 > 定位是「自托管、单机、可改造」的个人项目，不是多租户 SaaS。默认按一台 2C2G 的廉价云服务器设计（bot 容器 `mem_limit: 512m`），也支持 Windows 本机直跑。
 
 > 项目始于 2026.10，仓库自 2026.11.30 起纳入版本管理（更早的开发在本地进行，未进入提交历史）。
+
+## 截图
+
+**后台仪表盘** — 消息统计、好感度档位、记忆与成就计数、活跃时段分布
+
+![后台仪表盘](docs/images/admin.png)
+
+**本地服务管家** — 启停本机的 RAG / TTS / ComfyUI / frpc / 桌宠 / NapCat，5 秒轮询端口与进程（该工具不在本仓库内，截图示意）
+
+![本地服务管家](docs/images/services.png)
 
 ## 为什么不是又一个 QQ 机器人
 

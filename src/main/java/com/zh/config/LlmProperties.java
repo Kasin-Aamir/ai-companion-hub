@@ -21,7 +21,7 @@ public class LlmProperties {
 
     private String model = "";
 
-    private String visionModel = "glm-4v-flash";
+    private String visionModel = "";
 
     private boolean webSearchEnabled = true;
 

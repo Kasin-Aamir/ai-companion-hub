@@ -14,6 +14,8 @@ public final class CqCodeParser {
 
     private static final Pattern CQ = Pattern.compile("\\[CQ:([a-zA-Z_]+)((?:,[^\\]]*)?)]");
 
+    private static final Pattern FACE_TEXT = Pattern.compile("\"faceText\"\\s*:\\s*\"([^\"]+)\"");
+
     private static final Map<String, String> FACES = Map.ofEntries(
             Map.entry("0", "惊讶"), Map.entry("1", "撇嘴"), Map.entry("2", "色"), Map.entry("3", "发呆"),
             Map.entry("4", "得意"), Map.entry("5", "流泪"), Map.entry("6", "害羞"), Map.entry("7", "闭嘴"),
@@ -71,12 +73,22 @@ public final class CqCodeParser {
     private static String render(String type, String params) {
         switch (type) {
             case "face": {
+
+                String label = faceText(params);
+                if (!label.isEmpty()) {
+                    return "[表情:" + label + "]";
+                }
                 String id = param(params, "id");
                 String name = FACES.get(id);
                 return name != null ? "[表情:" + name + "]" : "[表情" + (id.isEmpty() ? "" : ":" + id) + "]";
             }
-            case "mface":
-                return "[表情包]";
+            case "mface": {
+                String label = faceText(params);
+                if (label.isEmpty()) {
+                    label = param(params, "text");
+                }
+                return label.isEmpty() ? "[表情包]" : "[表情包:" + label + "]";
+            }
             case "image":
                 return "[图片]";
             case "record":
@@ -114,5 +126,13 @@ public final class CqCodeParser {
             }
         }
         return "";
+    }
+
+    private static String faceText(String params) {
+        if (params == null || params.isEmpty()) {
+            return "";
+        }
+        Matcher m = FACE_TEXT.matcher(params);
+        return m.find() ? m.group(1) : "";
     }
 }

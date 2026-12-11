@@ -36,7 +36,7 @@ class ExtremeThresholdAdvisorTest {
     }
 
     @Test
-    @DisplayName("深夜困倦：insult 封闸但 praise 放宽（深夜 Emo 人性）")
+    @DisplayName("深夜困倦：insult 封闸但 praise 放宽（深夜人设）")
     void sleepyDeepNightAsymmetric() {
         String out = advise(80, 60, 2000, false, 2, 1);
         assertTrue(out.contains("懒得吵架"));

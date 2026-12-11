@@ -31,6 +31,13 @@ public interface BotMemoryMapper extends BaseMapper<BotMemory> {
     @Update("UPDATE bot_memory SET archived = 1 WHERE archived = 0 AND weight <= 0")
     int archiveDepleted();
 
+    @Update("<script>"
+            + "UPDATE bot_memory SET archived = 1 "
+            + "WHERE user_id = #{userId} AND archived = 0 AND id IN "
+            + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>"
+            + "</script>")
+    int archiveSuperseded(@Param("userId") long userId, @Param("ids") List<Long> ids);
+
     @Insert("<script>"
             + "INSERT INTO bot_memory(user_id, mem_type, content, tags, importance, created_at, archived"
             + "<if test='m.weight != null'>, weight</if>)"

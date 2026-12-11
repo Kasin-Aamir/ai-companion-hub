@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -98,6 +99,17 @@ public class MemoryService {
         return saved;
     }
 
+    public int archiveByOrdinals(long userId, List<Integer> ordinals, List<Long> ids) {
+        List<Long> target = com.zh.agent.component.MemorySupersede.resolve(ordinals, ids);
+        if (target.isEmpty()) return 0;
+        int archived = memoryMapper.archiveSuperseded(userId, target);
+        if (archived > 0) {
+            promptCache.remove(userId);
+            log.info("supersede 归档 {} 条旧记忆 userId={} ordinals={}", archived, userId, ordinals);
+        }
+        return archived;
+    }
+
     public List<BotMemory> retrieveMemories(long userId, String recentInput) {
         List<String> keywords = extractKeywords(recentInput);
         if (!keywords.isEmpty()) {
@@ -118,26 +130,36 @@ public class MemoryService {
         if (cached != null && now - cached.at() < PROMPT_CACHE_TTL_MS) {
             return cached.prompt();
         }
-        String prompt = buildMemoriesPrompt(userId, recentInput);
+        BuiltPrompt built = buildMemoriesPrompt(userId, recentInput);
         if (promptCache.size() > PROMPT_CACHE_MAX) {
             promptCache.clear();
         }
-        promptCache.put(userId, new CachedPrompt(prompt, now));
-        return prompt;
+        promptCache.put(userId, new CachedPrompt(built.prompt(), built.ids(), now));
+        return built.prompt();
     }
 
-    private record CachedPrompt(String prompt, long at) {
+    public List<Long> recentMemoryIds(long userId) {
+        CachedPrompt c = promptCache.get(userId);
+        return c == null ? List.of() : c.ids();
+    }
+
+    private record CachedPrompt(String prompt, List<Long> ids, long at) {
+    }
+
+    private record BuiltPrompt(String prompt, List<Long> ids) {
     }
 
     private static final long PROMPT_CACHE_TTL_MS = 60_000;
     private static final int PROMPT_CACHE_MAX = 2_000;
     private final java.util.Map<Long, CachedPrompt> promptCache = new java.util.concurrent.ConcurrentHashMap<>();
 
-    private String buildMemoriesPrompt(long userId, String recentInput) {
+    private BuiltPrompt buildMemoriesPrompt(long userId, String recentInput) {
         List<BotMemory> list = retrieveMemories(userId, recentInput);
-        if (list.isEmpty()) return "";
+        if (list.isEmpty()) return new BuiltPrompt("", List.of());
         StringBuilder sb = new StringBuilder("【历史记忆】以下是你们过去的重要记忆，可自然引用，不要逐条复读；\n"
                 + "已经反复提过的事不要再主动提起（尤其是旧承诺、旧抱怨），除非对方先提到；同一条记忆不要连续多轮引用。\n");
+
+        List<Long> ids = new ArrayList<>(list.size());
         int i = 1;
         for (BotMemory m : list) {
             String content = m.getContent() == null ? "" : m.getContent();
@@ -151,8 +173,9 @@ public class MemoryService {
                 sb.append("（标签：").append(m.getTags()).append("）");
             }
             sb.append('\n');
+            ids.add(m.getId());
         }
-        return sb.toString();
+        return new BuiltPrompt(sb.toString(), ids);
     }
 
     public void boostMemories(List<Long> ids) {

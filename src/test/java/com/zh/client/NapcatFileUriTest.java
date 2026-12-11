@@ -18,9 +18,9 @@ class NapcatFileUriTest {
     @EnabledOnOs(OS.WINDOWS)
     @DisplayName("Windows 绝对路径 → file:/// 三斜杠且无 /./ 段")
     void windowsPathToTripleSlashUri() {
-        String uri = QQMessageSender.toNapcatFileUri("<LOCAL_DIR>\\Word\\QQbot\\.\\data\\audio\\voice.wav");
+        String uri = QQMessageSender.toNapcatFileUri("C:\\tmp\\qqbot\\.\\data\\audio\\voice.wav");
         assertNotNull(uri);
-        assertTrue(uri.startsWith("file:///D:/"), "必须三斜杠起步: " + uri);
+        assertTrue(uri.startsWith("file:///C:/"), "必须三斜杠起步: " + uri);
         assertFalse(uri.contains("/./"), "不允许残留 /./ 段: " + uri);
         assertTrue(uri.endsWith("data/audio/voice.wav"), "正斜杠分隔: " + uri);
     }

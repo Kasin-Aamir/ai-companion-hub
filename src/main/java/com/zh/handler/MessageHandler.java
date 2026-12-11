@@ -788,7 +788,7 @@ public class MessageHandler {
                         overwriteMemory(selfieUserId, selfieClean);
                         return;
                     }
-                    log.info("实时生图不可用或失败，回退静态库存自拍（降级死命令）");
+                    log.info("实时生图不可用或失败，回退静态库存自拍（降级约定）");
                     File selfie = findSelfie();
                     if (selfie != null) {
                         sendImage(session, selfie);
@@ -823,7 +823,7 @@ public class MessageHandler {
                                 com.zh.state.HistoryStore.sessionKeyOf(session.getUserId(), session.isGroup(), session.getGroupId()),
                                 "（我刚发了一张表情包）");
                     } else {
-                        log.info("表情包生成不可用或失败，静默放弃（降级死命令）");
+                        log.info("表情包生成不可用或失败，静默放弃（降级约定）");
                     }
                 };
                 submitAfterVoice(voiceChain, sendMeme);

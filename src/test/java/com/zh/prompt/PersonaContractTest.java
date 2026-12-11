@@ -3,6 +3,7 @@ package com.zh.prompt;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -56,6 +57,21 @@ class PersonaContractTest {
         assertTrue(PersonaLibrary.TSUNDERE.contains("傲娇浓度铁律"), "傲娇底色锚点必须随人格编译保护");
         assertTrue(PersonaLibrary.getPersona("whatever") == PersonaLibrary.TSUNDERE, "未知 key 应回落默认傲娇");
         assertTrue(PersonaLibrary.getPersona("cold") == PersonaLibrary.COLD);
+    }
+
+    @Test
+    void 内置预设与角色名幽幽统一() {
+
+        assertTrue(PersonaLibrary.TSUNDERE.contains("幽幽"), "内置预设应绑定默认角色名幽幽");
+        assertTrue(PersonaLibrary.COLD.contains("幽幽"), "内置预设应绑定默认角色名幽幽");
+        assertFalse(PersonaLibrary.TSUNDERE.isBlank());
+        assertFalse(PersonaLibrary.COLD.isBlank());
+    }
+
+    @Test
+    void 外置人设缺失时回落内置预设() {
+
+        assertSame(PersonaLibrary.TSUNDERE, PersonaLibrary.loadProfileOrDefault(PersonaLibrary.TSUNDERE));
     }
 
     @Test

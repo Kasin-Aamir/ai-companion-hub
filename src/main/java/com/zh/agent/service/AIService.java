@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class AIService {
 
-    private final LlmProperties zhipu;
+    private final LlmProperties llm;
     private final TtsProperties tts;
     private final QQBotProperties bot;
     private final HistoryStore historyStore;
@@ -45,6 +45,7 @@ public class AIService {
     private final com.zh.tts.TtsService ttsService;
     private final TavilySearchClient tavilySearch;
     private final RagContextClient ragContext;
+    private final TokenUsageRecorder tokenRecorder;
 
     private final java.util.concurrent.ExecutorService ioExecutor;
 
@@ -67,7 +68,7 @@ public class AIService {
             "笨蛋主人，发消息这么慢，本小姐都等得快睡着了。"
     };
 
-    public AIService(LlmProperties zhipu,
+    public AIService(LlmProperties llm,
                      TtsProperties tts,
                      QQBotProperties bot,
                      HistoryStore historyStore,
@@ -79,8 +80,9 @@ public class AIService {
                      com.zh.tts.TtsService ttsService,
                      TavilySearchClient tavilySearch,
                      RagContextClient ragContext,
+                     com.zh.agent.service.TokenUsageRecorder tokenRecorder,
                      @org.springframework.beans.factory.annotation.Qualifier("ioExecutor") java.util.concurrent.ExecutorService ioExecutor) {
-        this.zhipu = zhipu;
+        this.llm = llm;
         this.tts = tts;
         this.bot = bot;
         this.historyStore = historyStore;
@@ -92,17 +94,28 @@ public class AIService {
         this.ttsService = ttsService;
         this.tavilySearch = tavilySearch;
         this.ragContext = ragContext;
+        this.tokenRecorder = tokenRecorder;
         this.ioExecutor = ioExecutor;
     }
 
+    private final ThreadLocal<String[]> callScene = new ThreadLocal<>();
+    private void scene(long userId, String name) { callScene.set(new String[]{String.valueOf(userId), name}); }
+    private void clearScene() { callScene.remove(); }
+
+    private String[] currentScene() {
+        String[] s = callScene.get();
+        return s == null ? new String[]{"0", "UNKNOWN"} : s;
+    }
+
     public String generateOffline(long userId, String trigger) {
+        scene(userId, "OFFLINE");
         try {
             String basePrompt = promptAssembler.buildLiteSystemPrompt(userId);
             basePrompt += promptAssembler.buildEnvironmentContext(userId, false, "");
             List<Map<String, String>> messages = new ArrayList<>();
             messages.add(Map.of("role", "system", "content", basePrompt));
             messages.add(Map.of("role", "user", "content", trigger));
-            String reply = callApi(toObjectMessages(messages), zhipu.getModel());
+            String reply = callApi(toObjectMessages(messages), llm.getModel());
             if (reply == null || reply.isBlank()) {
                 return "";
             }
@@ -111,6 +124,8 @@ public class AIService {
         } catch (Exception e) {
             log.warn("离线内容生成失败: {}", e.getMessage());
             return "";
+        } finally {
+            clearScene();
         }
     }
 
@@ -119,6 +134,7 @@ public class AIService {
     }
 
     public com.zh.agent.component.ReplyResult getAIReply(long userId, String userMessage, boolean group, long groupId, String actionType) {
+        scene(userId, actionType == null ? "CHAT" : actionType);
         try {
             List<Map<String, String>> messages = group
                     ? buildGroupMessages(userId, userMessage)
@@ -139,7 +155,7 @@ public class AIService {
             try {
                 reply = generateReply(userId, messages, userMessage, group);
             } catch (Exception apiException) {
-                log.warn("智谱 API 崩溃/被风控了！触发影帝级掩饰", apiException);
+                log.warn("LLM API 崩溃/被风控了！触发影帝级掩饰", apiException);
                 String excuse = ERROR_EXCUSES[new Random().nextInt(ERROR_EXCUSES.length)];
                 saveErrorToMemory(userId, sessionKey, group, userMessage, excuse);
                 return com.zh.agent.component.ReplyResult.of(excuse);
@@ -155,6 +171,8 @@ public class AIService {
         } catch (Exception e) {
             log.error("AI 回复失败", e);
             return com.zh.agent.component.ReplyResult.of("（呜...女仆大脑短路了）");
+        } finally {
+            clearScene();
         }
     }
 
@@ -165,26 +183,26 @@ public class AIService {
                 injectSystem(messages, "\n【知识库检索结果】\n" + block
                         + "\n回答时优先依据以上资料；资料不足就直说不知道，不要编造。");
                 log.info("RAG 知识库上下文注入: user={}", userId);
-                return callApi(toObjectMessages(messages), zhipu.getModel());
+                return callApi(toObjectMessages(messages), llm.getModel());
             }
         }
-        if (zhipu.isWebSearchEnabled() && com.zh.agent.component.SearchIntentGate.shouldSearch(userMessage)) {
+        if (llm.isWebSearchEnabled() && com.zh.agent.component.SearchIntentGate.shouldSearch(userMessage)) {
             String block = tavilySearch.searchBlock(userMessage);
             if (block != null) {
                 injectSystem(messages, block);
-                String reply = callApi(toObjectMessages(messages), zhipu.getModel());
+                String reply = callApi(toObjectMessages(messages), llm.getModel());
                 log.info("Tavily 联网检索作答: user={}", userId);
                 return reply;
             }
             try {
-                String reply = callApi(toObjectMessages(messages), zhipu.getModel(), buildWebSearchTools());
-                log.info("智谱 web_search 作答: user={}", userId);
+                String reply = callApi(toObjectMessages(messages), llm.getModel(), buildWebSearchTools());
+                log.info("web_search 作答: user={}", userId);
                 return reply;
             } catch (Exception searchException) {
                 log.warn("检索链路失败，降级普通对话: {}", searchException.getMessage());
             }
         }
-        return callApi(toObjectMessages(messages), zhipu.getModel());
+        return callApi(toObjectMessages(messages), llm.getModel());
     }
 
     private static void injectSystem(List<Map<String, String>> messages, String extra) {
@@ -257,6 +275,7 @@ public class AIService {
     }
 
     public com.zh.agent.component.ReplyResult generateProactiveMessage(long userId, String triggerEvent, boolean group, long groupId) {
+        scene(userId, "PROACTIVE");
         try {
             List<Map<String, String>> messages = new ArrayList<>();
 
@@ -271,7 +290,7 @@ public class AIService {
             messages.add(Map.of("role", "system", "content", basePrompt));
             messages.add(Map.of("role", "user", "content", "【系统突发事件】：" + triggerEvent + "。请根据此事件，主动给主人发一条消息。"));
 
-            String reply = callApi(toObjectMessages(messages), zhipu.getModel());
+            String reply = callApi(toObjectMessages(messages), llm.getModel());
             if (reply == null || reply.isBlank()) {
                 return com.zh.agent.component.ReplyResult.EMPTY;
             }
@@ -289,10 +308,13 @@ public class AIService {
         } catch (Exception e) {
             log.error("主动消息生成失败", e);
             return com.zh.agent.component.ReplyResult.EMPTY;
+        } finally {
+            clearScene();
         }
     }
 
     public com.zh.agent.component.ReplyResult getVisionReply(long userId, String userMessage, String imageUrl, boolean group, long groupId) {
+        scene(userId, "VISION");
         try {
             String base64Image = downloadImageAsBase64(imageUrl);
             if (base64Image == null) {
@@ -315,34 +337,56 @@ public class AIService {
             contentList.add(imagePart);
 
             visionUserMsg.put("content", contentList);
-            String imageDescription = callApi(List.of(visionUserMsg), zhipu.getVisionModel());
+            String imageDescription = callApi(List.of(visionUserMsg), llm.getVisionModel());
 
             log.info("视觉模型读图结果: {}", imageDescription);
 
+            scene(userId, "CHAT");
             return replyToImage(userId, userMessage, imageDescription, group, groupId);
         } catch (Exception e) {
             log.error("视觉回复失败", e);
             return com.zh.agent.component.ReplyResult.of("（呜...本小姐看不懂这张破图）");
+        } finally {
+            clearScene();
         }
     }
 
     private com.zh.agent.component.ReplyResult replyToImage(long userId, String userMessage, String imageDescription,
                                                           boolean group, long groupId) throws Exception {
+
         String loggedUser = (userMessage == null || userMessage.isBlank())
-                ? "[图片]" : "[图片] " + userMessage;
+                ? "[图片]"
+                : (userMessage.contains("[图片]") ? userMessage.trim() : "[图片] " + userMessage.trim());
         String sessionKey = HistoryStore.sessionKeyOf(userId, group, groupId);
         List<Map<String, String>> messages = group
                 ? buildGroupMessages(userId, loggedUser)
                 : promptAssembler.buildMessages(userId, loggedUser);
 
         String envContext = promptAssembler.buildEnvironmentContext(userId, group, "CHAT");
-        injectSystem(messages, envContext + "\n【对方刚发来一张图片】图片内容：" + imageDescription
-                + "。请结合图片和对方的话自然回应，不要描述你在看图。");
+        injectSystem(messages, envContext);
+
+        String imageNote = "\n【图片内容】" + imageDescription
+                + "\n针对图里画的东西回应，别只说“发了图片”，也别用“我看到一张图”开头。";
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            Map<String, String> m = messages.get(i);
+            if ("user".equals(m.get("role"))) {
+                Map<String, String> patched = new HashMap<>(m);
+                patched.put("content", m.get("content") + imageNote);
+                messages.set(i, patched);
+                break;
+            }
+        }
 
         String reply = generateReply(userId, messages, loggedUser, group);
         com.zh.agent.component.ReplyResult parsed = responseParser.processReply(userId, reply);
         if (parsed.isBlank()) {
             return com.zh.agent.component.ReplyResult.of("（呜...本小姐看不懂这张破图）");
+        }
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            if ("user".equals(messages.get(i).get("role"))) {
+                messages.set(i, Map.of("role", "user", "content", loggedUser));
+                break;
+            }
         }
         rememberExchange(sessionKey, messages, parsed.text());
         saveToDatabase(userId, loggedUser, parsed.text());
@@ -395,7 +439,7 @@ public class AIService {
     private List<Map<String, Object>> buildWebSearchTools() {
         Map<String, Object> ws = new HashMap<>();
         ws.put("enable", true);
-        ws.put("search_engine", zhipu.getWebSearchEngine());
+        ws.put("search_engine", llm.getWebSearchEngine());
         ws.put("count", 5);
         Map<String, Object> tool = new HashMap<>();
         tool.put("type", "web_search");
@@ -407,55 +451,84 @@ public class AIService {
 
     private String callApi(List<Map<String, Object>> messages, String modelName,
                            List<Map<String, Object>> tools) throws Exception {
-        List<Map<String, Object>> sanitized = new ArrayList<>(messages.size());
-        for (Map<String, Object> msg : messages) {
-            Map<String, Object> copy = new HashMap<>(msg);
-            Object content = copy.get("content");
-            if (content instanceof String s) {
-                copy.put("content", sanitize(s));
-            }
-            sanitized.add(copy);
-        }
+        long startedMs = System.currentTimeMillis();
+        String[] sc = currentScene();
 
-        Map<String, Object> body = new HashMap<>();
-        body.put("model", modelName);
-        body.put("messages", sanitized);
-        body.put("temperature", 0.95);
-        if (tools != null) {
-            body.put("tools", tools);
-        }
-
-        Request request = new Request.Builder()
-                .url(zhipu.getApiUrl())
-                .addHeader("Authorization", "Bearer " + zhipu.getApiKey())
-                .addHeader("Content-Type", "application/json")
-                .post(RequestBody.create(mapper.writeValueAsString(body), MediaType.parse("application/json")))
-                .build();
-
-        try (Response response = client.newCall(request).execute()) {
-            String json = response.body() != null ? response.body().string() : "";
-            Map<?, ?> map = mapper.readValue(json, Map.class);
-
-            if (map.get("choices") == null) {
-                log.error("API 报错 (HTTP {}): {}", response.code(), json);
-                throw new IllegalStateException("API 返回异常: HTTP " + response.code() + " " + json);
+        int[] usage = {0, 0, 0};
+        int[] detail = {0, 0};
+        boolean ok = false;
+        String err = "";
+        try {
+            List<Map<String, Object>> sanitized = new ArrayList<>(messages.size());
+            for (Map<String, Object> msg : messages) {
+                Map<String, Object> copy = new HashMap<>(msg);
+                Object content = copy.get("content");
+                if (content instanceof String s) {
+                    copy.put("content", sanitize(s));
+                }
+                sanitized.add(copy);
             }
 
-            List<?> choices = (List<?>) map.get("choices");
-            Object usageObj = map.get("usage");
-            if (usageObj instanceof Map<?, ?> usage) {
-
-                log.info("tokens prompt={} completion={} total={}",
-                        usage.get("prompt_tokens"), usage.get("completion_tokens"), usage.get("total_tokens"));
-            }
-            if (choices.isEmpty()) {
-                throw new IllegalStateException("API 返回空 choices");
+            Map<String, Object> body = new HashMap<>();
+            body.put("model", modelName);
+            body.put("messages", sanitized);
+            body.put("temperature", 0.95);
+            if (tools != null) {
+                body.put("tools", tools);
             }
 
-            Map<?, ?> firstChoice = (Map<?, ?>) choices.get(0);
-            Map<?, ?> message = (Map<?, ?>) firstChoice.get("message");
-            Object content = message != null ? message.get("content") : null;
-            return content != null ? String.valueOf(content) : "";
+            Request request = new Request.Builder()
+                    .url(llm.getApiUrl())
+                    .addHeader("Authorization", "Bearer " + llm.getApiKey())
+                    .addHeader("Content-Type", "application/json")
+                    .post(RequestBody.create(mapper.writeValueAsString(body), MediaType.parse("application/json")))
+                    .build();
+
+            try (Response response = client.newCall(request).execute()) {
+                String json = response.body() != null ? response.body().string() : "";
+                Map<?, ?> map = mapper.readValue(json, Map.class);
+
+                Object usageObj = map.get("usage");
+                if (usageObj instanceof Map<?, ?> u) {
+                    usage[0] = TokenUsageRecorder.usageInt(u, "prompt_tokens");
+                    usage[1] = TokenUsageRecorder.usageInt(u, "completion_tokens");
+                    usage[2] = TokenUsageRecorder.usageInt(u, "total_tokens");
+
+                    detail[0] = TokenUsageRecorder.usageDetail(u, "completion_tokens_details", "reasoning_tokens");
+                    detail[1] = TokenUsageRecorder.usageDetail(u, "prompt_tokens_details", "cached_tokens");
+                    log.info("tokens prompt={} completion={} total={} (reasoning={} cached={})",
+                            usage[0], usage[1], usage[2], detail[0], detail[1]);
+                }
+
+                if (map.get("choices") == null) {
+                    err = "HTTP " + response.code() + " " + json;
+                    log.error("API 报错 (HTTP {}): {}", response.code(), json);
+                    throw new IllegalStateException("API 返回异常: " + err);
+                }
+
+                List<?> choices = (List<?>) map.get("choices");
+                if (choices.isEmpty()) {
+                    err = "API 返回空 choices";
+                    throw new IllegalStateException(err);
+                }
+                Map<?, ?> firstChoice = (Map<?, ?>) choices.get(0);
+                Map<?, ?> message = (Map<?, ?>) firstChoice.get("message");
+                Object content = message != null ? message.get("content") : null;
+                ok = true;
+                return content != null ? String.valueOf(content) : "";
+            }
+        } catch (Exception e) {
+            if (err.isEmpty()) err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            throw e;
+        } finally {
+            try {
+                long userId = Long.parseLong(sc[0]);
+                tokenRecorder.record(userId, sc[1], modelName, usage[0], usage[1], detail[0], detail[1],
+                        usage[2], (int) Math.min(Integer.MAX_VALUE, System.currentTimeMillis() - startedMs),
+                        TokenUsageRecorder.preview(messages), ok, err);
+            } catch (Exception ignored) {
+
+            }
         }
     }
 

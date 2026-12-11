@@ -143,7 +143,7 @@ class ProactiveGateTest {
     }
 
     @Test
-    @DisplayName("recordSent 原子 Lua 写入（INCR+EXPIRE 合一，2026-11-05）；计数失败不影响调用方")
+    @DisplayName("recordSent 原子 Lua 写入（INCR+EXPIRE 合一）；计数失败不影响调用方")
     void recordSent_expiryAndSwallow() {
         assertDoesNotThrow(() -> gate.recordSent(10001L));
         verify(redisTemplate).execute(any(org.springframework.data.redis.core.script.RedisScript.class),
@@ -155,7 +155,7 @@ class ProactiveGateTest {
     }
 
     @Test
-    @DisplayName("markUserActive：写活跃锁 TTL 300s，消息计数原子 Lua（2026-11-05）；异常吞掉不阻塞聊天")
+    @DisplayName("markUserActive：写活跃锁 TTL 300s，消息计数原子 Lua；异常吞掉不阻塞聊天")
     void markUserActive() {
         assertDoesNotThrow(() -> gate.markUserActive(10001L));
         verify(valueOps).set(eq("active_chat:10001"), eq("1"), eq(java.time.Duration.ofSeconds(300)));

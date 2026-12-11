@@ -18,6 +18,8 @@ public class BotMeta {
 
     private List<MemoryItem> remember;
 
+    private List<Integer> supersede;
+
     @JsonProperty("state_delta")
     private StateDelta stateDelta;
 

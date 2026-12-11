@@ -111,6 +111,12 @@ public class ResponseParser {
 
             com.zh.tts.TtsParam ttsParam = com.zh.tts.TtsParam.fromMeta(meta.getTts());
 
+            int archived = 0;
+            if (meta.getSupersede() != null && !meta.getSupersede().isEmpty()) {
+                archived = memoryService.archiveByOrdinals(
+                        userId, meta.getSupersede(), memoryService.recentMemoryIds(userId));
+            }
+
             int saved = 0;
             if (meta.getRemember() != null && !meta.getRemember().isEmpty()) {
                 saved = memoryService.saveMemories(userId, meta.getRemember());
@@ -129,7 +135,7 @@ public class ResponseParser {
                     stateManager.updateMood(userId, sd.getMoodToday());
                 }
             }
-            log.info("BOT_META 已应用 userId={} 新记忆 {} 条 tts={}", userId, saved, ttsParam);
+            log.info("BOT_META 已应用 userId={} 新记忆 {} 条 作废 {} 条 tts={}", userId, saved, archived, ttsParam);
 
             return ttsParam;
         } catch (Exception e) {

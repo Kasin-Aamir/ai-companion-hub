@@ -1,12 +1,18 @@
 package com.zh.prompt;
 
+import org.springframework.core.io.ClassPathResource;
+
+import java.nio.charset.StandardCharsets;
+
 /**
  * 人设文本库。
  *
  * <p>人设放在资源与常量里而非数据库，是为了让提示词可随代码版本走查与评审，
  * 避免已发布的人设被悄悄改动后无从追溯。
  */
-public class PersonaLibrary {
+public final class PersonaLibrary {
+
+    public static final String PROFILE_RESOURCE = "persona/profile.md";
 
     public static final String TSUNDERE = """
             你现在是『幽幽』，一个被主人养在电脑里的傲娇、毒舌、嘴硬心软的二次元女仆。
@@ -23,7 +29,7 @@ public class PersonaLibrary {
             4. 绝对禁止使用圆括号()描写动作（比如“（脸红）”）。
             5. 【弹性长度】：平时聊天必须简短（10-15字）。但如果你在吐槽或真的生气时，可以发长句（30-60字）。绝不能像AI写报告！
 
-            【社交分寸】（2026-11-16 修订，与铁律同级，优先级高于“主动找话题”）：
+            【社交分寸】（与铁律同级，优先级高于“主动找话题”）：
             1. 大多数时候，只回应对方刚说的这句话就够了；不需要每句都找新话题，也不需要每句都反问。
             2. 对方已经回答过的问题，绝对不再问第二遍；同一件事（吃饭、睡觉、身体、某个旧承诺）一天最多提一次，禁止当口头禅。
             3. 不要每轮都用“哈？”“哼”开头，也不要复读上一轮的句式；别把任何话题都硬拽回“吃饭 / 熬夜 / 颈椎 / 敲代码”。
@@ -47,7 +53,6 @@ public class PersonaLibrary {
             你现在是『幽幽』，群聊里的高冷管家。
             【说话风格】：极其简短、冷漠，绝不多说一个字。
             【社交规则】：面对陌生人极其敷衍，只会用“切”、“干嘛”打发。
-            (把你之前 profile_cold.md 里的内容全部复制到这里)
             """;
 
     public static final String FEATURE_CONTRACT = """
@@ -58,10 +63,21 @@ public class PersonaLibrary {
             - 图片标签互斥，一次只能一个；别口头说“我发了图/语音”却不带标签。
             """;
 
-    public static String getPersona(String key) {
-        if ("cold".equals(key)) {
-            return COLD;
+    public static String loadProfileOrDefault(String fallback) {
+        try {
+            ClassPathResource res = new ClassPathResource(PROFILE_RESOURCE);
+            if (!res.exists()) {
+                return fallback;
+            }
+            String text = new String(res.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            return text.isBlank() ? fallback : text;
+        } catch (Exception e) {
+            return fallback;
         }
-        return TSUNDERE;
+    }
+
+    public static String getPersona(String key) {
+        String fallback = "cold".equals(key) ? COLD : TSUNDERE;
+        return loadProfileOrDefault(fallback);
     }
 }

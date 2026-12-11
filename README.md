@@ -1,8 +1,13 @@
-﻿# AI Companion Hub
+<div align="center">
+
+# AI Companion Hub
 
 ![Java 17](https://img.shields.io/badge/Java-17-orange?style=flat-square&logo=openjdk&logoColor=white) ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?style=flat-square&logo=springboot&logoColor=white) ![MySQL 8](https://img.shields.io/badge/MySQL-8-4479A1?style=flat-square&logo=mysql&logoColor=white) ![Redis 7](https://img.shields.io/badge/Redis-7-DC382D?style=flat-square&logo=redis&logoColor=white) ![Python 3](https://img.shields.io/badge/Python-3.10-3776AB?style=flat-square&logo=python&logoColor=white) ![RAG](https://img.shields.io/badge/RAG-Qdrant%20%2B%20BGE-2F6F6F?style=flat-square) ![LLM](https://img.shields.io/badge/LLM-OpenAI%20Compatible-412991?style=flat-square) ![Docker](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white) ![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
 
 ![Stars](https://img.shields.io/github/stars/Kasin-Aamir/ai-companion-hub?style=flat-square) ![Last commit](https://img.shields.io/github/last-commit/Kasin-Aamir/ai-companion-hub?style=flat-square)
+
+</div>
+
 
 一套**多平台**的自托管 AI 伴侣：同一份人设、记忆与好感度，同时跑在 QQ、微信、抖音、QQ 空间和桌面宠物上；内置**可插拔 RAG 知识库**，让回复能引用你自己的文档，而不是只靠模型记忆。
 

@@ -31,6 +31,9 @@ public class AffectionPolicy {
         }
     }
 
+    // stepLimit：单条消息最大增减；dailyNormalLimit：当日净增额度；
+    // bonusMin/Max：正向暴击取值区间；penalty：负向暴击固定扣分；
+    // bonusDailyMax：每日暴击次数；levelJumpLimit：单日最多跳几级。
     public record Cfg(int stepLimit, int dailyNormalLimit, int bonusMin, int bonusMax,
                       int penalty, int bonusDailyMax, int levelJumpLimit) {}
 
@@ -55,6 +58,7 @@ public class AffectionPolicy {
         switch (kind) {
             case NORMAL -> {
 
+                // 两级限制缺一不可：先按单步上限夹住「一次暴涨」，再按当日额度截断「反复刷分」。
                 int d = clamp(req.delta(), -cfg.stepLimit(), cfg.stepLimit());
 
                 if (d > 0) {
@@ -70,6 +74,7 @@ public class AffectionPolicy {
                 if (cfg.bonusDailyMax() < 1) {
                     return Decision.unchanged(affection, dailyDelta, safeBonus, "正向暴击已禁用");
                 }
+                // 一天只给一次暴击：否则同一句真心话换个说法就能反复拿分。
                 if (today.equals(safeBonus)) {
                     return Decision.unchanged(affection, dailyDelta, safeBonus, "当日正向暴击已用过，拒绝");
                 }
@@ -79,6 +84,7 @@ public class AffectionPolicy {
             }
             case EXTREME_INSULT -> {
 
+                // 只扣固定罚值、不跟模型给的 delta 走：一句气话不该把好感直接打穿。
                 delta = -Math.abs(cfg.penalty());
             }
         }
@@ -91,6 +97,7 @@ public class AffectionPolicy {
 
     public static int[] levelBounds(int dayStartAffection, int jumpLimit) {
         int level = Math.min(10, Math.max(0, dayStartAffection) / 1000);
+        // 一天最多跳 jumpLimit 级：防止一次暴击把关系从「陌生」直接拉到「满级」。
         int lower = Math.max(AFFECTION_MIN, (level - jumpLimit) * 1000);
         int upper = Math.min(AFFECTION_MAX, (level + jumpLimit + 1) * 1000 - 1);
         return new int[]{lower, upper};

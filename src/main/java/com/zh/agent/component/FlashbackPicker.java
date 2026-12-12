@@ -40,6 +40,7 @@ public final class FlashbackPicker {
         String s = content.trim();
         if (s.length() < p.minLength() || s.length() > p.maxLength()) return false;
         String lower = s.toLowerCase();
+        // 链接、CQ 码、指令前缀都不是聊天内容，捞出来只会让人莫名其妙。
         if (lower.contains("[cq:") || lower.contains("http://") || lower.contains("https://")) return false;
 
         if (s.startsWith("!") || s.startsWith("/") || s.startsWith("#") || s.startsWith("[")) return false;
@@ -74,6 +75,8 @@ public final class FlashbackPicker {
             for (int i : e.getValue()) {
                 ("user".equals(candidates.get(i).getRole()) ? users : assistants).add(i);
             }
+            // 同一天内把两个角色各自打散，再按「先你说、后我回」拼接：
+            // 直接混排容易出现三条全是我说的话，回味起来像自言自语。
             java.util.Collections.shuffle(users, rnd);
             java.util.Collections.shuffle(assistants, rnd);
             e.getValue().clear();
@@ -83,6 +86,7 @@ public final class FlashbackPicker {
 
         List<Integer> roundOrder = new ArrayList<>(buckets.keySet());
         List<Integer> result = new ArrayList<>();
+        // 按天轮转取样，而不是按时间顺序取前几条：否则回忆会全挤在同一天。
         int round = 0;
         while (result.size() < p.maxPick()) {
             boolean progressed = false;
@@ -113,6 +117,8 @@ public final class FlashbackPicker {
     public static java.time.LocalDate nearestActiveDay(java.util.Map<java.time.LocalDate, Long> dailyCounts,
                                                        java.time.LocalDate today, int minAgeDays, int windowDays) {
         if (dailyCounts == null || dailyCounts.isEmpty()) return null;
+        // 从「至少 minAgeDays 天前」开始往后找第一个有聊天的日期：
+        // 刚说过的话不叫回忆，太久远的又大多已断档。
         for (int i = 0; i < Math.max(1, windowDays); i++) {
             java.time.LocalDate d = today.minusDays((long) minAgeDays + i);
             Long c = dailyCounts.get(d);

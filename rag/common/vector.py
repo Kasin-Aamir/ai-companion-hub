@@ -39,6 +39,8 @@ def ensure_collection(settings: Settings, dim: int) -> None:
     if client.collection_exists(settings.collection):
         info = client.get_collection(settings.collection)
         existing = info.config.params.vectors.size
+        # 维度不一致就直接报错：向量库不会替你换空间，继续写只会把检索结果变成噪声，
+        # 报错时把「换集合名或重建索引」写进消息里，省掉排查。
         if existing != dim:
             raise RuntimeError(
                 f"collection {settings.collection} dim={existing} but embedder dim={dim}; "
@@ -54,6 +56,8 @@ def ensure_collection(settings: Settings, dim: int) -> None:
 
 
 def point_id(chunk_id: str) -> str:
+    # chunk_id 是「doc:版本:序号」这种长字符串，Qdrant 的主键只收 UUID/整数，
+    # 用 uuid5 做确定性映射：同一个 chunk 每次写都是同一个点，天然幂等。
     return str(uuid.uuid5(_NAMESPACE, chunk_id))
 
 

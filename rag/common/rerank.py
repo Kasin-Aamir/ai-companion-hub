@@ -39,7 +39,6 @@ class OnnxReranker:
 
     @staticmethod
     def _pick_model(root: Path) -> Path:
-
         for name in ("model.int8.onnx", "model.onnx"):
             candidate = root / name
             if candidate.is_file():
@@ -128,7 +127,6 @@ class ApiReranker:
 
 def build_reranker(settings) -> "OnnxReranker | ApiReranker | None":
     """按配置选择重排实现；初始化失败一律返回 None，让检索退回原排序而不中断。"""
-
     if settings.rerank_provider == "api":
         try:
             rk = ApiReranker(

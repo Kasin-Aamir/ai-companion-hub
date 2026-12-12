@@ -54,6 +54,7 @@ public class ResponseParser {
         }
 
         if (clean.isBlank()) {
+            // 整段都被元数据占满时，从原文里捞一行能看的：宁可回一句残的，也别回空气。
             log.warn("剥离元数据后正文为空，尝试抢救可见文本 userId={}", userId);
             return new ReplyResult(salvageFallback(rawReply), tts);
         }
@@ -72,6 +73,8 @@ public class ResponseParser {
         int depth = 0;
         boolean inString = false;
         boolean escaped = false;
+        // 逐字符找配对的右花括号，并跳过字符串内的括号与转义：
+        // 正文里出现「{」时按第一个右括号截断会把 JSON 截成半截。
         for (int i = braceStart; i < raw.length(); i++) {
             char c = raw.charAt(i);
             if (escaped) { escaped = false; continue; }
@@ -92,6 +95,7 @@ public class ResponseParser {
 
     public String stripMeta(String raw) {
         String s = raw;
+        // 先删成对的，再删未闭合的：顺序反了，未闭合规则会把后面正常正文一起吃掉。
         s = META_COMMENT.matcher(s).replaceAll("");
         s = META_BRACKET.matcher(s).replaceAll("");
         s = META_COMMENT_UNCLOSED.matcher(s).replaceAll("");
@@ -126,9 +130,10 @@ public class ResponseParser {
             if (sd != null) {
 
                 if (sd.getExtreme() != null && !sd.getExtreme().isBlank()) {
+                    // 极端情绪优先于普通加减：一次暴击不该再叠加当日普通额度。
                     stateManager.updateStateFromMeta(userId, Map.of("extreme", sd.getExtreme()));
                 } else if (sd.getAffection() != null) {
-
+                    // 模型给的增量夹在 ±5：单条消息不该决定关系走向。
                     stateManager.updateStateFromMeta(userId, Map.of("affection", clampDelta(sd.getAffection())));
                 }
                 if (sd.getMoodToday() != null && !sd.getMoodToday().isBlank()) {

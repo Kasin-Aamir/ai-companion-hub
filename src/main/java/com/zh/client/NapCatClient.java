@@ -104,10 +104,13 @@ public class NapCatClient {
     }
 
     private void scheduleReconnect() {
+        // CAS 抢占重连权：探活、发送失败、启动三条路径都可能触发，只允许一个线程去连，
+        // 否则会同时建出多个 WebSocket，互相把对方挤掉。
         if (!reconnecting.compareAndSet(false, true)) {
             return;
         }
         Thread t = new Thread(() -> {
+            // 起始 20 秒、失败翻倍、5 分钟封顶：NapCat 重启常要几十秒，固定间隔只会空转刷日志。
             long delay = 20_000;
             while (!Thread.currentThread().isInterrupted()) {
                 try {
@@ -154,6 +157,7 @@ public class NapCatClient {
         long now = System.currentTimeMillis();
 
         long idle = now - lastEventAt;
+        // 只看 isOpen 不够：连接可能已经半死（TCP 还在、对端不回），用「多久没收到事件」判活。
         if (idle > STALE_EVENT_MS) {
             log.warn("探活发现通道静默 {} 秒（超过阈值 {} 秒），判定为半死连接，强制重连",
                     idle / 1000, STALE_EVENT_MS / 1000);

@@ -12,6 +12,8 @@ SUPPORTED = {".md", ".markdown", ".txt", ".pdf", ".docx"}
 
 
 def _decode(data: bytes) -> str:
+    # 依次试 UTF-8、带 BOM 的 UTF-8、GB18030：中文文档常见这三种，
+    # 全都失败才用 replace 兜底，宁可留几个乱码字也不整篇丢掉。
     for enc in ("utf-8", "utf-8-sig", "gb18030"):
         try:
             return data.decode(enc)
@@ -23,6 +25,7 @@ def _decode(data: bytes) -> str:
 def parse_bytes(filename: str, data: bytes) -> str:
     lower = filename.lower()
     if lower.endswith(".pdf"):
+        # 重依赖只在真用到时导入：跑 Markdown 的机器不必装 pypdf 和 python-docx。
         from pypdf import PdfReader
 
         reader = PdfReader(io.BytesIO(data))

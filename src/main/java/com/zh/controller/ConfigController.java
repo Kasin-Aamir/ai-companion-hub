@@ -91,6 +91,8 @@ public class ConfigController {
         try {
             mapper.writeValue(tmp.toFile(), content);
             try {
+                // 先写临时文件再原子替换：配置是所有模块的热更来源，
+                // 直接覆写时进程崩在中途会留下半截 JSON，重启就读不出来了。
                 java.nio.file.Files.move(tmp, targetPath,
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING,
                         java.nio.file.StandardCopyOption.ATOMIC_MOVE);

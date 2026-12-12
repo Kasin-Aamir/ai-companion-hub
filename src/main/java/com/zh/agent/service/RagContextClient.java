@@ -97,6 +97,7 @@ public class RagContextClient {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> raw = mapper.readValue(file, Map.class);
                 for (Map.Entry<String, Object> e : raw.entrySet()) {
+                    // 键统一转小写：同一份配置里大小写写法不一，读的时候归一化比要求用户改配置省事。
                     if (e.getKey() != null && e.getValue() != null) {
                         cfg.put(e.getKey().toLowerCase(), String.valueOf(e.getValue()));
                     }
@@ -155,6 +156,7 @@ public class RagContextClient {
         baseUrl = baseUrl.replaceAll("/+$", "");
         String query_ = (query == null) ? "" : query;
         if (query_.isBlank()) return null;
+        // 熔断期内直接返回，连请求都不发：检索服务已经挂了，让对话先跑起来更重要。
         if (System.currentTimeMillis() < skipUntilMs) return null;
 
         OkHttpClient client = clientFor(s.timeoutMs());
@@ -173,6 +175,7 @@ public class RagContextClient {
                     .url(baseUrl + "/api/v1/retrieval/context")
                     .post(RequestBody.create(mapper.writeValueAsBytes(body), JSON));
             if (!s.token().isEmpty()) {
+                // 没配 token 就完全不带这个头：本地部署通常不开鉴权，带个空头反而会被拒。
                 builder.header("X-RAG-Token", s.token());
             }
             try (Response response = client.newCall(builder.build()).execute()) {
@@ -193,6 +196,7 @@ public class RagContextClient {
 
     private OkHttpClient clientFor(long timeout) {
         if (timeout == timeoutMs) return http;
+        // 超时是热更参数，而 OkHttp 建好就不能改，只能按新值重建；旧实例交给 GC。
         timeoutMs = timeout;
         return new OkHttpClient.Builder()
                 .connectTimeout(timeout, TimeUnit.MILLISECONDS)
@@ -210,6 +214,7 @@ public class RagContextClient {
         int streak = failureStreak.incrementAndGet();
         if (streak >= circuitFailures) {
             skipUntilMs = System.currentTimeMillis() + circuitCooldownMs;
+            // 触发后清零重计：冷却结束重新累计，避免一次网络抖动就把检索永久关掉。
             failureStreak.set(0);
             log.warn("RAG 连续失败 {} 次，熔断 {}s，期间直接回落普通对话: {}",
                     streak, circuitCooldownMs / 1000, reason);

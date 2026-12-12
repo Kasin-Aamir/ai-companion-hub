@@ -24,6 +24,7 @@ public class StateTranslator {
     };
 
     public static int levelOf(int affection) {
+        // 负数按 0、超过满值按 10：脏数据不能把数组索引打穿。
         return Math.min(10, Math.max(0, affection) / 1000);
     }
 
@@ -45,6 +46,8 @@ public class StateTranslator {
     }
 
     public static int computeFatigue(int hour, int msgCountToday, long idleHours) {
+        // 深夜基础疲劳最高、白天最低；每聊 5 句加 1（封顶 20），静默两小时回血 20，
+        // 让「熬夜聊天」和「很久没说话」都能体现在语气上。
         int base = hour <= 6 ? 80 : hour <= 9 ? 45 : hour <= 18 ? 25 : hour <= 22 ? 40 : 65;
         int talk = Math.min(20, Math.floorDiv(Math.max(0, msgCountToday), 5));
         int rest = idleHours >= 2 ? 20 : 0;
@@ -60,6 +63,7 @@ public class StateTranslator {
         sb.append(relationLine(s.getAffection()));
         if (fatigue >= 0) {
             sb.append("【精力状态】你今天").append(fatigueWord(fatigue)).append("。");
+            // 只在提示词里说「困」没用，得同时限制长度，回复才会真的变短。
             if (fatigue >= 75) {
                 sb.append("回复要极短、软趴趴的，非常想睡觉。");
             } else if (fatigue >= 50) {

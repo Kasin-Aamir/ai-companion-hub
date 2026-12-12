@@ -55,12 +55,15 @@ public class ReplyTagParser {
 
             if (c == '\n' || c == '\r') {
                 sb.append(c);
+                // 换行也切段：模型偶尔用换行代替 |，不跟着切会让整段被念成一条语音。
                 startNewPart(partTexts, partVoice);
                 i++;
                 continue;
             }
 
             if (c == '[') {
+                // 逐字符扫而不是整串正则：标签既要被识别，又必须从正文里剔除，
+                // 同时还要维护分段边界——replaceAll 做不到后两件事。
                 int close = reply.indexOf(']', i);
                 if (close > i) {
                     String tag = reply.substring(i, close + 1);

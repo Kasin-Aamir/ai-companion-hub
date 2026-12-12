@@ -22,10 +22,13 @@ public final class MemoryScore {
         int w = weight == null ? WEIGHT_DEFAULT : Math.max(0, weight);
         int imp = importance == null ? IMPORTANCE_DEFAULT : Math.max(1, Math.min(5, importance));
         long days = daysSinceAccess == null ? 0L : Math.max(0, daysSinceAccess);
+        // 重要度每级折 5 分、闲置每天扣 2 分：让「重要但久未提及」仍压得住近期闲话，
+        // 沉底是自然发生的，不需要定时任务去删。
         return (int) (w + imp * 5L - days * 2L);
     }
 
     public static long daysSince(LocalDateTime lastAccessTime, LocalDateTime createdAt, LocalDateTime now) {
+        // 从未召回的记忆按创建时间起算，否则新记忆会被当成「放了很久没用」直接沉底。
         LocalDateTime ref = lastAccessTime != null ? lastAccessTime : createdAt;
         if (ref == null || now == null) {
             return 0;

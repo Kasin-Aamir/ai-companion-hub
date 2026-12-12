@@ -29,6 +29,7 @@ public class CommentRateLimiter {
             key = "unknown";
         }
         Deque<Long> q = hits.computeIfAbsent(key, k -> new ArrayDeque<>());
+        // 只锁单个键的队列：不同来源之间互不阻塞，避免一把大锁把并发打回串行。
         synchronized (q) {
             evict(q, nowMs);
             if (q.size() >= limit) {
@@ -37,6 +38,7 @@ public class CommentRateLimiter {
             q.addLast(nowMs);
         }
         if (hits.size() > SWEEP_THRESHOLD) {
+            // 键数量过千才清扫：每次请求都遍历全表，会把限频本身变成性能瓶颈。
             sweep(nowMs);
         }
         return true;

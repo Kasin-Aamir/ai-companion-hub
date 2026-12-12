@@ -56,6 +56,7 @@ final class TtsHttpSupport {
 
             long cap = cap(maxBytes);
             long declared = body.contentLength();
+            // 声明体积就能拒的先拒：省掉把几十兆音频读进内存这一步。
             if (declared > cap) {
                 log.warn("TTS 响应声明体积 {} B > {} B，放弃", declared, cap);
                 return null;
@@ -224,6 +225,7 @@ final class TtsHttpSupport {
     }
 
     private static long cap(long maxBytes) {
+        // 配置缺失时给 5MB 上限：TTS 服务异常返回超大文件时直接放弃，别把磁盘写满。
         return maxBytes > 0 ? maxBytes : DEFAULT_MAX_BYTES;
     }
 

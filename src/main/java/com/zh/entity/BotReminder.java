@@ -30,10 +30,20 @@ public class BotReminder implements Serializable {
     @TableId(value = "id", type = IdType.AUTO)
     private Long id;
     private Long userId;
+
+    // 计划提醒时间，调度按它轮询。
     private LocalDateTime remindAt;
+
     private String content;
+
+    // PENDING → SENDING → DONE 的抢占状态机：先占位再发送，多实例下同一条只会发一次。
     private String status;
+
+    // 投递失败次数，到 MAX_FAIL 置 DONE 不再重试，避免无限循环骚扰。
     private Integer failCount;
+
     private LocalDateTime createdAt;
+
+    // 实际送达时间，用于排查「到点没收到」。
     private LocalDateTime sentAt;
 }

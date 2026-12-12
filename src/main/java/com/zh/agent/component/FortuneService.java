@@ -47,6 +47,7 @@ public final class FortuneService {
             "点开购物车", "和秤吵架", "空腹出门", "删库", "赌气", "暴饮暴食", "翻旧账");
 
     public static Fortune of(long userId, LocalDate date) {
+        // 种子只含「谁、哪天」：同一天反复问必须给出同一份运势，否则会被当成瞎编。
         Random r = new Random(userId * 1_000_003L + date.toEpochDay());
         List<Dim> dims = DIM_NAMES.stream().map(n -> new Dim(n, 10 + r.nextInt(91))).toList();
         int score = (int) Math.round(dims.stream().mapToInt(Dim::value).average().orElse(0));

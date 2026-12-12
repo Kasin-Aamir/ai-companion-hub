@@ -13,6 +13,8 @@ from .parser import normalize
 
 
 @dataclass(frozen=True)
+
+
 class Chunk:
     ordinal: int
     text: str
@@ -27,6 +29,7 @@ def _hard_split(text: str, size: int, overlap: int) -> list[str]:
         out.append(text[start:end])
         if end >= len(text):
             break
+        # 回退 overlap 个字再切：切口落在句子中间时，两侧各自都还能读到完整句意。
         start = max(end - overlap, start + 1)
     return out
 

@@ -36,6 +36,7 @@ public class TavilySearchClient {
     }
 
     private final LlmProperties llm;
+    // 超时压得比对话预算短：联网搜索是可选增强，卡住不能拖慢整轮回答。
     private final OkHttpClient client = new OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(8, TimeUnit.SECONDS)
@@ -48,6 +49,7 @@ public class TavilySearchClient {
 
     public String searchBlock(String query) {
         String key = llm.getTavilyKey();
+        // 没配 key 就当这项能力不存在，返回 null 让上层按「没搜到」继续，不要报错打断对话。
         if (key == null || key.isBlank()) return null;
         try {
             Map<String, Object> body = new HashMap<>();
@@ -57,6 +59,7 @@ public class TavilySearchClient {
             String topic = topicFor(query);
             body.put("topic", topic);
             if ("news".equals(topic)) {
+                // 新闻只要最近两天：更早的结果对「刚刚发生了什么」没意义，还会挤占上下文。
                 body.put("days", 2);
             }
 
@@ -103,6 +106,7 @@ public class TavilySearchClient {
         int i = 1;
         for (String[] r : results) {
             String snippet = r[1];
+            // 单条截到 200 字：五条全量塞进去会把历史对话挤出上下文，反而答不好当前问题。
             if (snippet.length() > MAX_SNIPPET_LEN) snippet = snippet.substring(0, MAX_SNIPPET_LEN) + "…";
             sb.append(i++).append(". ").append(r[0]).append("：").append(snippet).append('\n');
         }

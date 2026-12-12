@@ -48,6 +48,8 @@ TOPIC_EXAMPLES: dict[str, list[str]] = {
 
 
 @dataclass
+
+
 class Decision:
     need_rag: bool
     topic: str
@@ -95,6 +97,8 @@ class CentroidClassifier:
                 if score > best_score:
                     best_topic, best_score = topic, score
 
+            # 只有「明确判成闲聊、且置信度过线」才跳过检索。
+            # 其它主题（other）一律去查：分类器不认识的话题往往正是需要资料的话题。
             need_rag = not (best_topic == "chat" and best_score >= self._threshold)
             return Decision(need_rag, best_topic, best_score, "centroid")
         except Exception as exc:
@@ -120,7 +124,6 @@ _classifier_lock = threading.Lock()
 
 
 def build_classifier() -> CentroidClassifier | None:
-
     global _classifier
     if not settings.classifier_enabled:
         return None
@@ -133,7 +136,6 @@ def build_classifier() -> CentroidClassifier | None:
 
 
 def classify_query(text: str) -> Decision:
-
     clf = build_classifier()
     if clf is None:
         return Decision(True, "other", 0.0, "disabled")

@@ -70,6 +70,7 @@ public class WishApiClient {
             try {
                 String key = countKey(userId, LocalDate.now());
                 redis.opsForValue().increment(key);
+                // 过期给 25 小时：跨过零点也不会把当天的计数提前清掉。
                 redis.expire(key, Duration.ofHours(25));
             } catch (Exception e) {
                 log.warn("许愿计数失败（不影响本次回执）: {}", e.getMessage());
@@ -116,6 +117,7 @@ public class WishApiClient {
             String v = redis.opsForValue().get(countKey(userId, day));
             return v == null ? 0 : Math.max(0, Integer.parseInt(v));
         } catch (Exception e) {
+            // 读失败按 0 次算：宁可多放行一次，也别因为缓存抖动让人许不了愿。
             return 0;
         }
     }
@@ -134,6 +136,7 @@ public class WishApiClient {
     }
 
     public static String normalizeNickname(String explicit, String qqNickname, long userId) {
+        // 优先显式昵称，其次 QQ 昵称，最后「幽幽的朋友XXXX」：许愿墙是公开页，不能露出真实账号。
         String t = explicit == null ? "" : explicit.trim();
         if (t.isEmpty() && qqNickname != null) {
             String q = qqNickname.trim();
@@ -144,6 +147,7 @@ public class WishApiClient {
     }
 
     static String pickColor(String content) {
+        // 颜色由内容散列决定：同一句话重复贴还是同一张便签，墙上不会忽红忽蓝。
         int h = content == null ? 0 : content.hashCode();
         return COLORS[Math.floorMod(h, COLORS.length)];
     }

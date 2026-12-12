@@ -23,10 +23,13 @@ public class BotStateLog implements Serializable {
     private Long id;
     private Long userId;
 
+    // 变更后的好感度，用于回放「第 N 次变更后变成多少」。
     private Integer affection;
 
+    // 本次变化量，带符号；与 affection 一起就能还原出变更前。
     private Integer delta;
 
+    // 变更类型（normal/extreme_praise/extreme_insult），排查异常波动时按它筛。
     private String kind;
     private LocalDateTime createdAt;
 }

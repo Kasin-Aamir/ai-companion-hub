@@ -140,6 +140,7 @@ public class QQMessageSender {
             return CompletableFuture.failedFuture(new IllegalStateException("账号离线/风控中，暂停发送"));
         }
         String echo = "call-" + echoSeq.incrementAndGet();
+        // 请求与响应只靠 echo 关联：没有它，并发调用时拿到的是谁的结果都说不清。
         CompletableFuture<ObjectNode> future = echoRegistry.register(echo);
         try {
             ObjectNode node = mapper.createObjectNode();

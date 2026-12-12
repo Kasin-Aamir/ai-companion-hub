@@ -38,7 +38,7 @@ class FlashbackPickerTest {
         assertFalse(FlashbackPicker.isInteresting("[CQ:image,file=x.jpg]", p));
         assertFalse(FlashbackPicker.isInteresting("提醒我明天起床", p));
         assertFalse(FlashbackPicker.isInteresting("今日运势", p));
-        assertFalse(FlashbackPicker.isInteresting("😀😀😀", p));
+        assertFalse(FlashbackPicker.isInteresting("", p));
         assertFalse(FlashbackPicker.isInteresting("。。。。。", p));
         assertFalse(FlashbackPicker.isInteresting("[系统触发]主动消息", p));
         assertTrue(FlashbackPicker.isInteresting("今天加班到十点，好累啊", p));

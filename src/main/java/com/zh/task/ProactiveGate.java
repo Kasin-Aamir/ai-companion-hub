@@ -38,11 +38,14 @@ public class ProactiveGate {
         try {
 
             int hour = LocalDateTime.now(clock).getHour();
+
+            // 主动消息是增益，误发比漏发更伤体验，因此任一闸门失败都保守拦截。
             if (isQuietHour(hour)) {
                 return new Decision(false, "免打扰时段 " + bot.getQuietStart() + "-" + bot.getQuietEnd());
             }
 
             if (throttleStore.isActiveRecently(userId)) {
+                // 用户刚说过话就等这轮自然结束，此时插话会变成「抢话」。
                 return new Decision(false, "用户刚发言过（活跃锁内）");
             }
 

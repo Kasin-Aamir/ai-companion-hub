@@ -29,7 +29,6 @@ _initialized = False
 
 
 def init_db() -> None:
-
     global _initialized
     with _init_lock:
         if _initialized:
@@ -37,12 +36,15 @@ def init_db() -> None:
         try:
             models.Base.metadata.create_all(engine)
         except OperationalError as exc:
+            # 两个进程同时启动建表会撞「already exists」：这种错可以吞掉重试，
+            # 其余 DDL 错误必须抛出去，否则库结构坏了也没人知道。
             if "already exists" not in str(exc) and "1050" not in str(exc):
                 raise
             models.Base.metadata.create_all(engine, checkfirst=True)
         with SessionLocal() as s:
             row = s.get(models.RagIndexState, "index_version")
             if row is None:
+                # 版本行只在缺失时插入：它是全局乐观锁的基准，重复插入会把版本号冲回 0。
                 s.add(models.RagIndexState(key="index_version", value="0"))
                 s.add(models.RagIndexState(key="version_seq", value="0"))
                 s.commit()
@@ -50,6 +52,8 @@ def init_db() -> None:
 
 
 @contextmanager
+
+
 def session_scope() -> Session:
     s = SessionLocal()
     try:

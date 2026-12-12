@@ -44,8 +44,9 @@ def _get_reranker():
 
 def _rerank_with_budget(rk, query: str, texts: list[str], budget_ms: int) -> list[float] | None:
     """重排是增益项：超时或异常时保留原排序，避免拖垮检索链路。"""
-
     global _RERANK_INFLIGHT
+    # 单飞：同一时刻只允许一个重排任务在跑，后来的请求直接放弃重排。
+    # 排队会把上一个请求的耗时叠到每个后续请求上，还不如按原顺序返回。
     with _RERANK_GUARD:
         if _RERANK_INFLIGHT is not None and not _RERANK_INFLIGHT.done():
             return None
@@ -65,6 +66,7 @@ def _tokens(text: str) -> set[str]:
     text = text.lower()
     toks = set(_WORD.findall(text))
     zh = _ZH.findall(text)
+    # 中文没有空格，用相邻汉字组成二元组近似分词：够区分话题，又不会碎成单字噪音。
     toks.update(zh[i] + zh[i + 1] for i in range(len(zh) - 1))
     return {t for t in toks if t not in _STOP}
 
@@ -90,7 +92,6 @@ def fuse_rrf(vector_items: list[dict], fts_rows: list[dict], rrf_k: int = 60) ->
     按排名而非原始分加权，是因为向量相似度与全文检索分数量纲不同，
     直接相加会让其中一路主导排序；RRF 只依赖名次，两路权重天然可比。
     """
-
     fused: dict[str, dict] = {}
     for rank, item in enumerate(vector_items, 1):
         item["vector_score"] = item.get("score")
@@ -129,7 +130,6 @@ def search(
     recall_mode: str = "both",
     rerank: str = "default",
 ) -> dict:
-
     recall_mode = (recall_mode or "both").strip().lower()
     if recall_mode not in ("both", "vector", "fts"):
         raise ValueError("recall_mode must be both/vector/fts")
@@ -160,6 +160,8 @@ def search(
             if score < settings.min_score:
                 continue
             overlap = _lexical_overlap(query, payload.get("text", ""))
+            # 双门槛：向量分不高、词面又几乎没有重合，多半是「语义相近但内容无关」，
+            # 这种命中塞进上下文只会误导回答。
             if overlap < settings.lexical_min and score < 0.62:
                 continue
             vector_items.append({
@@ -177,6 +179,7 @@ def search(
         fts_rows = fts.search(settings, query, requester, settings.recall_fts_k)
 
     fused = fuse_rrf(vector_items, fts_rows, settings.rrf_k)
+    # 多取一些候选再重排：重排只能调整顺序，候选没进来就再也救不回来。
     candidates = fused[:max(top_k, settings.rerank_candidates)]
 
     reranked = False
@@ -195,7 +198,8 @@ def search(
 
     results = candidates[:top_k]
     for item in results:
-
+        # 对外只暴露一个 score：重排分 > 向量分 > RRF 名次分。
+        # 调用方不必知道这条走了哪条检索路径，也就不会按错误的口径设阈值。
         if "rerank_score" in item:
             item["score"] = item["rerank_score"]
         elif item.get("vector_score") is not None:
@@ -223,7 +227,6 @@ def search(
 
 
 def _decision_payload(decision) -> dict:
-
     return {
         "need_rag": decision.need_rag,
         "topic": decision.topic,
@@ -246,6 +249,8 @@ def context(
 
     decision = clf_mod.classify_query(query)
     if not decision.need_rag:
+        # 分类器判定不用查时直接返回空上下文：省掉一次向量化 + 检索 + 重排，
+        # 这类请求占多数，省下来的是实打实的延迟。
         log.info("classifier gate: skip retrieval topic=%s conf=%.3f source=%s",
                  decision.topic, decision.confidence, decision.source)
         return {
@@ -267,11 +272,13 @@ def context(
     used = 0
     seen_docs: set[str] = set()
     for item in found["results"]:
+        # 同一 chunk 只拼一次：混合召回时两路可能命中同一条，重复拼进去等于浪费预算。
         if item["chunk_id"] in seen_docs:
             continue
         header = f"[{len(sources) + 1}] 《{item['title']}》 {item['chunk_id']}"
         body = item["text"].strip()
         remain = max_chars - used - len(header) - 2
+        # 剩余不足 80 字就不再强行塞：塞个半句残文，模型反而会拿它当完整事实。
         if remain <= 80:
             break
         if len(body) > remain:

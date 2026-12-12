@@ -77,6 +77,7 @@ public class ImageGenClient {
 
             long deadline = System.currentTimeMillis() + bot.getImageGenTimeoutMs();
             JsonNode outputs = null;
+            // 轮询而不是等回调：ComfyUI 不提供完成通知，两秒一次的代价远小于长连接维护。
             while (System.currentTimeMillis() < deadline) {
                 Thread.sleep(2000);
                 outputs = pollHistory(promptId);

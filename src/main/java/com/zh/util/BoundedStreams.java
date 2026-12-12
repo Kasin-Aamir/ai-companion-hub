@@ -26,6 +26,8 @@ public final class BoundedStreams {
         byte[] buf = new byte[CHUNK];
         long total = 0;
         int n;
+
+        // 边读边计数：超限即停，避免异常大响应先整体进堆造成 OOM。
         while ((n = in.read(buf)) != -1) {
             total += n;
             if (total > limit) {

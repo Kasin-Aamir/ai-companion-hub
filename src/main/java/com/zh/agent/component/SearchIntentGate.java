@@ -36,6 +36,8 @@ public final class SearchIntentGate {
     public static boolean shouldSearch(String msg) {
         if (msg == null || msg.isBlank()) return false;
         String text = msg.trim();
+        // 显式要求搜索的直接放行；时效性词兜住常见问法。两者都没命中就交给模型自己判断，
+        // 不在这里强行拦截——误判成「不用查」比多查一次更伤体验。
         return EXPLICIT.matcher(text).find() || TIME_SENSITIVE.matcher(text).find();
     }
 }

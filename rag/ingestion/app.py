@@ -53,6 +53,7 @@ def _read_path(raw: str) -> tuple[str, str]:
     root = Path(REPO_ROOT / "data").resolve()
     resolved = path.resolve()
     if root not in resolved.parents and resolved != root:
+        # 只允许读 data 目录内的文件：接口是给本机脚本用的，但不该成为任意文件读取器。
         raise HTTPException(status_code=400, detail="path outside data directory")
     if not resolved.is_file():
         raise HTTPException(status_code=404, detail="file not found")
@@ -60,11 +61,15 @@ def _read_path(raw: str) -> tuple[str, str]:
 
 
 @app.get("/health")
+
+
 def health() -> dict:
     return {"ok": True, "service": "rag-ingestion"}
 
 
 @app.post("/api/v1/documents", dependencies=[Depends(require_token)])
+
+
 def create_document(body: DocumentIn) -> dict:
     try:
         content = body.content
@@ -115,6 +120,8 @@ async def upload_document(
 
 
 @app.put("/api/v1/documents/{doc_id}", dependencies=[Depends(require_token)])
+
+
 def update_document(doc_id: str, body: DocumentIn) -> dict:
     if not body.content.strip():
         raise HTTPException(status_code=400, detail="content required for update")
@@ -127,6 +134,8 @@ def update_document(doc_id: str, body: DocumentIn) -> dict:
 
 
 @app.delete("/api/v1/documents/{doc_id}", dependencies=[Depends(require_token)])
+
+
 def delete_document(doc_id: str) -> dict:
     try:
         return service.delete_document(doc_id)
@@ -135,6 +144,8 @@ def delete_document(doc_id: str) -> dict:
 
 
 @app.get("/api/v1/documents/{doc_id}", dependencies=[Depends(require_token)])
+
+
 def get_document(doc_id: str) -> dict:
     try:
         return service.get_document(doc_id)
@@ -143,6 +154,8 @@ def get_document(doc_id: str) -> dict:
 
 
 @app.post("/api/v1/knowledge/candidates", dependencies=[Depends(require_token)])
+
+
 def add_candidate(body: CandidateIn) -> dict:
     try:
         return service.add_candidate(body.content, body.source, body.note)
@@ -151,6 +164,8 @@ def add_candidate(body: CandidateIn) -> dict:
 
 
 @app.get("/api/v1/tasks/{task_id}", dependencies=[Depends(require_token)])
+
+
 def get_task(task_id: str) -> dict:
     try:
         return service.get_task(task_id)
@@ -159,5 +174,7 @@ def get_task(task_id: str) -> dict:
 
 
 @app.get("/api/v1/index/status", dependencies=[Depends(require_token)])
+
+
 def index_status() -> dict:
     return service.status()

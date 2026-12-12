@@ -33,7 +33,6 @@ def _top_doc(results: list[dict]) -> str:
 
 
 def _path_kind(item: dict) -> str:
-
     path = str(item.get("retrieval_path") or "")
     if path.startswith("hybrid"):
         return "hybrid"

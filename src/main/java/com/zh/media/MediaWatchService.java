@@ -36,6 +36,7 @@ public class MediaWatchService {
     private volatile int commentsToday = 0;
     private volatile String commentDayKey = "";
 
+    // 单线程汇总：多个房间同时触发时串行处理，避免几条总结同时抢模型额度。
     private final ExecutorService summaryExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "media-watch-summary");
         t.setDaemon(true);

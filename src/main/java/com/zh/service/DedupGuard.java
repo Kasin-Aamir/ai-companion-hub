@@ -35,6 +35,8 @@ public class DedupGuard {
             return true;
         }
         try {
+
+            // 用传输层唯一标识做原子占位，跨实例重试只处理一次；异常时放行优于误杀。
             Boolean first = redis.opsForValue().setIfAbsent(KEY_PREFIX + scope + ":" + key, "1", ttl);
 
             return !Boolean.FALSE.equals(first);

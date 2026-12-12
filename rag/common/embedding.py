@@ -56,6 +56,8 @@ class HashEmbedder(Embedder):
         self.dim = dim
 
     def embed(self, texts: list[str]) -> list[list[float]]:
+        # 零依赖兜底实现：哈希到固定维度再归一化，只保证「同一个词落在同一维」，
+        # 不保证语义。用在没装模型、也没配 key 的机器上，让链路能跑而不是报错。
         vectors: list[list[float]] = []
         for text in texts:
             vec = [0.0] * self.dim
@@ -95,6 +97,7 @@ class LocalBgeEmbedder(Embedder):
             return []
         out: list[list[float]] = []
         batch_size = 16
+        # 单锁串行 + 16 条一批：推理会话不是线程安全的，批再大又容易把内存打满。
         with self._lock:
             for i in range(0, len(texts), batch_size):
                 batch = self.tokenizer(
@@ -118,6 +121,8 @@ class LocalBgeEmbedder(Embedder):
         return self._encode(texts)
 
     def embed_query(self, text: str) -> list[float]:
+        # 查询侧必须带前缀：bge 系列按 query/passage 不对称编码训练，
+        # 漏了前缀会让查询向量和库里的向量对不齐，召回整体变差。
         return self._encode([self.QUERY_PREFIX + text])[0]
 
 
@@ -147,7 +152,6 @@ class OnnxBgeEmbedder(Embedder):
 
     @staticmethod
     def _pick_model(root: Path) -> Path:
-
         for name in ("model.int8.onnx", "model.onnx"):
             candidate = root / name
             if candidate.is_file():
@@ -159,6 +163,7 @@ class OnnxBgeEmbedder(Embedder):
             return []
         out: list[list[float]] = []
         batch_size = 16
+        # 单锁串行 + 16 条一批：推理会话不是线程安全的，批再大又容易把内存打满。
         with self._lock:
             for i in range(0, len(texts), batch_size):
                 batch = self.tokenizer(
@@ -184,6 +189,8 @@ class OnnxBgeEmbedder(Embedder):
         return self._encode(texts)
 
     def embed_query(self, text: str) -> list[float]:
+        # 查询侧必须带前缀：bge 系列按 query/passage 不对称编码训练，
+        # 漏了前缀会让查询向量和库里的向量对不齐，召回整体变差。
         return self._encode([self.QUERY_PREFIX + text])[0]
 
 
@@ -216,6 +223,7 @@ class ZhipuEmbedder(Embedder):
                 data.sort(key=lambda d: d.get("index", 0))
                 return [d["embedding"] for d in data]
             except Exception as exc:
+                # 429/5xx 按次数退避重试：云端限流是常态，一次失败就整批入库中断代价太大。
                 last = exc
                 time.sleep(1.5 * (attempt + 1))
         raise RuntimeError(f"embedding failed after retries: {last}")

@@ -82,6 +82,7 @@ public class RedisHistoryStore implements HistoryStore {
             messages.remove(0);
         }
         if (!messages.isEmpty() && !"system".equals(messages.get(0).get("role"))) {
+            // system 必须留在最前面：裁到中间的话，上游会把后续人设指令当成用户说的话。
             Map<String, String> system = null;
             for (Map<String, String> m : messages) {
                 if ("system".equals(m.get("role"))) {
@@ -235,6 +236,7 @@ public class RedisHistoryStore implements HistoryStore {
             List<Map<String, String>> all = read(sessionKey);
 
             List<Map<String, String>> picked = new ArrayList<>(Math.min(maxTurns, all.size()));
+            // 从尾部往前取够条数再翻转：要的是「最近 N 条」，但送进模型时必须按时间正序。
             for (int i = all.size() - 1; i >= 0 && picked.size() < maxTurns; i--) {
                 Map<String, String> msg = all.get(i);
                 if (msg == null || "system".equals(msg.get("role"))) {
@@ -242,6 +244,7 @@ public class RedisHistoryStore implements HistoryStore {
                 }
                 String content = msg.get("content");
                 if (content != null && content.length() > itemMax) {
+                    // 单条限长：一条超长回复会挤掉后面几轮，模型反而看不到最近的对话。
                     content = content.substring(0, itemMax) + "…";
                 }
 

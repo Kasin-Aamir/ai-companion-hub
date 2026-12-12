@@ -14,8 +14,11 @@ import java.util.List;
 @Data
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class MemoryItem {
+    // 记忆类型，必须是 event / fact_user / promise / self_flag 之一，其它值入库前被丢弃。
     private String type;
     private String content;
     private List<String> tags;
+
+    // 1..5，由模型给出；越界会被夹回区间，缺省按 3。
     private Integer importance;
 }

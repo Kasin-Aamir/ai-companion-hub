@@ -37,6 +37,7 @@ public class QzoneGate {
             }
             return new Decision(true, "ok");
         } catch (Exception e) {
+            // 与主动消息同一套原则：闸门读不到计数就按「不放行」处理，宁可少发也不刷屏。
             log.warn("说说闸门异常，保守拦截: {}", e.getMessage());
             return new Decision(false, "闸门异常（Redis 不可用？）：" + e.getMessage());
         }

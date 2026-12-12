@@ -23,6 +23,8 @@ public final class MemorySupersede {
         for (Integer ordinal : ordinals) {
             if (ordinal == null) continue;
             int idx = ordinal - 1;
+            // 编号只在当前这份列表内有效，越界说明模型记错了上下文；
+            // 猜一个近似位置去删，比不删危险得多。
             if (idx < 0 || idx >= ids.size()) continue;
             Long id = ids.get(idx);
             if (id != null) target.add(id);

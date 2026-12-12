@@ -44,6 +44,7 @@ public class ExtremeThresholdAdvisor {
             return advise(fatigue, s.getMoodValue(), s.getAffection(),
                     stateManager.bonusUsedToday(userId), now.getHour(), gapDays);
         } catch (Exception e) {
+            // 状态取不到就不加这段提示：极端情绪是锦上添花，不能因为它把整轮回复拖挂。
             return "";
         }
     }

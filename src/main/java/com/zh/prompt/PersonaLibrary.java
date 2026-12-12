@@ -77,6 +77,7 @@ public final class PersonaLibrary {
     }
 
     public static String getPersona(String key) {
+        // 内置文案按 key 兜底，profile.md 存在就覆盖它：改人设不必重新打包发版。
         String fallback = "cold".equals(key) ? COLD : TSUNDERE;
         return loadProfileOrDefault(fallback);
     }

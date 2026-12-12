@@ -61,11 +61,13 @@ public class HealthCheckService {
     }
 
     public static Report summarize(long totalMs, List<Item> items) {
+        // 只让必需项决定整体结论：TTS/绘图挂掉时聊天仍可用，报告里标出来即可，不该整体判红。
         boolean allOk = items.stream().filter(i -> !i.optional()).allMatch(Item::ok);
         return new Report(allOk, totalMs, items);
     }
 
     public static boolean httpOk(int code) {
+        // 3xx 也算活着：不少服务会把根路径 302 到登录页，只认 200 会把正常服务报成故障。
         return code >= 200 && code < 400;
     }
 
@@ -139,7 +141,8 @@ public class HealthCheckService {
         return fail(name, t0, e, false);
     }
 
-    private Item fail(String name, long t0, Exception e, boolean optional) {        log.warn("体检项 {} 不通过: {}", name, e.toString());
+    private Item fail(String name, long t0, Exception e, boolean optional) {
+        log.warn("体检项 {} 不通过: {}", name, e.toString());
         String msg = String.valueOf(e.getMessage());
         if (optional) {
             msg = "未连接（frp 服务未开，属可选；开启后恢复）: " + msg;

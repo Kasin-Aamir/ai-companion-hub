@@ -112,6 +112,8 @@ public class WeChatWsClient {
         Thread t = new Thread(() -> {
             long delay = 10_000;
             try {
+                // 直到 token 与当前绑定一致、且连接确实打开才算重连完成：
+                // 只判「连上了」会在换号/踢下线后误以为成功。
                 while (!token.equals(boundToken) || client == null || !client.isOpen()) {
                     Thread.sleep(delay);
                     delay = Math.min(delay * 2, 120_000);

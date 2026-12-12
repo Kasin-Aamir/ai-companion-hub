@@ -172,7 +172,6 @@ class HybridSearchTest(unittest.TestCase):
         self.assertNotIn("rerank_score", data["results"][0])
 
     def test_rerank_timeout_keeps_rrf_order_and_returns_fast(self):
-
         class SlowReranker:
             name = "slow"
 
@@ -193,7 +192,6 @@ class HybridSearchTest(unittest.TestCase):
         self.assertNotIn("rerank_score", data["results"][0])
 
     def test_rerank_inflight_is_skipped_not_queued(self):
-
         calls: list[int] = []
 
         class SlowReranker:

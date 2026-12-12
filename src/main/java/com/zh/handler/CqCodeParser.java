@@ -61,6 +61,7 @@ public final class CqCodeParser {
         Matcher m = CQ.matcher(raw);
         StringBuilder sb = new StringBuilder(raw.length());
         int last = 0;
+        // 按 matcher 走过的位置拼接原文：整串 replaceAll 会把正文里普通方括号也当码处理。
         while (m.find()) {
             sb.append(raw, last, m.start());
             sb.append(render(m.group(1), m.group(2)));
@@ -110,7 +111,7 @@ public final class CqCodeParser {
             case "poke":
                 return "[戳一戳]";
             default:
-
+                // 未知类型直接丢弃：原始 CQ 码里带 QQ 号、群号，不该原样喂给模型。
                 return "";
         }
     }

@@ -174,6 +174,8 @@ public class RedisStateManager implements StateManager {
 
     @Override
     public int applyChange(long userId, AffectionPolicy.ChangeRequest req) {
+        // 读-算-写用 Lua 做 CAS（比对 rev）：同一用户的多条消息会并发改好感度，
+        // 直接覆盖会丢更新，重试几次还冲突就放弃并返回 -1。
         for (int i = 0; i < CAS_MAX_RETRY; i++) {
             try {
 

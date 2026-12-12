@@ -82,6 +82,7 @@ public class ActiveChatTask {
                 .execute(() -> {
 
                     if (sender.skipIfOffline("随机事件延迟发送")) return;
+                    // 延迟到期要再查一次闸门：这几分钟里用户可能已经说话了，不能按旧判断打扰。
                     ProactiveGate.Decision recheck = proactiveGate.canSend(master, "randomLifeEvent");
                     if (!recheck.allow()) {
                         log.info("随机事件延迟到期但闸门拦下（{}），放弃发送", recheck.reason());
@@ -93,6 +94,7 @@ public class ActiveChatTask {
     }
 
     private long randomDelaySeconds() {
+        // 准点发消息太像定时任务：随机延后几分钟，读起来才像「刚忙完手头的事」。
         int maxMin = Math.max(0, bot.getRandomDelayMaxMinutes());
         if (maxMin == 0) {
             return 0L;

@@ -77,6 +77,7 @@ public class MessageHandler {
     private static final java.util.concurrent.atomic.AtomicInteger MSG_WORKER_SEQ = new java.util.concurrent.atomic.AtomicInteger();
     private final ExecutorService executor = new java.util.concurrent.ThreadPoolExecutor(
             MSG_WORKER_THREADS, MSG_WORKER_THREADS, 0L, TimeUnit.MILLISECONDS,
+            // 有界队列 + 直接拒绝：洪峰时宁可丢新消息，也不能让队列无限涨把内存吃光。
             new java.util.concurrent.LinkedBlockingQueue<>(MSG_QUEUE_CAPACITY),
             r -> {
                 Thread t = new Thread(r, "msg-worker-" + MSG_WORKER_SEQ.incrementAndGet());
@@ -161,7 +162,7 @@ public class MessageHandler {
         try {
             executor.submit(() -> processMessage(message));
         } catch (java.util.concurrent.RejectedExecutionException e) {
-
+            // 队列满就丢弃并记日志：在这里等队列腾位，会把 WebSocket 的读线程一起堵死。
             String brief = message != null && message.length() > 120
                     ? message.substring(0, 120) + "…" : String.valueOf(message);
             log.warn("消息队列已满（上限 {}），丢弃一条消息: {}", MSG_QUEUE_CAPACITY, brief);
@@ -324,7 +325,7 @@ public class MessageHandler {
         for (com.zh.agent.component.AchievementCatalog.Achievement a : com.zh.agent.component.AchievementCatalog.ACHIEVEMENTS) {
             sb.append(unlocked.contains(a.code()) ? "\n✅ " : "\n▫ ").append(a.icon()).append(a.title()).append("｜").append(a.desc());
         }
-        sb.append("\n\n 今日任务（完成各 +").append(com.zh.agent.component.AchievementCatalog.TASK_REWARD).append(" 好感）：");
+        sb.append("\n\n📋 今日任务（完成各 +").append(com.zh.agent.component.AchievementCatalog.TASK_REWARD).append(" 好感）：");
         java.util.Map<String, Long> progress = gamificationService.todayProgress(userId);
         for (com.zh.agent.component.AchievementCatalog.TaskDef t : com.zh.agent.component.AchievementCatalog.TASKS) {
             long cur = progress.getOrDefault(t.code(), 0L);
@@ -658,7 +659,6 @@ public class MessageHandler {
                 userVersions.clear();
             }
             long version = userVersions.merge(userId, 1L, Long::sum);
-
             bumpReplyEpoch(session);
 
             com.zh.agent.component.ReplyResult reply;
@@ -669,6 +669,7 @@ public class MessageHandler {
                 reply = aiService.getAIReply(userId, userText, isGroupMsg, groupId, "CHAT");
             }
 
+            // 同一用户又发了新消息时，这一轮的迟到结果直接丢弃：否则先问的答案会盖住后问的。
             if (userVersions.get(userId) != version) return;
 
             sendReply(session, reply, wantsPhoto);

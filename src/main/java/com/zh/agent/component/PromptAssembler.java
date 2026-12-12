@@ -131,6 +131,7 @@ public class PromptAssembler {
             return messages;
 
         } catch (Exception e) {
+            // 组装失败也要给模型一份可用输入：宁可用只有人设的裸提示词，也不要让这一轮直接不回。
             log.error("Prompt 组装失败，降级为仅人设模式", e);
             return List.of(
                     Map.of("role", "system", "content", assemblePersona(loadProfile())),
@@ -148,6 +149,7 @@ public class PromptAssembler {
                         .append("。只在话题自然聊到时关心一句，别每轮都提。");
             }
         } catch (Exception ignored) {
+            // 精简提示词本身就是降级路径：缺配置不该反过来把主流程拖挂。
         }
         try {
             String statePrompt = stateManager.getStatePrompt(userId);
@@ -163,6 +165,8 @@ public class PromptAssembler {
     public String buildSystemPrompt(long userId, String recentInput) {
         StringBuilder sb = new StringBuilder();
 
+        // 每一段上下文都单独兜异常：职业、状态、记忆任一数据源抖动都不能让整段提示词缺失，
+        // 缺一段只是少一点信息，整体失败会让对话直接退回无上下文的裸聊。
         sb.append(assemblePersona(loadProfile()));
 
         try {
@@ -243,6 +247,7 @@ public class PromptAssembler {
         if (customFile.exists()) {
 
             long mtime = customFile.lastModified();
+            // 人设每轮都要拼，读盘会变成热路径；按 mtime 失效既省 I/O，改完文件也能立刻生效。
             if (cachedCustomPrompt == null || mtime != customMtime) {
                 try {
                     String customPrompt = new String(java.nio.file.Files.readAllBytes(customFile.toPath()), java.nio.charset.StandardCharsets.UTF_8);
@@ -295,6 +300,8 @@ public class PromptAssembler {
         }
         long mtime = configFile.lastModified();
         java.util.Map<String, String> cache = cfgCache;
+        // 配置支持热更，按 mtime 判断是否重读；读失败时沿用旧缓存，
+        // 宁可继续用上一份配置，也不能因为一次坏文件把整轮对话打回裸聊。
         if (cache == null || mtime != cfgMtime) {
             try {
                 cache = mapper.readValue(configFile, java.util.Map.class);
@@ -314,6 +321,7 @@ public class PromptAssembler {
             return cached.text();
         }
         String text = loadDiaryImpression(userId);
+        // 只做粗暴上限保护：条目破两千说明用户量级已超预期，整表清空的代价远小于内存失控。
         if (diaryCache.size() > 2_000) {
             diaryCache.clear();
         }

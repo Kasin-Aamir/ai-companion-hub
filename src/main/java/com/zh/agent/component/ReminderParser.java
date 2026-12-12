@@ -46,6 +46,8 @@ public final class ReminderParser {
         LocalDateTime at = null;
         String matched = null;
 
+        // 先试相对时间：「三个小时后」里的「三」也会被绝对时间规则命中，
+        // 顺序反过来就会把三小时后解析成三点。
         Matcher rm = RELATIVE.matcher(text);
         if (rm.find()) {
             at = relative(rm, now);
@@ -119,6 +121,7 @@ public final class ReminderParser {
             }
         }
 
+        // 说了下午/晚上却只报个位数小时，按 12 小时制补正：「下午3点」要落到 15 点。
         if ((("下午".equals(period) || "晚上".equals(period)) || "今晚".equals(datePrefix)) && hour < 12) {
             hour += 12;
         }
@@ -132,6 +135,8 @@ public final class ReminderParser {
             }
         }
 
+        // 只说「8 点」而今天 8 点已经过了，就按明天算：
+        // 用户不会想设一个已经过去的提醒，退回「时间无效」又太生硬。
         if ((datePrefix == null || "今天".equals(datePrefix)) && !at.isAfter(now)) {
             at = at.plusDays(1);
         }
@@ -139,6 +144,8 @@ public final class ReminderParser {
     }
 
     private static String extractContent(String text, String timeExpr) {
+        // 时间表达和「提醒我/谢谢啦」这类客套话都要剥掉，剩下的才是提醒正文；
+        // 只做首尾匹配，避免把正文中间出现的「谢谢」也削掉。
         String content = text.replace(timeExpr, " ").trim();
         content = LEADING_FILLER.matcher(content).replaceFirst("").trim();
         content = TRAILING_FILLER.matcher(content).replaceFirst("").trim();
@@ -152,7 +159,7 @@ public final class ReminderParser {
         String t = s.replace("两", "二");
         int tenIdx = t.indexOf('十');
         if (tenIdx < 0) {
-
+            // 「八」这种单个汉字，只取第一位；多字又无「十」说明是没见过的写法，返回 -1 交给上层拒掉。
             return digitOf(t.charAt(0));
         }
         int ten = tenIdx == 0 ? 1 : digitOf(t.charAt(tenIdx - 1));

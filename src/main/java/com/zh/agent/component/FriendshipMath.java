@@ -20,6 +20,7 @@ public final class FriendshipMath {
     public static int daysTogether(LocalDateTime firstChat, LocalDate today) {
         if (firstChat == null || today == null) return -1;
         long days = java.time.temporal.ChronoUnit.DAYS.between(firstChat.toLocalDate(), today);
+        // 当天开聊也算第 1 天：返回 0 会让成就判定和文案输出「认识 0 天」。
         return days < 0 ? -1 : (int) Math.max(1, days);
     }
 

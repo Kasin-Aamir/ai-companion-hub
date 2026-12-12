@@ -43,6 +43,8 @@ public class MemoryService {
     private static final long CAPACITY_PER_USER = 1000;
 
     private static final String SCORE_ORDER_LIMIT =
+            // 打分公式与 MemoryScore 保持一致，下沉到 SQL 是为了「先排序再取前 N 条」，
+            // 不必把整张表拉回内存再排。
             "ORDER BY (weight + importance * 5 - DATEDIFF(NOW(), COALESCE(last_access_time, created_at)) * 2) DESC LIMIT ";
 
     private static final Set<String> VALID_TYPES = Set.of(
@@ -79,13 +81,13 @@ public class MemoryService {
             m.setWeight(Math.max(0, bot.getMemoryWeightInit()));
         }
         int inserted = memoryMapper.insertIfAbsent(m);
+        // 去重交给唯一索引：同一件事换个说法被反复记下，记忆库很快会变成流水账。
         if (inserted == 0) {
             log.info("重复记忆，跳过: {}", content);
             return false;
         }
 
         enforceCapacity(userId);
-
         promptCache.remove(userId);
         return true;
     }
@@ -112,6 +114,8 @@ public class MemoryService {
 
     public List<BotMemory> retrieveMemories(long userId, String recentInput) {
         List<String> keywords = extractKeywords(recentInput);
+        // 关键词命中优先：命中说明这句话和那几条记忆直接相关；
+        // 没命中才回落到全局权重，否则每次召回都在奖励同一批高分记忆，其余永远沉底。
         if (!keywords.isEmpty()) {
             List<BotMemory> hit = selectTop(userId, true, keywords);
             if (!hit.isEmpty()) {
@@ -126,6 +130,7 @@ public class MemoryService {
     public String retrieveMemoriesPrompt(long userId, String recentInput) {
 
         long now = System.currentTimeMillis();
+        // 一次回复里可能多次取提示词，60 秒内复用同一份：省一次查库，也保证同一轮看到的是同一批记忆。
         CachedPrompt cached = promptCache.get(userId);
         if (cached != null && now - cached.at() < PROMPT_CACHE_TTL_MS) {
             return cached.prompt();
@@ -253,6 +258,7 @@ public class MemoryService {
         if (cached != null) {
             return cached;
         }
+        // 只探测一次并缓存结果：老库没跑 DDL 时，每轮都探测等于每轮白付一次异常开销。
         try {
             memoryMapper.selectObjs(new QueryWrapper<BotMemory>().select("weight").last("LIMIT 1"));
             weightReady = true;
@@ -326,7 +332,8 @@ public class MemoryService {
                 .eq(BotMemory::getUserId, userId)
                 .eq(BotMemory::getArchived, BotMemory.NOT_ARCHIVED));
         if (total == null || total <= CAPACITY_PER_USER) return;
-
+        // 只在上限被突破时才做淘汰，并挑重要度最低的一批归档：
+        // 删最新会丢掉刚发生的事，删最旧又可能删掉长期有用的信息。
         List<BotMemory> victims = memoryMapper.selectList(new LambdaQueryWrapper<BotMemory>()
                 .eq(BotMemory::getUserId, userId)
                 .eq(BotMemory::getArchived, BotMemory.NOT_ARCHIVED)

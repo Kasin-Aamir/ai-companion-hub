@@ -41,6 +41,7 @@ public final class WordCloud {
                 if (isReal(c)) nonEmpty++;
             }
         }
+        // 样本太少时词频没有意义，不展示比给出一堆「只出现一次」的词更像词云。
         if (nonEmpty < MIN_SAMPLES) return List.of();
         int n = Math.max(1, Math.min(topN, 20));
         Map<String, Long> counts = new HashMap<>();
@@ -50,6 +51,7 @@ public final class WordCloud {
                 if (seg.matches("[A-Za-z0-9]+")) {
                     counts.merge(seg.toLowerCase(), 1L, Long::sum);
                 } else if (seg.length() >= 2) {
+                    // 没有分词器，用二元组近似：既能看出在聊什么，又不会碎成一堆单字噪音。
                     for (int i = 0; i + 1 < seg.length(); i++) {
                         String bigram = seg.substring(i, i + 2);
                         if (STOP_CHARS.contains(bigram.substring(0, 1))
@@ -69,6 +71,7 @@ public final class WordCloud {
 
     static boolean isReal(String s) {
         if (s == null || s.isBlank()) return false;
+        // 系统提示与 CQ 码不是用户说的话，混进来会占满词云。
         for (String p : NOISE_PREFIXES) {
             if (s.startsWith(p)) return false;
         }

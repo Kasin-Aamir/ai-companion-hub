@@ -128,6 +128,7 @@ public class ReminderService {
         for (BotReminder r : due) {
 
             int claimed = reminderMapper.update(null, new LambdaUpdateWrapper<BotReminder>()
+                    // 用「pending → sending」的条件更新抢占：多实例同时扫到同一条时，只有一条能改成功。
                     .eq(BotReminder::getId, r.getId())
                     .eq(BotReminder::getStatus, BotReminder.STATUS_PENDING)
                     .set(BotReminder::getStatus, BotReminder.STATUS_SENDING));
@@ -147,6 +148,7 @@ public class ReminderService {
                         "（我刚提醒主人：" + r.getContent() + "）");
             } else {
                 int fails = (r.getFailCount() == null ? 0 : r.getFailCount()) + 1;
+                // 失败到上限就置完成：否则这条会永远重试，变成每小时骚扰一次。
                 String next = fails >= BotReminder.MAX_FAIL ? BotReminder.STATUS_DONE : BotReminder.STATUS_PENDING;
                 reminderMapper.update(null, new LambdaUpdateWrapper<BotReminder>()
                         .eq(BotReminder::getId, r.getId())

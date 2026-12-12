@@ -20,11 +20,12 @@ public final class DiaryText {
             return "";
         }
         String text = PARSER.parse(raw).cleanText();
-
+        // 竖线是模型常用的换行替代，转成逗号更接近日记口吻
         text = text.replaceAll("\\s*[|｜]\\s*", "，");
         text = text.replaceAll("(?m)^\\s*日记\\s*(?:[—\\-]{1,}|[:：])\\s*", "");
         text = text.replaceAll("—{2,}", "");
         text = text.replaceAll("\\s+", " ").trim();
+        // 日记页按单屏展示，超长会撑破卡片，故截断
         if (text.length() > 300) {
             text = text.substring(0, 300) + "…";
         }

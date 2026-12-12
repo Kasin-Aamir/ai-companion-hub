@@ -13,12 +13,16 @@ public final class AchievementCatalog {
     private AchievementCatalog() {
     }
 
+    /** 成就定义：metric 指向进度来源，threshold 为达成阈值。 */
     public record Achievement(String code, String icon, String title, String desc, String metric, int threshold) {
     }
 
+    /** 每日任务定义：target 为所需完成次数。 */
     public record TaskDef(String code, String icon, String title, int target) {
     }
 
+    /** 每完成一项任务发放的好感度奖励。 */
+    // 固定奖励不随配置漂移：同一任务在不同时间发放的分值必须一致，否则历史账对不上。
     public static final int TASK_REWARD = 5;
 
     public static final List<Achievement> ACHIEVEMENTS = List.of(
@@ -33,6 +37,7 @@ public final class AchievementCatalog {
             new TaskDef("chat5", "🗣️", "陪幽幽聊 5 句", 5),
             new TaskDef("praise1", "🍬", "彩虹屁夸幽幽 1 次", 1));
 
+    /** 夸赞关键词：只做包含判断，宁可宽松识别，避免用户真夸了却没记上。 */
     private static final String[] PRAISE_KEYWORDS = {
             "夸", "喜欢", "爱", "可爱", "好看", "漂亮", "厉害", "棒", "温柔", "贴心",
             "最美", "最好", "想你", "亲亲", "抱抱", "么么", "赞"};

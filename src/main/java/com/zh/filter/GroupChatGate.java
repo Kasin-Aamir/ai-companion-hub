@@ -31,6 +31,7 @@ public interface GroupChatGate {
             }
 
             if (rawMessage.contains(AT_PREFIX)) {
+                // 显式 @ 一定放行：群里只有被点名时才有资格接话，否则等于刷屏。
                 return true;
             }
 

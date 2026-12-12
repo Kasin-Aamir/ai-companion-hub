@@ -1,53 +1,20 @@
-﻿HELP.md
+# 构建与运行时产物
 target/
 !**/src/main/**/target/
 !**/src/test/**/target/
-
-### IDE ###
-.idea
-*.iws
-*.iml
-*.ipr
-.vscode/
-
-### 构建与运行时产物 ###
 logs/
 *.log
 hs_err_pid*.log
-*.bak-*
-*.bak
-replay_*.log
-tmp/
-.tmp/
-start-summary.json
+__pycache__/
+*.pyc
+tools/rag-eval/reports/
 
-### 凭据与本地配置###
-src/main/resources/application.yml
-!src/main/resources/application.example.yml
-bot-config.json
-!bot-config.template.json
-src/main/resources/persona/profile.md
-rag/.env
-rag/.env.b
-deploy/.env
-deploy/app/
-deploy/runtime/
-deploy/keys/
+# 凭据（通用名，防误提交）
 *.pem
 *.key
 id_rsa*
 
-### 生成物与模型 ###
-data/rag/
-data/models/
-data/images/memes/*.png
-data/images/memes/*.jpg
-data/audio/*.wav
-tools/rag-eval/reports/
-__pycache__/
-*.pyc
-
-### 系统文件 ###
+# 系统文件
 Thumbs.db
 desktop.ini
 .DS_Store

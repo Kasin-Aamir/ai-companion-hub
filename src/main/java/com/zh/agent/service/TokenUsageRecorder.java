@@ -33,6 +33,7 @@ public class TokenUsageRecorder {
     public static int usageInt(Map<?, ?> usage, String key) {
         if (usage == null) return 0;
         Object v = usage.get(key);
+        // 上游偶尔把 token 数给成字符串；解析失败按 0 处理，统计不该因为一个字段把整条记录丢掉。
         if (v instanceof Number n) return Math.max(0, n.intValue());
         if (v instanceof String s) {
             try { return Math.max(0, Integer.parseInt(s.trim())); } catch (NumberFormatException ignored) { }
@@ -49,6 +50,7 @@ public class TokenUsageRecorder {
 
     public static String preview(List<Map<String, Object>> messages) {
         if (messages == null || messages.isEmpty()) return "";
+        // 从后往前找最后一条 user：工具回填和助手发言都不算「用户说了什么」。
         for (int i = messages.size() - 1; i >= 0; i--) {
             Map<String, Object> m = messages.get(i);
             if (m == null || !"user".equals(m.get("role"))) continue;
@@ -80,6 +82,7 @@ public class TokenUsageRecorder {
                 try {
                     TokenUsage row = new TokenUsage();
                     row.setUserId(userId);
+                    // 列宽是硬上限，超长会直接抛 SQL 异常；宁可截断，也别让整条流水丢掉。
                     row.setScene(scene == null ? "" : scene.length() > 32 ? scene.substring(0, 32) : scene);
                     row.setModel(model == null ? "" : model.length() > 96 ? model.substring(0, 96) : model);
                     row.setPromptTokens(promptTokens);

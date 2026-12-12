@@ -20,6 +20,7 @@ public class PetEventCodec {
 
     private static final int MAX_TEXT_LENGTH = 300;
 
+    // 图片走 base64 塞进同一条 WebSocket 消息：不收上限的话，一张大图就能把客户端和服务端一起拖死。
     private static final int MAX_IMAGE_B64_LENGTH = 2_000_000;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

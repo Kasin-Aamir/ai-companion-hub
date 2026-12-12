@@ -29,12 +29,14 @@ public class StateSnapshot implements Serializable {
 
     private int affection;
 
+    // 心情分值 0..100，越低越差，参与情绪阈值判定。
     private int moodValue;
 
     private String moodToday;
 
     private LocalDate lastActiveDate;
 
+    // 最近聊到的话题，用于主动消息开场与状态播报。
     private String lastTopic;
 
     public static StateSnapshot from(BotState s, String lastTopic) {

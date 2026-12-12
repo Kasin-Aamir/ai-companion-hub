@@ -19,6 +19,7 @@ public class ChatSession {
 
     private final long userId;
 
+    // 私聊固定为 0：所有下游都用「groupId 是否为 0」兼容旧调用。
     private final long groupId;
 
     private ChatSession(ChatType chatType, long userId, long groupId) {

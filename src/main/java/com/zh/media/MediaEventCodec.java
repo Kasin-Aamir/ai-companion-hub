@@ -107,6 +107,8 @@ public class MediaEventCodec {
         try {
             JsonNode node = MAPPER.readTree(payload);
             String type = node.path("type").asText("");
+            // 关键字段缺失就整条丢弃（返回 null），而不是带着半截数据往下走：
+            // 下游要按平台/发送者判断是否处理，缺了只能误判。
             String platform = clamp(node.path("platform").asText(null));
             String note = clamp(node.path("note").asText(null));
             String text = clamp(node.path("text").asText(null));

@@ -73,6 +73,8 @@ def ingest(
         s.commit()
 
         doc = s.get(RagDocument, doc_id)
+        # 内容哈希没变就整条跳过：重复导入同一份文档不该重算向量，
+        # 更重要的是不能打断已有 chunk 的 id 稳定性。
         if doc and not doc.deleted and doc.status == "ready" and doc.content_hash == content_hash:
             _finish(s, task.id, "completed", detail="deduped: content unchanged")
             return {"doc_id": doc_id, "task_id": task.id, "deduped": True, "version": doc.version}
@@ -99,6 +101,8 @@ def ingest(
             if not vectors:
                 raise ValueError("embedding produced no vectors")
             vector.ensure_collection(settings, len(vectors[0]))
+            # 先删旧版本再写新版本：chunk_id 带版本号，不清理会留下上一版残留，
+            # 检索时新旧内容同时命中，答案里就出现自相矛盾的段落。
             vector.delete_document(settings, doc_id)
             s.execute(delete(RagChunk).where(RagChunk.doc_id == doc_id))
             points = []
@@ -118,6 +122,8 @@ def ingest(
                 })
             vector.upsert_chunks(settings, points, vectors)
             doc.status = "ready"
+            # 索引版本号是检索侧的缓存键与幂等依据：每次内容变更必须自增，
+            # 否则调用方会以为索引没变而继续用旧结果。
             idx = db.bump_index_version(s)
             s.commit()
             _finish(s, task.id, "completed", detail=f"indexed {len(chunks)} chunks")

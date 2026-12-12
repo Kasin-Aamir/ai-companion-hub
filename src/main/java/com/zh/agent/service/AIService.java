@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zh.agent.component.PromptAssembler;
 import com.zh.agent.component.ResponseParser;
+import com.zh.agent.tool.ToolCallLoop;
+import com.zh.agent.tool.ToolRegistry;
 import com.zh.config.QQBotProperties;
 import com.zh.config.TtsProperties;
 import com.zh.config.LlmProperties;
@@ -45,6 +47,7 @@ public class AIService {
     private final com.zh.tts.TtsService ttsService;
     private final TavilySearchClient tavilySearch;
     private final RagContextClient ragContext;
+    private final ToolRegistry toolRegistry;
     private final TokenUsageRecorder tokenRecorder;
 
     private final java.util.concurrent.ExecutorService ioExecutor;
@@ -80,6 +83,7 @@ public class AIService {
                      com.zh.tts.TtsService ttsService,
                      TavilySearchClient tavilySearch,
                      RagContextClient ragContext,
+                     ToolRegistry toolRegistry,
                      com.zh.agent.service.TokenUsageRecorder tokenRecorder,
                      @org.springframework.beans.factory.annotation.Qualifier("ioExecutor") java.util.concurrent.ExecutorService ioExecutor) {
         this.llm = llm;
@@ -94,6 +98,7 @@ public class AIService {
         this.ttsService = ttsService;
         this.tavilySearch = tavilySearch;
         this.ragContext = ragContext;
+        this.toolRegistry = toolRegistry;
         this.tokenRecorder = tokenRecorder;
         this.ioExecutor = ioExecutor;
     }
@@ -155,6 +160,7 @@ public class AIService {
             try {
                 reply = generateReply(userId, messages, userMessage, group);
             } catch (Exception apiException) {
+                // 模型不可用时也得有回应：用一句借口把人设圆过去，比把报错抛给用户体面。
                 log.warn("LLM API 崩溃/被风控了！触发影帝级掩饰", apiException);
                 String excuse = ERROR_EXCUSES[new Random().nextInt(ERROR_EXCUSES.length)];
                 saveErrorToMemory(userId, sessionKey, group, userMessage, excuse);
@@ -162,6 +168,11 @@ public class AIService {
             }
 
             com.zh.agent.component.ReplyResult parsed = responseParser.processReply(userId, reply);
+
+            // 空回复在 IM 里等同于没回应，用固定兜底句保证链路总有可见结果。
+            if (parsed.isBlank()) {
+                return com.zh.agent.component.ReplyResult.of("（切，本小姐刚才走神了，再说一次！）");
+            }
             String finalReply = maybeLeakDiary(userId, parsed.text(), userMessage, group);
 
             rememberExchange(sessionKey, messages, finalReply);
@@ -177,11 +188,17 @@ public class AIService {
     }
 
     private String generateReply(long userId, List<Map<String, String>> messages, String userMessage, boolean group) throws Exception {
+        // 能力按「代价从低到高」逐层尝试，任一层拿到结果就返回：
+        // 知识库命中就不必联网，联网失败再退工具循环，全部失败最终落回一次普通对话。
         if (ragContext.isEnabled()) {
             String block = ragContext.contextBlock(group ? 0L : userId, userMessage);
             if (block != null) {
+
+                // 检索结果只作参考：显式禁止照抄，防止资料原文挤占人设回复。
                 injectSystem(messages, "\n【知识库检索结果】\n" + block
-                        + "\n回答时优先依据以上资料；资料不足就直说不知道，不要编造。");
+                        + "\n回答时优先依据以上资料；资料不足就直说不知道，不要编造。"
+                        + "资料仅供你参考作答，禁止把资料原文（含标题、表格、链接）复述或照抄进回复——"
+                        + "必须用你自己的话、你的人设语气回答。");
                 log.info("RAG 知识库上下文注入: user={}", userId);
                 return callApi(toObjectMessages(messages), llm.getModel());
             }
@@ -200,6 +217,21 @@ public class AIService {
                 return reply;
             } catch (Exception searchException) {
                 log.warn("检索链路失败，降级普通对话: {}", searchException.getMessage());
+            }
+        }
+        if (llm.isToolLoopEnabled()) {
+            try {
+                ToolCallLoop loop = new ToolCallLoop(toolRegistry, llm.getToolLoopMaxRounds(),
+                        llm.getToolLoopToolTimeoutMs(), llm.getToolLoopResultMaxChars(),
+                        llm.getToolLoopCircuitCooldownMs(), llm.getToolLoopCircuitFailures());
+                String loopReply = loop.run(this::callApiMessage, toObjectMessages(messages),
+                        llm.getModel(), group ? 0L : userId, ioExecutor);
+                if (loopReply != null && !loopReply.isBlank()) {
+                    return loopReply;
+                }
+            } catch (Exception e) {
+
+                log.warn("工具循环失败，降级普通对话: {}", e.getMessage());
             }
         }
         return callApi(toObjectMessages(messages), llm.getModel());
@@ -234,6 +266,7 @@ public class AIService {
     private String maybeLeakDiary(long userId, String cleanReply, String userMessage, boolean isGroup) {
         try {
             if (isGroup) {
+                // 群里绝不触发：日记是私聊专属的桥段，公开场合发出去就是事故。
                 return cleanReply;
             }
             if (userMessage == null || !userMessage.contains("日记")) {
@@ -261,6 +294,7 @@ public class AIService {
             item.setImportance(5);
             item.setTags(List.of("社死", "日记"));
             item.setContent("我昨天手滑把日记发给主人了，日记里写的是：" + diaryText + "，我感觉好丢脸。");
+            // 顺手记成一条自嘲记忆：她之后才能自己提起「上次手滑」，桥段才连得上。
             memoryService.saveMemory(userId, item);
 
             return leaked;
@@ -296,6 +330,7 @@ public class AIService {
             }
 
             com.zh.agent.component.ReplyResult parsed = responseParser.processReply(userId, reply);
+            // 空回复在 IM 里等同于没回应，用固定兜底句保证链路总有可见结果。
             if (parsed.isBlank()) {
                 return com.zh.agent.component.ReplyResult.EMPTY;
             }
@@ -379,6 +414,7 @@ public class AIService {
 
         String reply = generateReply(userId, messages, loggedUser, group);
         com.zh.agent.component.ReplyResult parsed = responseParser.processReply(userId, reply);
+            // 空回复在 IM 里等同于没回应，用固定兜底句保证链路总有可见结果。
         if (parsed.isBlank()) {
             return com.zh.agent.component.ReplyResult.of("（呜...本小姐看不懂这张破图）");
         }
@@ -404,6 +440,7 @@ public class AIService {
             }
 
             if (imgResp.body().contentLength() > MAX_IMAGE_BYTES) {
+                // 两道上限：先看响应头快速拒绝，再用有界流兜底——响应头可能缺失或造假。
                 log.warn("图片超过 {} 字节，放弃识别", MAX_IMAGE_BYTES);
                 return null;
             }
@@ -451,6 +488,11 @@ public class AIService {
 
     private String callApi(List<Map<String, Object>> messages, String modelName,
                            List<Map<String, Object>> tools) throws Exception {
+        return extractContent(callApiMessage(messages, modelName, tools));
+    }
+
+    private Map<String, Object> callApiMessage(List<Map<String, Object>> messages, String modelName,
+                                                List<Map<String, Object>> tools) throws Exception {
         long startedMs = System.currentTimeMillis();
         String[] sc = currentScene();
 
@@ -472,6 +514,7 @@ public class AIService {
             Map<String, Object> body = new HashMap<>();
             body.put("model", modelName);
             body.put("messages", sanitized);
+            // 温度固定 0.95：再往上人设会飘、开始胡编，再往下语气就变成客服。
             body.put("temperature", 0.95);
             if (tools != null) {
                 body.put("tools", tools);
@@ -513,15 +556,17 @@ public class AIService {
                 }
                 Map<?, ?> firstChoice = (Map<?, ?>) choices.get(0);
                 Map<?, ?> message = (Map<?, ?>) firstChoice.get("message");
-                Object content = message != null ? message.get("content") : null;
                 ok = true;
-                return content != null ? String.valueOf(content) : "";
+                @SuppressWarnings("unchecked")
+                Map<String, Object> result = message != null ? new HashMap<>((Map<String, Object>) message) : new HashMap<>();
+                return result;
             }
         } catch (Exception e) {
             if (err.isEmpty()) err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             throw e;
         } finally {
             try {
+                // 用量在 finally 里记：失败的调用同样消耗额度，漏记会让账单对不上。
                 long userId = Long.parseLong(sc[0]);
                 tokenRecorder.record(userId, sc[1], modelName, usage[0], usage[1], detail[0], detail[1],
                         usage[2], (int) Math.min(Integer.MAX_VALUE, System.currentTimeMillis() - startedMs),
@@ -530,6 +575,11 @@ public class AIService {
 
             }
         }
+    }
+
+    private static String extractContent(Map<String, Object> message) {
+        Object content = message.get("content");
+        return content != null ? String.valueOf(content) : "";
     }
 
     private String sanitize(String content) {

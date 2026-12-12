@@ -116,7 +116,7 @@ public class LocalHttpTtsEngine implements TtsEngine {
                     .post(RequestBody.create(mapper.writeValueAsString(body), JSON))
                     .build();
 
-            log.info("[local] 合成请求 endpoint={} ref={} prompt=\"{}\" split={} temp={} top_k={} top_p={} speed={} pause={} media={} readTimeout={}ms len={}",
+            log.info("[local] 合成请求 endpoint={} ref={} prompt={} split={} temp={} top_k={} top_p={} speed={} pause={} media={} readTimeout={}ms len={}",
                     endpoint, refAudio, body.get("prompt_text"), TEXT_SPLIT_METHOD, TEMPERATURE,
                     TOP_K, TOP_P, body.get("speed_factor"), FRAGMENT_INTERVAL, MEDIA_TYPE,
                     readTimeout, request.text().length());

@@ -82,6 +82,7 @@ public class BaiduSearcher implements ImageSearcher {
             try (Response response = client.newCall(request).execute()) {
                 List<String> parts = new ArrayList<>();
                 for (String setCookie : response.headers("Set-Cookie")) {
+                    // 只取 name=value 段：把 Path/Expires 原样回传，服务端会当成非法 Cookie 拒掉。
                     int semi = setCookie.indexOf(';');
                     String pair = semi > 0 ? setCookie.substring(0, semi) : setCookie;
                     if (pair.contains("=")) {

@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zh.agent.component.PromptAssembler;
 import com.zh.agent.component.ResponseParser;
+import com.zh.agent.tool.ToolCallLoop;
+import com.zh.agent.tool.ToolRegistry;
 import com.zh.config.QQBotProperties;
 import com.zh.config.TtsProperties;
 import com.zh.config.LlmProperties;
@@ -39,6 +41,7 @@ public class AIService {
     private final com.zh.tts.TtsService ttsService;
     private final TavilySearchClient tavilySearch;
     private final RagContextClient ragContext;
+    private final ToolRegistry toolRegistry;
     private final TokenUsageRecorder tokenRecorder;
     /** 异步落库线程池（bot-io-*不再占 ForkJoinPool.commonPool） */
     private final java.util.concurrent.ExecutorService ioExecutor;
@@ -74,6 +77,7 @@ public class AIService {
                      com.zh.tts.TtsService ttsService,
                      TavilySearchClient tavilySearch,
                      RagContextClient ragContext,
+                     ToolRegistry toolRegistry,
                      com.zh.agent.service.TokenUsageRecorder tokenRecorder,
                      @org.springframework.beans.factory.annotation.Qualifier("ioExecutor") java.util.concurrent.ExecutorService ioExecutor) {
         this.llm = llm;
@@ -88,6 +92,7 @@ public class AIService {
         this.ttsService = ttsService;
         this.tavilySearch = tavilySearch;
         this.ragContext = ragContext;
+        this.toolRegistry = toolRegistry;
         this.tokenRecorder = tokenRecorder;
         this.ioExecutor = ioExecutor;
     }
@@ -148,7 +153,7 @@ public class AIService {
 
             String sessionKey = HistoryStore.sessionKeyOf(userId, group, groupId);
 
-            // 🚨 统一注入环境上下文
+            // 统一注入环境上下文
             String envContext = promptAssembler.buildEnvironmentContext(userId, group, actionType);
             if (!messages.isEmpty() && "system".equals(messages.get(0).get("role"))) {
                 Map<String, String> oldSystem = messages.get(0);
@@ -162,7 +167,7 @@ public class AIService {
             try {
                 reply = generateReply(userId, messages, userMessage, group);
             } catch (Exception apiException) {
-                log.warn("🚨 LLM API 崩溃/被风控了！触发影帝级掩饰", apiException);
+                log.warn("LLM API 崩溃/被风控了！触发影帝级掩饰", apiException);
                 String excuse = ERROR_EXCUSES[new Random().nextInt(ERROR_EXCUSES.length)];
                 saveErrorToMemory(userId, sessionKey, group, userMessage, excuse);
                 return com.zh.agent.component.ReplyResult.of(excuse);
@@ -193,7 +198,7 @@ public class AIService {
             if (block != null) {
                 injectSystem(messages, "\n【知识库检索结果】\n" + block
                         + "\n回答时优先依据以上资料；资料不足就直说不知道，不要编造。");
-                log.info("📚 RAG 知识库上下文注入: user={}", userId);
+                log.info("RAG 知识库上下文注入: user={}", userId);
                 return callApi(toObjectMessages(messages), llm.getModel());
             }
         }
@@ -202,15 +207,30 @@ public class AIService {
             if (block != null) {
                 injectSystem(messages, block);
                 String reply = callApi(toObjectMessages(messages), llm.getModel());
-                log.info("🔍 Tavily 联网检索作答: user={}", userId);
+                log.info("Tavily 联网检索作答: user={}", userId);
                 return reply;
             }
             try {
                 String reply = callApi(toObjectMessages(messages), llm.getModel(), buildWebSearchTools());
-                log.info("🔍 web_search 作答: user={}", userId);
+                log.info("web_search 作答: user={}", userId);
                 return reply;
             } catch (Exception searchException) {
-                log.warn("🔍 检索链路失败，降级普通对话: {}", searchException.getMessage());
+                log.warn("检索链路失败，降级普通对话: {}", searchException.getMessage());
+            }
+        }
+        if (llm.isToolLoopEnabled()) {
+            try {
+                ToolCallLoop loop = new ToolCallLoop(toolRegistry, llm.getToolLoopMaxRounds(),
+                        llm.getToolLoopToolTimeoutMs(), llm.getToolLoopResultMaxChars(),
+                        llm.getToolLoopCircuitCooldownMs(), llm.getToolLoopCircuitFailures());
+                String loopReply = loop.run(this::callApiMessage, toObjectMessages(messages),
+                        llm.getModel(), group ? 0L : userId, ioExecutor);
+                if (loopReply != null && !loopReply.isBlank()) {
+                    return loopReply;
+                }
+            } catch (Exception e) {
+                // 工具层失败不阻断主聊天链路，降级为普通对话。
+                log.warn("工具循环失败，降级普通对话: {}", e.getMessage());
             }
         }
         return callApi(toObjectMessages(messages), llm.getModel());
@@ -300,7 +320,7 @@ public class AIService {
                 basePrompt += groupModeDeclaration();
             }
 
-            // 🚨 主动消息也要注入环境（比如时间）
+            // 主动消息也要注入环境（比如时间）
             String envContext = promptAssembler.buildEnvironmentContext(userId, group, "PROACTIVE");
             basePrompt += envContext;
 
@@ -360,7 +380,7 @@ public class AIService {
             visionUserMsg.put("content", contentList);
             String imageDescription = callApi(List.of(visionUserMsg), llm.getVisionModel());
 
-            log.info("👁️ 视觉模型读图结果: {}", imageDescription);
+            log.info("视觉模型读图结果: {}", imageDescription);
 
             // 第二段主模型生成归到 CHAT 场景，视觉模型单独记 VISION
             scene(userId, "CHAT");
@@ -441,12 +461,12 @@ public class AIService {
             //  先看 Content-Length，再用有界读兜住 chunked 响应，
             // 避免「先读全量再判大小」把超大图整个吃进堆
             if (imgResp.body().contentLength() > MAX_IMAGE_BYTES) {
-                log.warn("🖼️ 图片超过 {} 字节，放弃识别", MAX_IMAGE_BYTES);
+                log.warn("图片超过 {} 字节，放弃识别", MAX_IMAGE_BYTES);
                 return null;
             }
             byte[] bytes = com.zh.util.BoundedStreams.readAtMost(imgResp.body().byteStream(), MAX_IMAGE_BYTES);
             if (bytes == null) {
-                log.warn("🖼️ 图片超过 {} 字节，放弃识别", MAX_IMAGE_BYTES);
+                log.warn("图片超过 {} 字节，放弃识别", MAX_IMAGE_BYTES);
                 return null;
             }
 
@@ -489,6 +509,15 @@ public class AIService {
 
     private String callApi(List<Map<String, Object>> messages, String modelName,
                            List<Map<String, Object>> tools) throws Exception {
+        return extractContent(callApiMessage(messages, modelName, tools));
+    }
+
+    /**
+     * 发请求并返回完整 message Map（含 content 与 tool_calls）。
+     * 工具循环需要 tool_calls 才能判断是否继续调工具，普通对话只需 content，故分两层。
+     */
+    private Map<String, Object> callApiMessage(List<Map<String, Object>> messages, String modelName,
+                                                List<Map<String, Object>> tools) throws Exception {
         long startedMs = System.currentTimeMillis();
         String[] sc = currentScene();
         // token 流水：成功/失败都记；usage 在异常路径下可能为 null，记 0
@@ -534,13 +563,13 @@ public class AIService {
                     // completion 大头是推理链，不拆开看会误判「输出很长」
                     detail[0] = TokenUsageRecorder.usageDetail(u, "completion_tokens_details", "reasoning_tokens");
                     detail[1] = TokenUsageRecorder.usageDetail(u, "prompt_tokens_details", "cached_tokens");
-                    log.info("🪙 tokens prompt={} completion={} total={} (reasoning={} cached={})",
+                    log.info("tokens prompt={} completion={} total={} (reasoning={} cached={})",
                             usage[0], usage[1], usage[2], detail[0], detail[1]);
                 }
 
                 if (map.get("choices") == null) {
                     err = "HTTP " + response.code() + " " + json;
-                    log.error("❌ API 报错 (HTTP {}): {}", response.code(), json);
+                    log.error("API 报错 (HTTP {}): {}", response.code(), json);
                     throw new IllegalStateException("API 返回异常: " + err);
                 }
 
@@ -551,9 +580,10 @@ public class AIService {
                 }
                 Map<?, ?> firstChoice = (Map<?, ?>) choices.get(0);
                 Map<?, ?> message = (Map<?, ?>) firstChoice.get("message");
-                Object content = message != null ? message.get("content") : null;
                 ok = true;
-                return content != null ? String.valueOf(content) : "";
+                @SuppressWarnings("unchecked")
+                Map<String, Object> result = message != null ? new HashMap<>((Map<String, Object>) message) : new HashMap<>();
+                return result;
             }
         } catch (Exception e) {
             if (err.isEmpty()) err = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
@@ -568,6 +598,12 @@ public class AIService {
                 // token 统计是增益项，绝不因为埋点失败影响回复
             }
         }
+    }
+
+    /** 从 message Map 取 content 字符串；tool_calls 场景 content 可能为 null */
+    private static String extractContent(Map<String, Object> message) {
+        Object content = message.get("content");
+        return content != null ? String.valueOf(content) : "";
     }
 
     private String sanitize(String content) {
@@ -636,7 +672,7 @@ public class AIService {
             historyStore.save(sessionKey, messages);
             saveToDatabase(userId, userMessage, excuse);
         } catch (Exception e) {
-            log.error("❌ 存借口失败", e);
+            log.error("存借口失败", e);
         }
     }
 

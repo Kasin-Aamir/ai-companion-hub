@@ -35,4 +35,22 @@ public class LlmProperties {
 
     /** web_search 使用的引擎（search_std 0.01元/次 / search_pro 0.03元/次），作 Tavily 失败时的回落 */
     private String webSearchEngine = "search_std";
+
+    /** 工具循环总开关：开启后普通对话路径带 tools 走有界循环；模型不发 tool_calls 时行为与普通调用一致 */
+    private boolean toolLoopEnabled = true;
+
+    /** 工具循环轮数上限（含首轮决策）；用尽后做最后一次不带 tools 的收尾调用 */
+    private int toolLoopMaxRounds = 2;
+
+    /** 单工具执行超时预算（毫秒）；超时记错误结果，模型可改道 */
+    private long toolLoopToolTimeoutMs = 3000;
+
+    /** 单个工具结果回填前的字符预算，防止结果挤占上下文 */
+    private int toolLoopResultMaxChars = 600;
+
+    /** 工具连续失败 N 次后熔断冷却时长（毫秒） */
+    private long toolLoopCircuitCooldownMs = 60000;
+
+    /** 工具连续失败几次触发熔断 */
+    private int toolLoopCircuitFailures = 3;
 }
